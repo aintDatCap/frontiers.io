@@ -11,7 +11,22 @@ import {
     type Palette,
     type TankPreset,
 } from './registry';
-import { bodyPose, partPose, combatCues, cueMatrix, cycleSeconds, type Pose } from './pose';
+import {
+    bodyPose,
+    partPose,
+    hasPartOpacity,
+    partOpacity,
+    combatCues,
+    cueMatrix,
+    cycleSeconds,
+    type Pose,
+} from './pose';
+import {
+    AnimationTrack,
+    loopSample,
+    transitionDuration,
+    type AnimationSample,
+} from './animation-state';
 import { effectGeometry, effectMaterial } from './combat-effects';
 const by = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
 const select = (id: string) => by<HTMLSelectElement>(id);
@@ -44,7 +59,18 @@ let current: T.Group | undefined,
     assets: ModelAsset[] = [],
     helpers: T.Object3D[] = [];
 const cueGeometries = { flash: effectGeometry(), smoke: effectGeometry() };
-let playAt = 0;
+let studioTime = 0,
+    lastPlayFrame = 0;
+let studioTrack: AnimationTrack | undefined, studioSample: AnimationSample | undefined;
+function resetPlayback() {
+    studioTime = phase() * cycleSeconds(select('model').value, pose());
+    studioTrack = new AnimationTrack(0, studioTime, transitionDuration(select('model').value), 0, {
+        pose: pose(),
+        phase: studioTime,
+    });
+    studioSample = studioTrack.sample(pose(), studioTime);
+    lastPlayFrame = 0;
+}
 let revision = 0,
     playing = false,
     frame = 0,
@@ -118,6 +144,7 @@ function makeModel(asset: ModelAsset, color: number, wire = false, unlit = false
                   roughness: 0.92,
                   metalness: 0.04,
               });
+        material.alphaHash = hasPartOpacity(part.name);
         const mesh = new T.Mesh(part.geometry, material);
         mesh.name = part.name;
         mesh.matrixAutoUpdate = false;
@@ -136,15 +163,29 @@ function makeModel(asset: ModelAsset, color: number, wire = false, unlit = false
     }
     return model;
 }
-function poseModel(model: T.Object3D, asset: ModelAsset, normalized: number, animation: Pose) {
+function poseModel(
+    model: T.Object3D,
+    asset: ModelAsset,
+    normalized: number,
+    animation: Pose,
+    sample?: AnimationSample,
+) {
     const seconds = normalized * cycleSeconds(asset.entry.id, animation);
-    const body = bodyPose(asset.entry.category, seconds, animation, true, asset.entry.id);
+    const state = sample ?? loopSample(seconds, animation);
+    const body = bodyPose(asset.entry.category, seconds, animation, true, asset.entry.id, state);
     for (const [j, part] of asset.parts.entries()) {
         const mesh = model.children[j];
-        mesh.matrix.copy(body).multiply(partPose(part, seconds, animation, true, asset.entry.id));
+        mesh.matrix
+            .copy(body)
+            .multiply(partPose(part, seconds, animation, true, asset.entry.id, state));
         mesh.matrixWorldNeedsUpdate = true;
+        if (mesh instanceof T.Mesh) {
+            const opacity = partOpacity(part, state, true);
+            mesh.visible = opacity > 0;
+            mesh.material.opacity = opacity;
+        }
     }
-    const cues = animation === 'combat' ? combatCues(asset, seconds) : [];
+    const cues = animation === 'combat' ? combatCues(asset, seconds, state) : [];
     for (const kind of ['flash', 'smoke'] as const) {
         const list = cues.filter((c) => c.kind === kind);
         const meshes = model.children.filter((m) => m.name === 'cue_' + kind);
@@ -166,7 +207,7 @@ function poseModel(model: T.Object3D, asset: ModelAsset, normalized: number, ani
 function applyPose() {
     current?.children.forEach((g, i) => {
         const asset = assets[i];
-        if (asset) poseModel(g, asset, phase(), pose());
+        if (asset) poseModel(g, asset, phase(), pose(), studioSample);
     });
 }
 function cameraView(angle: 'front' | 'rear' | 'side' | 'map' = 'front', mapSize = false) {
@@ -446,7 +487,8 @@ async function captureAnimation(
     key: string,
     animation: Pose,
     phases: number[],
-    view: 'side' | 'front' | 'map',
+    view: 'side' | 'front' | 'threeQuarter' | 'map',
+    transition?: { from: Pose; to: Pose },
 ) {
     if (sheetBusy) throw Error('A capture is already in progress');
     const asset = await cache.load(key);
@@ -466,9 +508,18 @@ async function captureAnimation(
     model.scale.setScalar(2.15 / asset.extent);
     scene.add(model);
     try {
+        poseModel(model, asset, 0, 'idle');
         model.updateMatrixWorld(true);
         const center = new T.Box3().setFromObject(model).getCenter(new T.Vector3());
-        setSize(384, 384, 3.05);
+        const extent =
+            animation === 'combat' &&
+            ['carrier', 'submarine'].includes(asset.entry.id) &&
+            view !== 'map'
+                ? asset.entry.id === 'submarine'
+                    ? 4.5
+                    : 3.7
+                : 3.05;
+        setSize(384, 384, extent);
         background(
             view === 'map' ? (asset.entry.category === 'naval' ? 'water' : 'terrain') : 'neutral',
         );
@@ -478,14 +529,31 @@ async function captureAnimation(
                 ? new T.Vector3(4, 0.6, 1.15)
                 : view === 'map'
                   ? new T.Vector3(0, 5, 2.887)
-                  : new T.Vector3(3, 2.15, 4);
+                  : view === 'front'
+                    ? new T.Vector3(0, 0.6, 5)
+                    : new T.Vector3(3, 2.15, 4);
         camera.position.copy(center).add(offset);
         camera.lookAt(center);
         camera.zoom =
             view === 'map' ? ((asset.entry.lod === 1 ? 32 : 54) * 3.05) / (384 * 2.15) : 1;
         camera.updateProjectionMatrix();
+        const duration = transitionDuration(asset.entry.id);
+        const track = new AnimationTrack(0, 0, duration);
+        if (transition) {
+            track.sample(transition.from, 0);
+            track.sample(transition.from, duration);
+            track.sample(transition.to, duration);
+        }
         return phases.map((p) => {
-            poseModel(model, asset, p, animation);
+            poseModel(
+                model,
+                asset,
+                p,
+                animation,
+                transition
+                    ? track.sample(transition.to, duration + p * (duration + 0.38))
+                    : undefined,
+            );
             render();
             return renderer.domElement.toDataURL('image/png').split(',')[1];
         });
@@ -515,7 +583,11 @@ if (new URLSearchParams(location.search).has('review'))
 
 function animate(t: number) {
     if (!playing) return;
-    const seconds = Math.max(0, t - playAt) / 1000;
+    if (!studioTrack) resetPlayback();
+    if (lastPlayFrame) studioTime += Math.min(0.25, Math.max(0, (t - lastPlayFrame) / 1000));
+    lastPlayFrame = t;
+    studioSample = studioTrack!.sample(pose(), studioTime);
+    const seconds = pose() === 'combat' ? studioSample.combatPhase : studioSample.motionPhase;
     const duration = cycleSeconds(select('model').value, pose());
     input('phase').value = String((seconds / duration) % 1);
     applyPose();
@@ -539,10 +611,12 @@ async function init() {
 select('domain').onchange = () => {
     modelOptions();
     presetOptions();
+    resetPlayback();
     void refresh(true);
 };
 select('model').onchange = () => {
     presetOptions();
+    resetPlayback();
     void refresh(true);
 };
 for (const id of ['palette', 'preset', 'lod'])
@@ -560,10 +634,13 @@ select('lighting').onchange = () => {
     render();
 };
 select('animation').onchange = () => {
+    if (playing && studioTrack) studioSample = studioTrack.sample(pose(), studioTime);
+    else resetPlayback();
     applyPose();
     render();
 };
 input('phase').oninput = () => {
+    resetPlayback();
     applyPose();
     render();
 };
@@ -583,13 +660,14 @@ button('play').onclick = () => {
     playing = !playing;
     button('play').textContent = playing ? 'Pause' : 'Play';
     if (playing) {
-        playAt = performance.now() - phase() * cycleSeconds(select('model').value, pose()) * 1000;
+        if (!studioTrack) resetPlayback();
+        lastPlayFrame = 0;
         frame = requestAnimationFrame(animate);
     } else cancelAnimationFrame(frame);
 };
 button('restart').onclick = () => {
     input('phase').value = '0';
-    playAt = performance.now();
+    resetPlayback();
     applyPose();
     render();
 };

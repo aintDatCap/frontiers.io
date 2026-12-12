@@ -1,3 +1,5 @@
+import { cycleSeconds } from './unit-models/pose';
+import { transitionDuration } from './unit-models/animation-state';
 import { Application, Container, Graphics, Sprite, Texture, Text } from 'pixi.js';
 import type { World, Province, Unit } from './types';
 import type { MapRaster } from './game';
@@ -75,7 +77,14 @@ export class WarMap {
         !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     );
     private modelCandidates: Miniature[] = [];
-    private modelAnimationUntil = 0;
+    private modelAnimationEnd = 0;
+    private modelAnimationPaused = false;
+    setModelAnimationPaused(paused: boolean) {
+        if (paused === this.modelAnimationPaused) return;
+        this.modelAnimationPaused = paused;
+        this.modelPhaseAt = 0;
+        this.requestFrame();
+    }
     private modelWorldHour = -1;
     private modelPhase = 0;
     private modelPhaseAt = 0;
@@ -423,13 +432,23 @@ export class WarMap {
         const mini = control('Miniatures', 'unit-miniatures', this.miniatureEnabled, (v) => {
             this.miniatureEnabled = v;
             saveModelPreference('enabled', v);
-            this.modelAnimationUntil = 0;
+            this.modelAnimationEnd = 0;
             this.drawOverlay();
         });
         const effects = control('Effects', 'unit-effects', this.modelEffects, (v) => {
             this.modelEffects = v;
             saveModelPreference('effects', v);
-            this.modelAnimationUntil = 0;
+            this.modelAnimationEnd = v
+                ? this.modelPhase +
+                  Math.max(
+                      0,
+                      ...this.modelCandidates.map((c) =>
+                          c.pose === 'idle'
+                              ? 0
+                              : cycleSeconds(c.id, c.pose) + transitionDuration(c.id),
+                      ),
+                  )
+                : 0;
             this.requestFrame();
         });
         if (!this.terrainScene) {
@@ -668,14 +687,15 @@ export class WarMap {
         this.app.canvas.dataset.mapZoom = this.zoom.toFixed(3);
         this.app.canvas.dataset.mapOffsetX = this.ox.toFixed(3);
         const active =
+            !this.modelAnimationPaused &&
             this.modelEffects &&
             this.miniatureEnabled &&
             this.zoom >= 8 &&
-            this.modelCandidates.some((c) => c.pose !== 'idle') &&
-            (moving || now < this.modelAnimationUntil);
+            (this.modelPhase < this.modelAnimationEnd ||
+                (moving && this.modelCandidates.some((c) => c.pose !== 'idle')));
         if (active && now > 0) {
             if (this.modelPhaseAt)
-                this.modelPhase += Math.min(0.1, Math.max(0, (now - this.modelPhaseAt) / 1000));
+                this.modelPhase += Math.min(0.25, Math.max(0, (now - this.modelPhaseAt) / 1000));
             this.modelPhaseAt = now;
         } else this.modelPhaseAt = 0;
         const phase = this.modelPhase;
@@ -689,7 +709,8 @@ export class WarMap {
             enabled: this.miniatureEnabled,
             effects: this.modelEffects,
             phase,
-            animating: active,
+            animationEnd: this.modelAnimationEnd,
+            animating: active && (moving || phase < this.modelAnimationEnd),
         });
         this.terrainScene?.setView(
             this.app.screen.width,
@@ -757,6 +778,7 @@ export class WarMap {
         canvas.dataset.unitModelSelected = terrain?.models.selectedModel ?? '';
         canvas.dataset.unitModelSelectedHit = JSON.stringify(terrain?.models.selectedHit ?? null);
         canvas.dataset.unitModelCombatCues = String(terrain?.models.combatCues ?? 0);
+        canvas.dataset.unitModelCombatVisuals = String(terrain?.models.combatVisuals ?? 0);
         canvas.dataset.unitModelDomains = JSON.stringify(terrain?.models.domains ?? {});
         canvas.dataset.unitModelLoads = String(terrain?.models.cacheLoads ?? 0);
         canvas.dataset.unitModelFallbacks = String(terrain?.models.fallbacks ?? 0);
@@ -779,10 +801,11 @@ export class WarMap {
         });
         if (
             moving ||
-            (this.miniatureEnabled &&
+            (!this.modelAnimationPaused &&
+                this.miniatureEnabled &&
                 this.modelEffects &&
                 this.zoom >= 8 &&
-                now < this.modelAnimationUntil)
+                this.modelPhase < this.modelAnimationEnd)
         )
             this.requestFrame();
         else {
@@ -1087,6 +1110,7 @@ export class WarMap {
             this.cities = this.world.provinces.filter((p) => p.vp > 0);
         }
         this.overlay.clear();
+        const previous = new Map(this.modelCandidates.map((c) => [c.unitId, c.pose]));
         this.modelCandidates = [];
         this.counterHits = [];
         const miniatures = !!this.terrainScene && this.miniatureEnabled && this.zoom >= 8;
@@ -1275,15 +1299,25 @@ export class WarMap {
             if (list.length > 1 && this.zoom >= 0.9)
                 this.label(String(list.length), x + k * 0.6, y - k * 0.8, 6 * size, 0xffffff);
         }
-        if (worldChanged && this.modelWorldHour !== this.world.hour) {
-            if (
-                this.modelWorldHour >= 0 &&
-                miniatures &&
-                this.modelEffects &&
-                this.modelCandidates.some((c) => c.pose !== 'idle')
-            )
-                this.modelAnimationUntil = performance.now() + 1800;
-            this.modelWorldHour = this.world.hour;
+        const tick = worldChanged && this.modelWorldHour !== this.world.hour;
+        if (tick) this.modelWorldHour = this.world.hour;
+        if (miniatures && this.modelEffects) {
+            let duration = 0;
+            for (const c of this.modelCandidates) {
+                const changed = previous.get(c.unitId) !== c.pose;
+                if (c.pose !== 'idle' && (changed || tick))
+                    duration = Math.max(
+                        duration,
+                        cycleSeconds(c.id, c.pose) + transitionDuration(c.id),
+                    );
+                else if (changed && previous.has(c.unitId))
+                    duration = Math.max(duration, transitionDuration(c.id));
+            }
+            if (duration)
+                this.modelAnimationEnd = Math.max(
+                    this.modelAnimationEnd,
+                    this.modelPhase + duration,
+                );
         }
         const plans = ensurePlans(this.world);
         if (plans.visible)

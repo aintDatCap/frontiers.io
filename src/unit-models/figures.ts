@@ -1,5 +1,7 @@
+import { SphereGeometry } from 'three';
 import { Sculpt, paint as p } from './shapes';
 import type { Archetype } from './registry';
+import { figureBind, figurePrefix, type FigureRole } from './figure-animation';
 
 type V = [number, number, number];
 type Section = [number, number, number, number, number];
@@ -12,7 +14,15 @@ const mix = (a: V, b: V, t: number): V => [
 
 // Original stylized infantry sculpt. All dimensions are symbolic art units.
 // Y-up, +Z forward; no display base. Limbs overlap at the actual joint.
-export function figure(s: Sculpt, id: Archetype, x: number, z: number, n: number) {
+export function figure(
+    s: Sculpt,
+    id: Archetype,
+    x: number,
+    z: number,
+    n: number,
+    role: FigureRole = 'regular',
+) {
+    const previous = s.defaultPart;
     const at = (a: number, b: number, c: number): V => [x + a, b, z + c];
     const section = (a: V, rx: number, rz: number): Section => [...a, rx, rz];
     const profile = (y: number, a: number, b: number, rx: number, rz: number): Section => [
@@ -33,6 +43,7 @@ export function figure(s: Sculpt, id: Archetype, x: number, z: number, n: number
     const kit = marine ? 0x9b9973 : para ? 0x9c8b65 : 0x8c7956;
     const lean = guard ? 0 : 0.025;
     const bagDepth = mountain ? 0.16 : para ? 0.135 : militia ? 0.07 : 0.105;
+    const prefix = figurePrefix(role, x, z, n, lean);
 
     const legLoft = (sections: Section[], color: number, part: string) => {
         const profile =
@@ -45,10 +56,10 @@ export function figure(s: Sculpt, id: Archetype, x: number, z: number, n: number
                 : sections;
         s.vertical(profile, color, part);
     };
-    // Opposite phase labels on the second figure share six instance batches.
-    for (const side of [-1, 1]) {
+    // Independent legs retain their previous gait phase and allow the second figure to kneel.
+    for (const side of role === 'crew' ? [] : [-1, 1]) {
         const a = side * (mountain ? 0.091 : 0.076);
-        const leg = 'leg_' + side * (n % 2 ? -1 : 1);
+        const leg = 'leg_' + side * (n % 2 ? -1 : 1) + '_' + prefix;
         legLoft(
             [
                 profile(0.295, a, 0, 0.044, 0.043),
@@ -89,7 +100,7 @@ export function figure(s: Sculpt, id: Archetype, x: number, z: number, n: number
             leg + '_shin',
         );
     }
-    s.defaultPart = 'figure_body';
+    s.defaultPart = prefix + '_body';
     const coatBottom = mountain ? 0.495 : guard ? 0.505 : 0.515;
     s.vertical(
         [
@@ -205,37 +216,56 @@ export function figure(s: Sculpt, id: Archetype, x: number, z: number, n: number
         if (!militia) s.oval(0.09, 0.115, 0.075, p.cloth, x + 0.135, 0.535, z - 0.064);
     }
 
-    s.defaultPart = 'figure_arms';
-    // Forward, low-ready pose: hands and carried visual prop stay together.
-    const leftHand = at(0.065, 0.675, 0.3);
-    const rightHand = at(0.065, 0.72, 0.12);
+    // Each arm has two independent, overlapping segments. The grip centers
+    // are shared with the animation solver; the carried prop is a separate mesh.
+    const leftHand = at(...figureBind(role, -1, lean).hand);
+    const rightHand = at(...figureBind(role, 1, lean).hand);
     for (const side of [-1, 1]) {
-        const hand = side < 0 ? leftHand : rightHand;
-        const shoulder = at(side * 0.125, 0.75, lean);
-        const elbow = at(side * 0.15, 0.625, 0.11);
-        const wrist = mix(elbow, hand, 0.88);
+        const bind = figureBind(role, side, lean);
+        const shoulder = at(...bind.shoulder);
+        const elbow = at(...bind.elbow);
+        const hand = at(...bind.hand);
+        const suffix = side < 0 ? 'L' : 'R';
+        s.defaultPart = prefix + '_upper' + suffix;
         s.limb(
             [
                 section(shoulder, 0.047, 0.05),
-                section(mix(shoulder, elbow, 0.45), 0.051, 0.047),
-                section(elbow, 0.041, 0.04),
-                section(wrist, 0.03, 0.031),
+                ...(s.detail ? [section(mix(shoulder, elbow, 0.45), 0.051, 0.047)] : []),
+                section(mix(shoulder, elbow, 1.08), 0.041, 0.04),
             ],
             uniform,
         );
-        s.oval(0.061, 0.052, 0.062, p.skin, ...hand);
+        // Upper and lower sleeves overlap around the elbow; no extra sphere.
+        s.defaultPart = prefix + '_lower' + suffix;
+        s.limb(
+            [
+                section(mix(elbow, hand, -0.07), 0.038, 0.038),
+                ...(s.detail ? [section(mix(elbow, hand, 0.48), 0.035, 0.034)] : []),
+                section(mix(elbow, hand, 0.88), 0.03, 0.031),
+            ],
+            uniform,
+        );
+        s.add(new SphereGeometry(1, 6, 3).scale(0.0305, 0.026, 0.031), p.skin, ...hand);
     }
+    s.defaultPart = prefix + '_prop';
     const butt = mix(rightHand, leftHand, -0.55);
-    const tip = mix(rightHand, leftHand, 2);
+    const tip = mix(rightHand, leftHand, role === 'crew' ? 2.85 : 2);
     s.limb(
         [
             section(butt, 0.022, 0.027),
             section(rightHand, 0.023, 0.024),
             section(leftHand, 0.016, 0.016),
         ],
-        p.earth,
+        role === 'crew' ? p.steel : p.earth,
     );
-    s.tube(mix(rightHand, leftHand, 0.8), tip, 0.013, 0.009, p.dark);
-    s.anchor(tip, [0, -0.25, 1]);
-    s.defaultPart = 'body';
+    s.tube(
+        mix(rightHand, leftHand, 0.8),
+        tip,
+        role === 'crew' ? 0.024 : 0.013,
+        role === 'crew' ? 0.016 : 0.009,
+        p.dark,
+    );
+    if (role === 'crew') s.block(0.1, 0.07, 0.16, p.steel, x + 0.065, 0.78, z + 0.18, 0.015);
+    s.anchor(tip, role === 'crew' ? [0, 0, 1] : [0, -0.25, 1]);
+    s.defaultPart = previous;
 }

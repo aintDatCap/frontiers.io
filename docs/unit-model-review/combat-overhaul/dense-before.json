@@ -1,0 +1,63 @@
+{
+    "driver": "Chrome SwiftShader",
+    "viewport": "1440x900",
+    "setup": {
+        "pairs": 24,
+        "units": 48
+    },
+    "battles": 24,
+    "measurement": {
+        "fps": 7.4,
+        "p95Ms": 183.4,
+        "peakCues": 28,
+        "frames": 12
+    },
+    "before": {
+        "mapZoom": "22.000",
+        "mapOffsetX": "-14552.400",
+        "mapLod": "tactical",
+        "provinceOpacity": "1.000",
+        "provincePaths": "711",
+        "borderBuilds": "2",
+        "terrainTriangles": "110598",
+        "unitModelLod": "2",
+        "unitModelInstances": "206",
+        "unitModelTriangles": "95148",
+        "unitModelDrawCalls": "18",
+        "unitModelStacks": "48",
+        "unitModelSubmitted": "22",
+        "unitModelSelected": "",
+        "unitModelSelectedHit": "null",
+        "unitModelCombatCues": "0",
+        "unitModelDomains": "{\"land\":22,\"air\":0,\"naval\":0,\"hq\":0}",
+        "unitModelLoads": "2",
+        "unitModelFallbacks": "0",
+        "terrainRenders": "3",
+        "pixiRenders": "3",
+        "terrainResolution": "1"
+    },
+    "after": {
+        "mapZoom": "22.000",
+        "mapOffsetX": "-14552.400",
+        "mapLod": "tactical",
+        "provinceOpacity": "1.000",
+        "provincePaths": "711",
+        "borderBuilds": "2",
+        "terrainTriangles": "111982",
+        "unitModelLod": "2",
+        "unitModelInstances": "240",
+        "unitModelTriangles": "95860",
+        "unitModelDrawCalls": "20",
+        "unitModelStacks": "48",
+        "unitModelSubmitted": "22",
+        "unitModelSelected": "",
+        "unitModelSelectedHit": "null",
+        "unitModelCombatCues": "20",
+        "unitModelDomains": "{\"land\":22,\"air\":0,\"naval\":0,\"hq\":0}",
+        "unitModelLoads": "2",
+        "unitModelFallbacks": "0",
+        "terrainRenders": "16",
+        "pixiRenders": "16",
+        "terrainResolution": "1"
+    }
+}

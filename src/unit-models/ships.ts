@@ -222,7 +222,7 @@ function boat(s: Sculpt, x: number, y: number, z: number, length: number, width:
     s.box(width * 0.64, 0.016, length * 0.57, p.white, x, y + 0.048, z);
 }
 
-function deckAircraft(s: Sculpt, x: number, y: number, z: number) {
+function deckAircraft(s: Sculpt, x: number, y: number, z: number, part = 'body') {
     s.loft(
         [-0.11, -0.065, 0.065, 0.115].map((k) => {
             const r = Math.abs(k) > 0.1 ? 0.008 : 0.027;
@@ -237,6 +237,7 @@ function deckAircraft(s: Sculpt, x: number, y: number, z: number) {
             };
         }),
         0x758275,
+        part,
     );
     s.loft(
         [-0.035, 0.025, 0.06].map((k) => {
@@ -252,10 +253,10 @@ function deckAircraft(s: Sculpt, x: number, y: number, z: number) {
             };
         }),
         0x758275,
-        'body',
+        part,
         true,
     );
-    s.box(0.088, 0.018, 0.037, 0x758275, x, y + 0.02, z - 0.08);
+    s.box(0.088, 0.018, 0.037, 0x758275, x, y + 0.02, z - 0.08, 0, 0, 0, part);
 }
 
 function carrier(s: Sculpt, l: number, w: number, h: number) {
@@ -298,8 +299,18 @@ function carrier(s: Sculpt, l: number, w: number, h: number) {
     bridge(s, ix, top + 0.205, iz + 0.14, iw * 1.02, 0.31, 0.115);
     funnel(s, ix, top + 0.2, iz - 0.22, iw * 0.37, 0.21, 0.012);
     mast(s, ix, top + 0.31, iz + 0.14, 0.25, iw * 0.45);
+    // Separate launch aircraft authored at origin to preserve export bounds.
+    for (const role of ['launch', 'ready']) {
+        const part = 'naval_carrier_' + role;
+        deckAircraft(s, 0, 0, 0, part);
+        s.block(0.029, 0.024, 0.047, p.glass, 0, 0.038, 0.018, 0.008, part);
+        s.box(0.009, 0.045, 0.041, 0x758275, 0, 0.04, -0.082, 0, 0, 0, part);
+        s.box(0.082, 0.008, 0.008, p.dark, 0, 0.017, 0.116, 0, 0, 0, part + '_propeller');
+        s.box(0.025, 0.007, 0.025, 0xcac9b2, -0.075, 0.03, 0.025, 0, 0, 0, part);
+        s.box(0.025, 0.007, 0.025, 0xcac9b2, 0.075, 0.03, 0.025, 0, 0, 0, part);
+    }
     if (s.detail) {
-        for (const z of [-0.9, -0.57, -0.24]) deckAircraft(s, -w * 0.29, top + 0.021, z);
+        for (const z of [-0.9, -0.57, -0.24]) deckAircraft(s, -w * 0.35, top + 0.021, z);
         for (const z of [-0.51, 0.53]) {
             s.box(w * 0.45, 0.005, 0.26, 0x7d7462, -w * 0.08, top + 0.026, z);
         }
@@ -389,6 +400,17 @@ function submarine(s: Sculpt, l: number, w: number) {
     );
     // Tail plane uses ordered rings for both sides; a small vertical fin meets the hull.
     s.block(0.045, 0.18, 0.15, hullGray, 0, -0.015, -l * 0.43, 0.015);
+    // Symbolic low-poly torpedo and individually animated bubbles. Bind meshes
+    // stay at origin; visible travel and wake are entirely pose transforms.
+    const torpedo = 'naval_sub_torpedo';
+    s.tube([0, 0, -0.11], [0, 0, 0.09], 0.022, 0.035, superGray, torpedo);
+    s.tube([0, 0, 0.09], [0, 0, 0.15], 0.035, 0.006, 0xa2a89c, torpedo);
+    s.box(0.108, 0.012, 0.055, hullGray, 0, 0, -0.09, 0, 0, 0, torpedo);
+    s.box(0.012, 0.085, 0.055, hullGray, 0, 0, -0.09, 0, 0, 0, torpedo);
+    for (let i = 0; i < 4; i++) {
+        const diameter = 0.052 + (i % 2) * 0.014;
+        s.oval(diameter, diameter, diameter, 0xb5d2d3, 0, 0, 0, 0, 0, 0, `naval_sub_bubble_${i}`);
+    }
 }
 
 export function ship(s: Sculpt, id: Archetype) {

@@ -1218,13 +1218,16 @@ async function action(key: string, val: string) {
         lastSpeed = speed;
         speed = 0;
       } else speed = lastSpeed;
+      map.setModelAnimationPaused(speed === 0);
       break;
     case 'speed':
       speed = Number(val);
       lastSpeed = speed;
+      map.setModelAnimationPaused(false);
       break;
     case 'step':
       speed = 0;
+      map.setModelAnimationPaused(false);
       tick(w, 24);
       map.redraw();
       break;
@@ -1621,6 +1624,7 @@ window.addEventListener('keydown', (e) => {
     planOrigin = -1;
     planMarker = false;
     speed = 0;
+    map.setModelAnimationPaused(true);
     render();
   } else if (/^[1-5]$/.test(e.key)) void action('speed', e.key);
 });

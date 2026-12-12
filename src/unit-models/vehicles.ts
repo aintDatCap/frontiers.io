@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { Sculpt, paint as p } from './shapes';
 import type { Archetype, TankPreset } from './registry';
+import { figure } from './figures';
 type XY = [number, number];
 const darkOlive = 0x535e4f;
 const rim = 0x747970;
@@ -522,6 +523,20 @@ export function truck(s: Sculpt, id: Archetype) {
         }
     }
     if (s.detail) s.block(0.72, 0.055, 0.16, p.steel, 0, 0.31, -0.88, 0.015);
+    if (!hq) {
+        // Small rear footboard supports the initial dismount before stepping down.
+        s.block(0.45, 0.045, 0.27, p.steel, 0, 0.39, -1.13, 0.01);
+        s.tube([-0.16, 0.29, -0.98], [-0.16, 0.37, -1.22], 0.018, 0.018, p.steel);
+        s.tube([0.16, 0.29, -0.98], [0.16, 0.37, -1.22], 0.018, 0.018, p.steel);
+        // Fixed pedestal, crew and carried visual prop share the same origin.
+        // The crew anchor is registered first, followed by the dismounted squad.
+        const crewZ = -0.5;
+        if (half) {
+            s.tube([0.065, 0.46, crewZ + 0.18], [0.065, 0.88, crewZ + 0.18], 0.044, 0.032, p.steel);
+            figure(s, 'infantry', 0, crewZ, 0, 'crew');
+        }
+        figure(s, 'infantry', 0.83, 0.55, 0, 'dismount');
+    }
 }
 
 export function gun(s: Sculpt, id: Archetype) {

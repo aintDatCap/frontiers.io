@@ -1,0 +1,30 @@
+{
+    "views": ["front", "side", "threeQuarter", "map"],
+    "poses": ["idle", "move", "combat", "enter", "exit"],
+    "frames": {
+        "infantry-lod1": 260,
+        "infantry-lod2": 260,
+        "militia-lod1": 260,
+        "militia-lod2": 260,
+        "garrison-lod1": 260,
+        "garrison-lod2": 260,
+        "mountain-lod1": 260,
+        "mountain-lod2": 260,
+        "paratrooper-lod1": 260,
+        "paratrooper-lod2": 260,
+        "marine-lod1": 260,
+        "marine-lod2": 260,
+        "engineer-lod1": 260,
+        "engineer-lod2": 260,
+        "motorized-lod1": 260,
+        "motorized-lod2": 260,
+        "mechanized-lod1": 260,
+        "mechanized-lod2": 260,
+        "carrier-lod1": 404,
+        "carrier-lod2": 404,
+        "submarine-lod1": 404,
+        "submarine-lod2": 404
+    },
+    "total": 6296,
+    "source": "actual WebGL model studio frames"
+}

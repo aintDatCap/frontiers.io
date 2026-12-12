@@ -143,3 +143,11 @@ Run npm run format:check, npm test, npm run build, PLAYWRIGHT_CHANNEL=chrome npm
 ## Implementation results (2026-12-12)
 
 See [Military Miniatures implementation and QA](unit-model-review/README.md) for the actual catalog, before/after screenshots, 280-view contact sheet, test and benchmark results, implementation decisions and remaining limits. The checklist is deliberately not fully marked: exhaustive live-state transitions, variant-specific save/load/restart resource profiling, repeated hardware/dense tactical benchmarks and the unrelated repository-wide formatting failure remain outside the verified completion scope. The existing campaign and map E2E tests pass.
+
+## Animation and combat overhaul
+
+The new presentation pipeline replaces the original generic smoke on motorized, mechanized, carrier and submarine. Shared figure poses in `figure-animation.ts` preserve the walking IK at full movement weight and solve arm transforms from rifle grips. Transport deployment is a non-looping combat transition; the mounted mechanized crew and dismounted rifleman use separate weapon anchors. Naval transient meshes in `naval-animation.ts` use 6 s launch and 5 s torpedo cycles with per-part opacity.
+
+`animation-state.ts` keeps interpolated state weights and deterministic phase on the presentation clock, independent of simulation ticks and asset-loading completion. The visible tracks persist across LOD changes. `animated-batch.ts` merges rigid parts into one instanced draw per asset and applies per-instance transform and opacity data from a float texture. No additional WebGL context or simulation units are created. The map uses bounded archetype-aware animation windows instead of the former fixed 1.8 s window. Effects remain opt-out and gated by actual visible combat.
+
+See the [overhaul review](unit-model-review/combat-overhaul/README.md) for before/after captures, measurements, limitations and reproduction commands. The earlier animation review is retained as historical baseline.

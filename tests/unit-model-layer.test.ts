@@ -182,14 +182,17 @@ test('combat cues are bounded, state gated, and vanish when animation stops', ()
         phase: cycleSeconds('infantry', 'combat') * 0.18,
     };
     layer.update([unit], view);
+    // The entrance is not a shot; wait for the real combat loop.
+    assert.equal(layer.diagnostics().combatCues, 0);
+    layer.update([unit], { ...view, phase: view.phase + cycleSeconds('infantry', 'combat') });
     assert.ok(layer.diagnostics().combatCues > 0);
     assert.ok(layer.diagnostics().drawCalls <= limits.batches);
     assert.ok(layer.diagnostics().triangles <= limits.triangles);
-    layer.update([unit], { ...view, animating: false });
+    layer.update([unit], { ...view, phase: view.phase + 1.35, animating: false });
     assert.equal(layer.diagnostics().combatCues, 0);
-    layer.update([unit], { ...view, effects: false });
+    layer.update([unit], { ...view, phase: view.phase + 1.35, effects: false });
     assert.equal(layer.diagnostics().combatCues, 0);
-    layer.update([{ ...unit, pose: 'move' }], view);
+    layer.update([{ ...unit, pose: 'move' }], { ...view, phase: view.phase + 1.35 });
     assert.equal(layer.diagnostics().combatCues, 0);
     layer.dispose();
 });
