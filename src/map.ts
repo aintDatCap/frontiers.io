@@ -258,7 +258,9 @@ export class WarMap {
       },
       { signal },
     );
-    this.app.ticker.add((ticker) => this.moveCamera(Math.min(50, ticker.deltaMS)));
+    // Use real elapsed time, not the ticker's FPS-clamped simulation delta.
+    // Keep camera speed consistent on slower GPUs, but cap tab-resume jumps.
+    this.app.ticker.add((ticker) => this.moveCamera(Math.min(200, ticker.elapsedMS)));
   }
   private get tilt() {
     return this.terrainScene ? cameraTilt(this.zoom) : 0;
@@ -367,6 +369,7 @@ export class WarMap {
   }
   private renderTerrain() {
     this.app.canvas.dataset.mapZoom = this.zoom.toFixed(3);
+    this.app.canvas.dataset.mapOffsetX = this.ox.toFixed(3);
     this.terrainScene?.setView(
       this.app.screen.width,
       this.app.screen.height,

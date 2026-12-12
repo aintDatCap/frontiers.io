@@ -32,15 +32,35 @@ test('3D map: camera, selection, orders, modes, Soviet geography and restart', a
   });
   await page.mouse.click(x, y);
   await expect(page.locator('#left h2')).toHaveText('Berlin');
+  await page.screenshot({
+    path: test.info().outputPath('terrain-tactical.jpg'),
+    type: 'jpeg',
+    quality: 90,
+  });
   await page.locator('[data-action=mode][data-value=terrain]').click();
   await expect(page.locator('#map-label')).toHaveText('TERRAIN MAP');
   await page.mouse.move(x, y);
+  const canvas = page.locator('.tactical-canvas');
+  const offset = Number(await canvas.getAttribute('data-map-offset-x'));
   await page.keyboard.down('ArrowRight');
-  await page.waitForTimeout(450);
-  await page.keyboard.up('ArrowRight');
+  try {
+    await expect
+      .poll(async () => offset - Number(await canvas.getAttribute('data-map-offset-x')), {
+        timeout: 15000,
+      })
+      .toBeGreaterThan(350);
+  } finally {
+    await page.keyboard.up('ArrowRight');
+  }
   await page.mouse.click(x, y);
   await expect(page.locator('#left h2')).not.toHaveText('Berlin');
   await page.locator('[data-action=worldView]').click();
+  await page.locator('[data-action=mode][data-value=political]').click();
+  await page.screenshot({
+    path: test.info().outputPath('terrain-strategic.jpg'),
+    type: 'jpeg',
+    quality: 90,
+  });
   const fit = Math.min(box.width / MAP_WIDTH, box.height / MAP_HEIGHT);
   const ox = box.x + (box.width - MAP_WIDTH * fit) / 2,
     oy = box.y + (box.height - MAP_HEIGHT * fit) / 2;
