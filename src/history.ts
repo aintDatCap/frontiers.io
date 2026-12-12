@@ -106,9 +106,13 @@ export function balanceFallback(w: World): void {
     n.leadership = preset?.leadership ?? Math.max(1, Math.min(10, Math.sqrt(target) * 0.8));
     // Several weeks of inputs are available before deficits force trade.
     const stocks: Record<Resource, number> = {
-      energy: target * 110 + 200,
+      energy: 0,
+      coal: (target * 110 + 200) / 2,
       metal: target * 65 + 100,
-      rares: target * 35 + 60,
+      rares: (target * 35 + 60) * 0.35,
+      aluminum: (target * 35 + 60) * 0.25,
+      copper: (target * 35 + 60) * 0.25,
+      rubber: (target * 35 + 60) * 0.15,
       oil: target * 12 + 50,
       fuel: target * 22 + 50,
       supplies: target * 22 + 80,

@@ -6,6 +6,7 @@ import { newWorld, tick, save, load, scenarios, type MapData } from '../src/game
 import { checkMap } from '../src/validation';
 import { diplomacyAction, ensureCampaign, takeDecision } from '../src/campaign';
 import { issueOrder } from '../src/military';
+import { runIndustryProjects } from '../src/industrial-projects';
 import { atWar } from '../src/types';
 const data: MapData = decodeMapData(
   JSON.parse(fs.readFileSync(new URL('../public/map.json', import.meta.url), 'utf8')),
@@ -47,18 +48,30 @@ test('full-world tick and malformed save rejection', () => {
   invalid.world.units[0].strength = -1;
   assert.throws(() => load(JSON.stringify(invalid)), /Invalid save/);
 });
-test('industrial decision costs resources, grants IC and cannot be repeated', () => {
-  const w = newWorld(data, 'GER');
-  const n = w.nations.GER,
+test('industrial decision queues a real investment, pays for work and cannot be repeated', () => {
+  const w = newWorld(data, 'GER'),
+    n = w.nations.GER,
+    i = n.industry!;
+  const p = w.provinces.find((p) => p.id === n.capital)!;
+  const old = p.ic,
     before = n.resources.money,
     metal = n.resources.metal;
-  const p = w.provinces.find((p) => p.id === n.capital)!;
-  const old = p.ic;
   assert.equal(takeDecision(w, 'GER', 'industrial-program'), true);
-  assert.equal(n.resources.money, before - 50);
-  assert.equal(n.resources.metal, metal - 50);
-  assert.equal(p.ic, old + 1);
+  assert.equal(p.ic, old);
+  assert.equal(n.resources.money, before);
+  assert.equal(n.resources.metal, metal);
   assert.equal(takeDecision(w, 'GER', 'industrial-program'), false);
+  const j = i.projects[0],
+    sites = new Map([[p.id, p]]);
+  n.resources.energy = 100;
+  runIndustryProjects(w, n, sites);
+  assert.ok(j.progress > 0 && j.progress < j.work);
+  assert.ok(n.resources.money < before && n.resources.metal < metal);
+  assert.equal(p.ic, old);
+  j.progress = j.work - 0.01;
+  runIndustryProjects(w, n, sites);
+  assert.equal(i.projects.length, 0);
+  assert.ok(Math.abs(p.ic - old - 1) < 1e-8);
 });
 test('nonaggression and military access are enforced by diplomatic actions and movement', () => {
   const w = newWorld(data, 'GER');

@@ -5,6 +5,7 @@ import {
   type DamageAttribution,
 } from './manpower';
 import { hasMilitaryAccess } from './campaign';
+import { equipmentFamilyReadiness, equipmentReadiness, equipmentStats } from './equipment';
 import type { World, Unit, Province } from './types';
 import { ensureStrategy, type StrategyState } from './strategy';
 import type { OperationsState } from './operations';
@@ -491,14 +492,27 @@ function stats(w: World, u: Unit): Stats {
     width += b.width;
     attack += b.attack * bonus;
     defense += b.defense * bonus;
-    armor = Math.max(armor, b.armor ? b.armor + 0.35 * level(w, u, 'armor') : 0);
-    piercing = Math.max(piercing, b.piercing ? b.piercing + 0.25 * level(w, u, tech) : 0);
+    const primary =
+      b.group === 'armor' ||
+      b.group === 'artillery' ||
+      b.group === 'anti_tank' ||
+      id === 'mechanized' ||
+      id === 'anti_air'
+        ? id
+        : 'rifle';
+    const gearReady = equipmentFamilyReadiness(u, primary, w.nations[u.tag]);
+    armor = Math.max(armor, b.armor ? (b.armor + 0.35 * level(w, u, 'armor')) * gearReady : 0);
+    piercing = Math.max(
+      piercing,
+      b.piercing ? (b.piercing + 0.25 * level(w, u, tech)) * gearReady : 0,
+    );
     groups.add(b.group);
   }
+  const gear = equipmentStats(u, w.nations[u.tag]);
   return {
     width: land(u) ? Math.max(1, width) : 0,
-    attack: Math.max(0.5, attack) / 3,
-    defense: Math.max(0.5, defense) / 3,
+    attack: (Math.max(0.5, attack) / 3) * gear.attack,
+    defense: (Math.max(0.5, defense) / 3) * gear.defense,
     armor,
     piercing,
     combinedArms: groups.has('infantry') ? Math.min(0.2, Math.max(0, groups.size - 1) * 0.05) : 0,
@@ -532,6 +546,7 @@ function effectiveness(
       100) *
     (0.25 + (0.75 * clamp(u.supply)) / 100) *
     (motorized(u) || !land(u) ? 0.25 + (0.75 * clamp(u.fuel)) / 100 : 1) *
+    equipmentReadiness(u, w.nations[u.tag]) *
     command(u, ps, units) *
     (1 + clamp(u.experience) / 200) *
     (1 + 0.04 * skill + 0.025 * level(w, u, 'officer_training')) *
@@ -626,7 +641,22 @@ function retreat(
     at.set(dest.id, group);
     w.log.push(u.name + ' retreated to ' + dest.name);
   } else {
-    applyPersonnelDamage(w, u, 100, 'surrender');
+    const captor =
+      hostile(w, u.tag, p.controller) && w.nations[p.controller]
+        ? p.controller
+        : [p.id, ...p.neighbors]
+            .flatMap((id) =>
+              (at.get(id) ?? []).filter(
+                (v) =>
+                  v.province === id &&
+                  v.strength > 0 &&
+                  domain(v) === domain(u) &&
+                  hostile(w, u.tag, v.tag) &&
+                  (id === p.id || v.order[0] === p.id),
+              ),
+            )
+            .sort((a, b) => a.id - b.id)[0]?.tag;
+    applyPersonnelDamage(w, u, 100, 'surrender', undefined, captor);
     w.log.push(u.name + ' surrendered');
   }
 }
@@ -666,6 +696,8 @@ export function hourlyMilitary(w: World): void {
       100,
       u.progress +
         speed *
+          equipmentStats(u, w.nations[u.tag]).speed *
+          (0.25 + 0.75 * equipmentReadiness(u, w.nations[u.tag])) *
           (0.25 + (0.75 * clamp(u.supply)) / 100) *
           (land(u) && !motorized(u) ? 1 : 0.25 + (0.75 * clamp(u.fuel)) / 100),
     );
@@ -877,18 +909,26 @@ export function dailySupply(w: World): void {
     seaReach = new Map<string, Set<number>>();
   const strategy = ensureStrategy(w);
   const convoys = new Map<string, StrategyState['convoys']>();
+  type Convoy = StrategyState['convoys'][number];
+  const paths = new Map<string, Map<number, Convoy[]>>();
+  const transit = new Map<string, Map<number, Convoy[]>>();
+  const budgets = new Map<Convoy, number>();
   for (const c of strategy.convoys) {
     const group = convoys.get(c.tag) ?? [];
     group.push(c);
+    budgets.set(c, Math.max(0, Math.min(c.delivered, (c.fleet ?? 0) * 2)));
     convoys.set(c.tag, group);
   }
   for (const p of w.provinces) p.supply = 0;
   for (const n of Object.values(w.nations)) {
     const seen = new Set<number>(),
       q: number[] = [];
-    const seed = (p: Province | undefined) => {
+    const path = new Map<number, Convoy[]>();
+    paths.set(n.tag, path);
+    const seed = (p: Province | undefined, via: Convoy[] = []) => {
       if (p && p.terrain !== 'sea' && !seen.has(p.id) && friendly(w, n.tag, p.controller)) {
         seen.add(p.id);
+        path.set(p.id, via);
         q.push(p.id);
         return true;
       }
@@ -898,11 +938,11 @@ export function dailySupply(w: World): void {
     let cursor = 0;
     const spread = () => {
       for (; cursor < q.length; cursor++)
-        for (const id of ps.get(q[cursor])!.neighbors) seed(ps.get(id));
+        for (const id of ps.get(q[cursor])!.neighbors) seed(ps.get(id), path.get(q[cursor])!);
     };
     spread();
     // Valid directed convoys extend the capital network, including chained routes.
-    // dailyStrategy runs after supply, so yesterday's delivered value is not a gate.
+    // Every overseas region carries its finite chain of today's cargo budgets.
     let changed = true;
     while (changed) {
       changed = false;
@@ -913,6 +953,7 @@ export function dailySupply(w: World): void {
           !a ||
           !b ||
           !seen.has(a.id) ||
+          !(budgets.get(c)! > 0) ||
           seen.has(b.id) ||
           a.controller !== n.tag ||
           b.controller !== n.tag ||
@@ -933,7 +974,7 @@ export function dailySupply(w: World): void {
             )
         )
           continue;
-        if (seed(b)) {
+        if (seed(b, [...(path.get(a.id) ?? []), c])) {
           changed = true;
           spread();
         }
@@ -947,21 +988,25 @@ export function dailySupply(w: World): void {
     // Bounded sea transit range from every connected friendly port.
     const seas = new Set<number>(),
       queue: { id: number; distance: number }[] = [];
+    const seaPaths = new Map<number, Convoy[]>();
+    transit.set(n.tag, seaPaths);
     const maxRange = 12 + Math.min(8, Math.max(0, n.tech.naval ?? 0));
-    const addSea = (id: number, distance: number) => {
+    const addSea = (id: number, distance: number, via: Convoy[]) => {
       if (!seas.has(id) && ps.get(id)?.terrain === 'sea') {
         seas.add(id);
+        seaPaths.set(id, via);
         queue.push({ id, distance });
       }
     };
     for (const id of seen) {
       const p = ps.get(id)!;
-      if (p.port > 0) for (const neighbor of p.neighbors) addSea(neighbor, 1);
+      if (p.port > 0) for (const neighbor of p.neighbors) addSea(neighbor, 1, path.get(id) ?? []);
     }
     for (let i = 0; i < queue.length; i++) {
       const { id, distance } = queue[i];
       if (distance < maxRange)
-        for (const neighbor of ps.get(id)!.neighbors) addSea(neighbor, distance + 1);
+        for (const neighbor of ps.get(id)!.neighbors)
+          addSea(neighbor, distance + 1, seaPaths.get(id) ?? []);
     }
     seaReach.set(n.tag, seas);
   }
@@ -974,11 +1019,20 @@ export function dailySupply(w: World): void {
       (reach.get(u.tag)?.has(p.id) || (u.kind === 'naval' && seaReach.get(u.tag)?.has(p.id)))
     );
     const demand = Math.max(1, u.brigades.length);
-    const supplied = connected && n ? Math.min(demand, Math.max(0, n.resources.supplies)) : 0;
+    const via = paths.get(u.tag)?.get(u.province) ?? transit.get(u.tag)?.get(u.province) ?? [];
+    const available = () => via.reduce((a, c) => Math.min(a, budgets.get(c) ?? 0), Infinity);
+    const debit = (amount: number) => {
+      for (const c of via) budgets.set(c, Math.max(0, (budgets.get(c) ?? 0) - amount));
+    };
+    const supplied =
+      connected && n ? Math.min(demand, Math.max(0, n.resources.supplies), available()) : 0;
+    debit(supplied);
     if (n) n.resources.supplies -= supplied;
     u.supply = clamp(u.supply - 15 + (30 * supplied) / demand);
     if (!land(u) || motorized(u)) {
-      const fuel = connected && n ? Math.min(demand, Math.max(0, n.resources.fuel)) : 0;
+      const fuel =
+        connected && n ? Math.min(demand, Math.max(0, n.resources.fuel), available()) : 0;
+      debit(fuel);
       if (n) n.resources.fuel -= fuel;
       u.fuel = clamp(u.fuel - 10 + (20 * fuel) / demand);
     }

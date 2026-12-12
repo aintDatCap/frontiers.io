@@ -21,12 +21,38 @@ import {
 } from './theaters';
 import { customPage } from './custom-ui';
 import './style.css';
+import {
+  resourceLedger,
+  industryPanel,
+  productionLines,
+  equipmentLedger,
+  provinceIndustry,
+  handleIndustryAction,
+  researchPanel,
+  handleResearchAction,
+  setResearchPartner,
+} from './industry-ui';
+import {
+  enhanceIndustryPanel,
+  handleWorkflowAction,
+  resetIndustryWorkflows,
+} from './industry-workflows';
 import { newWorld, tick, availableScenarios, resources, save, load, type MapData } from './game';
 import { WarMap, type MapMode } from './map';
 import { dateOf, atWar, type World, type Province, type Unit } from './types';
-import { TECHS, BUILD_ITEMS, queueResearch, queueProduction, buildPersonnel } from './economy';
+import { TECHS, BUILD_ITEMS, queueProduction, buildPersonnel } from './economy';
+import { equipmentReadiness, equipmentRequirements, queueRefit } from './equipment';
+import { queueScientificProject, cancelResearchProject, researchState } from './research-system';
 import { issueOrder, BRIGADES, battleDetails } from './military';
-import { ensureStrategy, tradeOffer, addConvoy, setSpyMission, mobilize } from './strategy';
+import {
+  ensureStrategy,
+  tradeOffer,
+  addConvoy,
+  setSpyMission,
+  mobilize,
+  setTradeEmbargo,
+  cancelTrade,
+} from './strategy';
 import { ensureOperations, MISSIONS, orderMission, changeBrigades, assignHQ } from './operations';
 import { loadLocalMap } from './local-map';
 import { influence } from './diplomacy';
@@ -105,7 +131,7 @@ let data: MapData,
   lastRender = 0,
   isRunning = false;
 let missionMode = '',
-  tradeResource = 'energy',
+  tradeResource = 'coal',
   tradeAmount = 5,
   tradePrice = 0.2,
   tradeDirection = 'import',
@@ -129,6 +155,8 @@ const modes: MapMode[] = [
 ];
 const tabs = [
   'overview',
+  'resources',
+  'industry',
   'production',
   'technology',
   'politics',
@@ -207,6 +235,7 @@ async function begin(world: World) {
   if (isRunning) map?.destroy();
   data = source;
   w = world;
+  resetIndustryWorkflows();
   speed = 0;
   lastSpeed = 2;
   selected = n().capital;
@@ -220,7 +249,7 @@ async function begin(world: World) {
   brigadeUnit = -1;
   mapMode = 'political';
   isRunning = true;
-  root.innerHTML = `<div class="game"><header class="topbar"><div class="brand"><b>frontiers<span>.io</span></b><small>COMMAND INTERFACE</small></div><div id="national" class="national"></div><div id="stocks" class="stocks"></div><div id="clock" class="clock"></div></header><nav id="nav" class="nav"></nav><main class="workspace"><aside id="left" class="left sidebar"></aside><div class="map-area"><div id="map"></div><div class="map-top"><div id="map-label" class="map-label">POLITICAL MAP</div><div class="map-tools">${button('⌖ Capital', 'capital')}${button('−', 'zoom', -1)}${button('+', 'zoom', 1)}${button('World', 'worldView')}</div></div><div id="hover" class="hover"></div><div class="map-bottom"><div id="modes" class="modes"></div><small>Drag / WASD to pan · Wheel to zoom · Right-click to order · <a class="map-credits" href="/map-credits.txt" target="_blank" rel="noopener noreferrer">Map data credits</a></small></div><div id="toast" class="toast"></div></div><aside id="right" class="right sidebar"></aside></main><footer class="statusbar"><div id="status"></div><div class="save-tools">${button('Save', 'save')}${button('Export', 'export')}${button('Load', 'import')}${button('Main menu', 'menu')}</div></footer><input type="file" id="file" accept=".json" hidden></div>`;
+  root.innerHTML = `<div class="game"><header class="topbar"><div class="brand"><b>frontiers<span>.io</span></b><small>COMMAND INTERFACE</small></div><div id="national" class="national"></div><div id="stocks" class="stocks"></div><div id="clock" class="clock"></div></header><nav id="nav" class="nav"></nav><main class="workspace"><aside id="left" class="left sidebar"></aside><div class="map-area"><div id="map"></div><div class="map-top"><div id="map-label" class="map-label">POLITICAL MAP</div><div class="map-tools">${button('⌖ Capital', 'capital')}${button('−', 'zoom', -1)}${button('+', 'zoom', 1)}${button('World', 'worldView')}</div></div><div id="hover" class="hover"></div><div class="map-bottom"><div id="modes" class="modes"></div><small>Drag / WASD to pan · Wheel to zoom · Right-click to order · <a class="map-credits" href="/map-credits.txt" target="_blank" rel="noopener noreferrer">Map data credits</a></small></div><div id="toast" class="toast" role="status" aria-live="polite"></div></div><aside id="right" class="right sidebar"></aside></main><footer class="statusbar"><div id="status"></div><div class="save-tools">${button('Save', 'save')}${button('Export', 'export')}${button('Load', 'import')}${button('Main menu', 'menu')}</div></footer><input type="file" id="file" accept=".json" hidden></div>`;
   planId = -1;
   planOrigin = -1;
   planMarker = false;
@@ -255,7 +284,7 @@ async function begin(world: World) {
     map.unit = unitId;
     map.drawOverlay();
     renderLeft();
-    if (panel === 'army') renderRight();
+    if (['army', 'industry', 'production'].includes(panel)) renderRight();
   };
   map.onOrder = sendOrder;
   map.onHover = (province) => {
@@ -307,6 +336,10 @@ function render() {
   renderModes();
 }
 function renderTop() {
+  const focus =
+    document.activeElement instanceof HTMLElement && document.activeElement.closest('.topbar, #nav')
+      ? document.activeElement
+      : null;
   const a = n();
   byId('national').innerHTML =
     `<span class="nation-chip" style="--nation:${color(a.color)}">${a.tag}</span><div><strong>${esc(a.name)}</strong><small>${esc(a.faction || 'Non-aligned')}</small></div>`;
@@ -325,12 +358,12 @@ function renderTop() {
     'Recovering: ' + fmt(mp.recovering),
   ].join('\n');
   byId('stocks').innerHTML =
-    `<div class="stock" title="Industrial capacity"><small>IC</small><b>${fmt(a.ic)}</b></div>` +
+    '' +
     resources
       .map((r) =>
         r === 'manpower'
           ? `<button class="stock" data-action="tab" data-value="ledger" title="${esc(mpTitle)}" aria-label="Manpower: ${fmt(mp.available)}; open personnel ledger"><small>MP</small><b>${formatManpower(mp.available)}</b><small class="mp-delta ${mp.daily < 0 ? 'danger' : ''}">${mp.daily >= 0 ? '+' : ''}${formatManpower(mp.daily)}/d</small></button>`
-          : `<div class="stock" title="${esc(r)}"><small>${{ energy: '⚡', metal: 'MET', rares: 'RARE', oil: 'OIL', fuel: 'FUEL', supplies: 'SUP', money: '£', manpower: 'MP' }[r]}</small><b>${fmt(a.resources[r])}</b></div>`,
+          : `<div class="stock ${a.industry && a.industry.flows[r].demand > a.industry.flows[r].used ? 'shortage' : ''}" title="${esc(r === 'energy' ? 'Daily energy used / generated (flow)' : r + ' stock, normalized units')}"><small>${{ energy: '⚡/d', coal: 'COAL', metal: 'FER', rares: 'ALLOY', aluminum: 'AL', copper: 'CU', rubber: 'RUB', oil: 'OIL', fuel: 'FUEL', supplies: 'SUP', money: '£' }[r]}</small><b>${r === 'energy' ? fmt(a.industry?.flows.energy.used ?? 0) + '/' + fmt(a.industry?.flows.energy.produced ?? 0) : fmt(a.resources[r])}</b></div>`,
       )
       .join('');
   const d = dateOf(w);
@@ -348,6 +381,18 @@ function renderTop() {
     ' formations  ·  ' +
     w.provinces.filter((p) => p.terrain !== 'sea').length +
     ' land provinces';
+  if (focus && !focus.isConnected && focus.dataset.action) {
+    const controls = document.querySelectorAll<HTMLElement>(
+      '.topbar [data-action], #nav [data-action]',
+    );
+    [...controls]
+      .find(
+        (candidate) =>
+          candidate.dataset.action === focus.dataset.action &&
+          candidate.dataset.value === focus.dataset.value,
+      )
+      ?.focus({ preventScroll: true });
+  }
 }
 function renderModes() {
   byId('modes').innerHTML = modes
@@ -369,7 +414,7 @@ function renderLeft() {
     (v) => v.province === province.id && (visible || v.tag === w.player),
   );
   byId('left').innerHTML =
-    `<div class="panel-header"><div class="eyebrow">PROVINCE / ${province.id}</div><h2>${esc(province.name)}</h2><span class="muted">${esc(nation?.name ?? 'International waters')} · ${esc(province.terrain)}</span></div><div class="panel-body"><div class="metrics"><div><small>IC</small><b>${fmt(province.ic)}</b></div><div><small>Victory</small><b>${province.vp}</b></div><div><small>Supply</small><b>${fmt(province.supply)}%</b></div></div><div class="line"><span>Population</span><b title="${fmt(populationAt(w, province))}">${formatManpower(populationAt(w, province))}</b></div><div class="line"><span>Infrastructure</span><b>${fmt(province.infrastructure)}%</b></div>${bar(province.infrastructure)}<div class="line"><span>Port / Airbase / Fort</span><b>${province.port} / ${province.airbase} / ${province.fort}</b></div><div class="line"><span>Owner</span><b>${esc(w.nations[province.owner]?.name ?? '—')}</b></div>${own ? button('Build in province', 'tab', 'production', 'wide') : button('Diplomatic view', 'provinceDiplomacy', province.controller, 'wide')}<h3>Formations <span class="muted">${stack.length}</span></h3>${stack.map((v) => `<button class="unit-row ${v.id === unitId ? 'active' : ''}" data-action="unit" data-value="${v.id}"><span class="unit-icon ${v.kind}">${v.kind === 'land' ? '×' : v.kind === 'hq' ? 'HQ' : v.kind === 'air' ? '✈' : '≈'}</span><span><b>${esc(v.name)}</b><small>${v.tag} · ${v.kind} · ${fmt(v.organization)}% org</small></span></button>`).join('') || '<p class="muted">No formations stationed here.</p>'}${unit ? `<h3>Selected formation</h3><div class="line"><b>${esc(unit.name)}</b></div><div class="line"><span>Strength</span><b>${fmt(unit.strength)}%</b></div>${bar(unit.strength)}<div class="line"><span>Personnel</span><b>${fmt(personnel(unit))} / ${fmt(establishment(unit.brigades))}</b></div><div class="line"><span>Organization</span><b>${fmt(unit.organization)}%</b></div>${bar(unit.organization, 'blue')}<div class="line"><span>Supplies / Fuel</span><b>${fmt(unit.supply)} / ${fmt(unit.fuel)}</b></div><div class="line"><span>Brigades</span><b>${unit.brigades.length}</b></div><p class="muted">${unit.brigades.map(esc).join(' · ')}</p><p class="muted">${unit.order.length ? 'En route: ' + esc(w.provinces.find((p) => p.id === unit.order.at(-1))?.name) + ' (' + unit.order.length + ' steps)' : 'Standing by'}</p>${unit.tag === w.player ? `<div class="row-actions">${button(moveMode ? 'Choose destination…' : 'Move / attack', 'move', '', moveMode ? 'active' : 'primary')}${button('Halt', 'halt')}</div>${button('Manage formation', 'tab', 'army', 'wide')}` : ''}` : ''}</div>`;
+    `<div class="panel-header"><div class="eyebrow">PROVINCE / ${province.id}</div><h2>${esc(province.name)}</h2><span class="muted">${esc(nation?.name ?? 'International waters')} · ${esc(province.terrain)}</span></div><div class="panel-body"><div class="metrics"><div><small>IC</small><b>${fmt(province.ic)}</b></div><div><small>Victory</small><b>${province.vp}</b></div><div><small>Supply</small><b>${fmt(province.supply)}%</b></div></div><div class="line"><span>Population</span><b title="${fmt(populationAt(w, province))}">${formatManpower(populationAt(w, province))}</b></div><div class="line"><span>Infrastructure</span><b>${fmt(province.infrastructure)}%</b></div>${bar(province.infrastructure)}<div class="line"><span>Port / Airbase / Fort</span><b>${province.port} / ${province.airbase} / ${province.fort}</b></div><div class="line"><span>Owner</span><b>${esc(w.nations[province.owner]?.name ?? '—')}</b></div>${visible ? provinceIndustry(province) : ''}${own ? button('Invest in province', 'tab', 'industry', 'wide') : button('Diplomatic view', 'provinceDiplomacy', province.controller, 'wide')}${own ? button('Build in province', 'tab', 'production', 'wide') : ''}<h3>Formations <span class="muted">${stack.length}</span></h3>${stack.map((v) => `<button class="unit-row ${v.id === unitId ? 'active' : ''}" data-action="unit" data-value="${v.id}"><span class="unit-icon ${v.kind}">${v.kind === 'land' ? '×' : v.kind === 'hq' ? 'HQ' : v.kind === 'air' ? '✈' : '≈'}</span><span><b>${esc(v.name)}</b><small>${v.tag} · ${v.kind} · ${fmt(v.organization)}% org</small></span></button>`).join('') || '<p class="muted">No formations stationed here.</p>'}${unit ? `<h3>Selected formation</h3><div class="line"><b>${esc(unit.name)}</b></div><div class="line"><span>Strength</span><b>${fmt(unit.strength)}%</b></div>${bar(unit.strength)}<div class="line"><span>Personnel</span><b>${fmt(personnel(unit))} / ${fmt(establishment(unit.brigades))}</b></div>${unitEquipment(unit)}<div class="line"><span>Organization</span><b>${fmt(unit.organization)}%</b></div>${bar(unit.organization, 'blue')}<div class="line"><span>Supplies / Fuel</span><b>${fmt(unit.supply)} / ${fmt(unit.fuel)}</b></div><div class="line"><span>Brigades</span><b>${unit.brigades.length}</b></div><p class="muted">${unit.brigades.map(esc).join(' · ')}</p><p class="muted">${unit.order.length ? 'En route: ' + esc(w.provinces.find((p) => p.id === unit.order.at(-1))?.name) + ' (' + unit.order.length + ' steps)' : 'Standing by'}</p>${unit.tag === w.player ? `<div class="row-actions">${button(moveMode ? 'Choose destination…' : 'Move / attack', 'move', '', moveMode ? 'active' : 'primary')}${button('Halt', 'halt')}</div>${button('Manage formation', 'tab', 'army', 'wide')}` : ''}` : ''}</div>`;
 }
 const range = (key: string, value: number, action: string) =>
   `<label class="range"><span>${esc(key)} <b>${fmt(value)}</b></span><input type="range" min="0" max="100" step="1" value="${value}" data-input="${action}" data-key="${key}"></label>`;
@@ -384,28 +429,36 @@ function renderRight() {
   const units = w.units.filter((u) => u.tag === w.player);
   const allNations = Object.values(w.nations).sort((a, b) => a.name.localeCompare(b.name));
   const target = w.nations[targetTag];
+  const tradeBlocked =
+    !!target &&
+    (atWar(w, a.tag, target.tag) ||
+      a.laws['embargo:' + target.tag] === 'true' ||
+      target.laws['embargo:' + a.tag] === 'true' ||
+      [a, target].some((n) => ['closed', 'embargo', 'autarky'].includes(n.laws.trade)));
   switch (panel) {
     case 'overview':
       html = `<div class="callout"><div class="eyebrow">NATIONAL COMMAND</div><h2>${esc(a.name)}</h2><p>${a.faction ? esc(a.faction) + ' member' : 'Non-aligned nation'}</p></div><div class="metrics"><div><small>Land</small><b>${owned.length}</b></div><div><small>Forces</small><b>${units.length}</b></div><div><small>VP</small><b>${owned.reduce((s, p) => s + p.vp, 0)}</b></div></div>${section('National situation')}<div class="line"><span>National unity</span><b>${fmt(a.unity)}%</b></div>${bar(a.unity)}<div class="line"><span>Dissent</span><b>${fmt(a.dissent)}%</b></div>${bar(a.dissent, 'red')}<div class="line"><span>Neutrality</span><b>${fmt(a.neutrality)}%</b></div>${bar(a.neutrality, 'blue')}<div class="line"><span>Leadership</span><b>${a.leadership.toFixed(1)}</b></div>${section('At war')}${enemy.map((b) => `<button class="list-row" data-action="diplomacyTarget" data-value="${b.tag}"><span>${esc(b.name)}</span><span class="danger">AT WAR</span></button>`).join('') || '<p class="muted">Your nation is at peace.</p>'}${section('Campaign objectives')}<p class="muted">Secure strategic cities, sustain your war economy, and defeat opposing coalitions. The campaign is a sandbox.</p>${button('Find a province', 'tab', 'army', 'wide')}`;
       break;
+    case 'resources':
+      html = resourceLedger(a) + button('Manage trades', 'tab', 'diplomacy', 'wide');
+      break;
+    case 'industry':
+      html = industryPanel(w, a, p());
+      break;
     case 'production': {
       const buildProvince =
         p()?.controller === w.player ? p()! : w.provinces.find((p) => p.id === a.capital)!;
-      html = `<div class="line"><span>Industrial capacity</span><b>${fmt(a.ic)} IC</b></div>${section('IC allocation')}${Object.entries(
-        a.budget,
-      )
-        .map(([k, v]) => range(k, v, 'budget'))
-        .join(
-          '',
-        )}<p class="muted">Weights are normalized to available IC.</p>${section('Production queue')}${a.production.map((j) => `<div class="queue"><div class="line"><b>${esc(BUILD_ITEMS.find((b) => b.id === j.item)?.name ?? j.item)}${j.reserve ? ' (reserve)' : ''}</b>${button('×', 'cancelProduction', j.id)}</div>${bar((j.progress / j.days) * 100)}<small>${j.progress.toFixed(1)} / ${j.days} days · ${j.reservedPersonnel ? formatManpower(j.reservedPersonnel) + ' MP · ' : ''}${esc(w.provinces.find((p) => p.id === j.province)?.name)}</small></div>`).join('') || '<p class="muted">Queue is empty.</p>'}${section('Build at ' + buildProvince.name)}${BUILD_ITEMS.map((b) => `<button class="list-row" data-action="build" data-value="${b.id}" ${(b.manpower ?? 0) > a.resources.manpower ? 'disabled' : ''}><span><b>${esc(b.name)}</b><small>${b.cost} IC · ${b.days} days${b.manpower ? ' · ' + formatManpower(b.manpower) + ' MP' : ''}</small></span><span>＋</span></button>${b.kind === 'land' && a.laws.mobilization !== 'mobilized' ? `<button class="list-row" data-action="buildReserve" data-value="${b.id}" ${buildPersonnel(b, true) > a.resources.manpower ? 'disabled' : ''}><span><small>Reserve · ${formatManpower(buildPersonnel(b, true))} MP</small></span><span>＋</span></button>` : ''}`).join('')}`;
+      html =
+        productionLines(a) +
+        `${section('Recruitment and construction queue')}${a.production.map((j) => `<div class="queue"><div class="line"><b>${esc(BUILD_ITEMS.find((b) => b.id === j.item)?.name ?? j.item)}${j.reserve ? ' (reserve)' : ''}</b>${button('×', 'cancelProduction', j.id)}</div>${bar((j.progress / j.days) * 100)}<small>${j.progress.toFixed(1)} / ${j.days} days · ${j.reservedPersonnel ? formatManpower(j.reservedPersonnel) + ' MP · ' : ''}${esc(w.provinces.find((p) => p.id === j.province)?.name)}</small></div>`).join('') || '<p class="muted">Queue is empty.</p>'}${section('Build at ' + buildProvince.name)}${BUILD_ITEMS.map((b) => `<button class="list-row" data-action="build" data-value="${b.id}" ${(b.manpower ?? 0) > a.resources.manpower ? 'disabled' : ''}><span><b>${esc(b.name)}</b><small>${b.days} training/build days${b.manpower ? ' · ' + formatManpower(b.manpower) + ' MP' : ''}</small></span><span>＋</span></button>${b.kind === 'land' && a.laws.mobilization !== 'mobilized' ? `<button class="list-row" data-action="buildReserve" data-value="${b.id}" ${buildPersonnel(b, true) > a.resources.manpower ? 'disabled' : ''}><span><small>Reserve · ${formatManpower(buildPersonnel(b, true))} MP</small></span><span>＋</span></button>` : ''}`).join('')}`;
       break;
     }
     case 'technology':
-      html = `<div class="line"><span>Leadership</span><b>${a.leadership.toFixed(1)}</b></div>${section('Leadership allocation')}${Object.entries(
+      html = `<div class="line"><span>Leadership</span><b>${a.leadership.toFixed(1)}</b></div>${section('Leadership allocation (public science, officers, diplomacy, espionage)')}${Object.entries(
         a.leadershipBudget,
       )
         .map(([k, v]) => range(k, v, 'leadership'))
-        .join('')}${section('Research projects')}${
+        .join('')}${researchPanel(w, a)}${section('Public science queue')}${
         a.research
           .map((j) => {
             const t = TECHS.find((t) => t.id === j.id);
@@ -450,18 +503,18 @@ function renderRight() {
         )
         .join('')}</select></label>${
         target
-          ? `<div class="callout"><h2>${esc(target.name)}</h2><p>${esc(target.faction || 'Non-aligned')} · ${atWar(w, a.tag, target.tag) ? 'At war' : 'At peace'}</p></div><div class="line"><span>Relations</span><b>${fmt(a.relations[target.tag] ?? 0)}</b></div><div class="line"><span>Neutrality</span><b>${fmt(target.neutrality)}%</b></div><div class="line"><span>National unity</span><b>${fmt(target.unity)}%</b></div><div class="row-actions">${button('Locate capital', 'targetCapital')}${button('Influence', 'influence')}</div>${atWar(w, a.tag, target.tag) ? button('Make peace', 'peace', '', 'wide') : button('Declare war', 'war', '', 'danger-btn wide')}<p class="muted">War declarations and influence use simplified campaign rules.</p>${section('Trade agreement')}<div class="line"><span>Diplomatic points</span><b>${(st.diplomaticPoints[a.tag] ?? 0).toFixed(1)}</b></div><label class="field-label">Direction<select data-input="tradeDirection"><option value="import" ${tradeDirection === 'import' ? 'selected' : ''}>Import from partner</option><option value="export" ${tradeDirection === 'export' ? 'selected' : ''}>Export to partner</option></select></label><label class="field-label">Resource<select data-input="tradeResource">${resources
-              .slice(0, 6)
+          ? `<div class="callout"><h2>${esc(target.name)}</h2><p>${esc(target.faction || 'Non-aligned')} · ${atWar(w, a.tag, target.tag) ? 'At war' : 'At peace'}</p></div><div class="line"><span>Relations</span><b>${fmt(a.relations[target.tag] ?? 0)}</b></div><div class="line"><span>Neutrality</span><b>${fmt(target.neutrality)}%</b></div><div class="line"><span>National unity</span><b>${fmt(target.unity)}%</b></div><div class="row-actions">${button('Locate capital', 'targetCapital')}${button('Influence', 'influence')}</div>${atWar(w, a.tag, target.tag) ? button('Make peace', 'peace', '', 'wide') : button('Declare war', 'war', '', 'danger-btn wide')}<p class="muted">War declarations and influence use simplified campaign rules.</p>${section('Trade agreement')}<div class="industry-card"><p>${a.laws['embargo:' + target.tag] === 'true' ? 'Your embargo is active.' : target.laws['embargo:' + a.tag] === 'true' ? 'Partner embargo is active.' : tradeBlocked ? 'Trade blocked by war or trade law.' : 'Trade subject to route, relations, stock and funds.'}</p>${button(a.laws['embargo:' + target.tag] === 'true' ? 'Lift embargo' : 'Impose embargo', 'tradeEmbargo', target.tag, a.laws['embargo:' + target.tag] === 'true' ? '' : 'danger-btn')}</div><div class="line"><span>Diplomatic points</span><b>${(st.diplomaticPoints[a.tag] ?? 0).toFixed(1)}</b></div><label class="field-label">Direction<select data-input="tradeDirection"><option value="import" ${tradeDirection === 'import' ? 'selected' : ''}>Import from partner</option><option value="export" ${tradeDirection === 'export' ? 'selected' : ''}>Export to partner</option></select></label><label class="field-label">Resource<select data-input="tradeResource">${resources
+              .filter((r) => r !== 'energy' && r !== 'money' && r !== 'manpower')
               .map(
                 (r) => '<option ' + (r === tradeResource ? 'selected' : '') + '>' + r + '</option>',
               )
               .join(
                 '',
-              )}</select></label><div class="two-fields"><label class="field-label">Units/day<input type="number" min="0.1" max="1000" step="0.1" value="${tradeAmount}" data-input="tradeAmount"></label><label class="field-label">Price/unit<input type="number" min="0.01" step="0.01" value="${tradePrice}" data-input="tradePrice"></label></div>${button('Create trade', 'trade', '', 'wide')}${st.trades
+              )}</select></label><div class="two-fields"><label class="field-label">Units/day<input type="number" min="0.1" max="1000" step="0.1" value="${tradeAmount}" data-input="tradeAmount"></label><label class="field-label">Price/unit<input type="number" min="0.01" step="0.01" value="${tradePrice}" data-input="tradePrice"></label></div>${tradeBlocked ? '<button class="wide" disabled title="Trade blocked by war, embargo or trade law">Create trade</button>' : button('Create trade', 'trade', '', 'wide')}${st.trades
               .filter((t) => t.from === a.tag || t.to === a.tag)
               .map(
                 (t) =>
-                  `<div class="line"><span>${esc(t.from)} → ${esc(t.to)} · ${esc(t.resource)} ${t.amount}/d</span>${button('×', 'cancelTrade', st.trades.indexOf(t))}</div>`,
+                  `<div class="industry-card"><div class="line"><span>${esc(t.from)} → ${esc(t.to)} · ${esc(t.resource)}</span>${button('Cancel trade', 'cancelTrade', [t.from, t.to, t.resource].join(':'), 'danger-btn')}</div><small>Delivered ${(t.delivered ?? 0).toFixed(2)} / ${t.amount} units/day · Lost ${(t.lost ?? 0).toFixed(2)} · Paid ${(t.paid ?? 0).toFixed(2)} funds · ${esc(t.mode ?? 'Route pending')} · ${esc(t.reason ?? '')}</small></div>`,
               )
               .join('')}`
           : ''
@@ -489,36 +542,38 @@ function renderRight() {
       html = `<div class="metrics"><div><small>Land</small><b>${units.filter((u) => u.kind === 'land').length}</b></div><div><small>Air</small><b>${units.filter((u) => u.kind === 'air').length}</b></div><div><small>Sea</small><b>${units.filter((u) => u.kind === 'naval').length}</b></div></div>${section('Search provinces')}<input id="provinceSearch" data-input="search" value="${esc(search)}" placeholder="City, province, country…"><div id="searchResults">${searchResults()}</div>${formationManagement()}${section('Order of battle')}${units.map((v) => `<button class="list-row ${v.id === unitId ? 'active' : ''}" data-action="locateUnit" data-value="${v.id}"><span><b>${esc(v.name)}</b><small>${esc(w.provinces.find((p) => p.id === v.province)?.name)} · ${v.kind} · HQ ${v.parent ?? '—'}</small></span><span>${fmt(v.strength)}%</span></button>`).join('')}`;
       break;
     case 'logistics':
-      html = `<div class="metrics"><div><small>Supplies</small><b>${fmt(a.resources.supplies)}</b></div><div><small>Fuel</small><b>${fmt(a.resources.fuel)}</b></div><div><small>Ports</small><b>${owned.filter((p) => p.port > 0).length}</b></div></div>${button('Show supply map', 'mode', 'supply', 'wide')}${section('Convoy routes')}<label class="field-label">Origin port<select data-input="convoyOrigin"><option value="-1">Select a port</option>${owned
-        .filter((p) => p.port > 0)
-        .map(
-          (p) =>
-            '<option value="' +
-            p.id +
-            '" ' +
-            (p.id === convoyOrigin ? 'selected' : '') +
-            '>' +
-            esc(p.name) +
-            '</option>',
-        )
-        .join(
-          '',
-        )}</select></label><p class="muted">Select a destination port on the map, then create the convoy.</p>${button('Create convoy to selected province', 'convoy', '', 'wide')}${st.convoys
-        .filter((c) => c.tag === a.tag)
-        .map(
-          (c) =>
-            `<div class="queue"><div class="line"><b>${esc(w.provinces.find((p) => p.id === c.origin)?.name)} → ${esc(w.provinces.find((p) => p.id === c.dest)?.name)}</b>${button('×', 'cancelConvoy', st.convoys.indexOf(c))}</div><small>${c.route.length} provinces · ${c.delivered.toFixed(1)} delivered</small></div>`,
-        )
-        .join('')}${section('Supply status')}${
-        units
-          .filter((u) => u.supply < 90)
-          .sort((a, b) => a.supply - b.supply)
+      html =
+        equipmentLedger(w, a) +
+        `<div class="metrics"><div><small>Supplies</small><b>${fmt(a.resources.supplies)}</b></div><div><small>Fuel</small><b>${fmt(a.resources.fuel)}</b></div><div><small>Ports</small><b>${owned.filter((p) => p.port > 0).length}</b></div></div>${button('Show supply map', 'mode', 'supply', 'wide')}${section('Convoy routes')}<label class="field-label">Origin port<select data-input="convoyOrigin"><option value="-1">Select a port</option>${owned
+          .filter((p) => p.port > 0)
           .map(
-            (v) =>
-              `<button class="list-row" data-action="locateUnit" data-value="${v.id}"><span>${esc(v.name)}</span><b class="${v.supply < 30 ? 'danger' : ''}">${fmt(v.supply)}%</b></button>`,
+            (p) =>
+              '<option value="' +
+              p.id +
+              '" ' +
+              (p.id === convoyOrigin ? 'selected' : '') +
+              '>' +
+              esc(p.name) +
+              '</option>',
           )
-          .join('') || '<p class="muted">All formations adequately supplied.</p>'
-      }`;
+          .join(
+            '',
+          )}</select></label><p class="muted">Select a destination port on the map, then create the convoy.</p>${button('Create convoy to selected province', 'convoy', '', 'wide')}${st.convoys
+          .filter((c) => c.tag === a.tag)
+          .map(
+            (c) =>
+              `<div class="queue"><div class="line"><b>${esc(w.provinces.find((p) => p.id === c.origin)?.name)} → ${esc(w.provinces.find((p) => p.id === c.dest)?.name)}</b>${button('×', 'cancelConvoy', st.convoys.indexOf(c))}</div><small>${c.route.length} provinces · ${c.delivered.toFixed(1)} delivered</small></div>`,
+          )
+          .join('')}${section('Supply status')}${
+          units
+            .filter((u) => u.supply < 90)
+            .sort((a, b) => a.supply - b.supply)
+            .map(
+              (v) =>
+                `<button class="list-row" data-action="locateUnit" data-value="${v.id}"><span>${esc(v.name)}</span><b class="${v.supply < 30 ? 'danger' : ''}">${fmt(v.supply)}%</b></button>`,
+            )
+            .join('') || '<p class="muted">All formations adequately supplied.</p>'
+        }`;
       break;
     case 'theaters': {
       const ts = ensureTheaters(w);
@@ -649,8 +704,47 @@ function renderRight() {
         .join('')}`;
       break;
   }
+  const active = document.activeElement;
+  const focused = active instanceof HTMLElement && byId('right').contains(active) ? active : null;
+  const openMaterials = [
+    ...byId('right').querySelectorAll<HTMLDetailsElement>('details[data-material][open]'),
+  ].map((e) => e.dataset.material);
   byId('right').innerHTML =
     `<div class="panel-header"><div class="eyebrow">WAR ROOM / ${esc(w.player)}</div><h2>${heading}</h2></div><div class="panel-body">${html}</div>`;
+  for (const detail of byId('right').querySelectorAll<HTMLDetailsElement>(
+    'details[data-material]',
+  )) {
+    if (openMaterials.includes(detail.dataset.material)) detail.open = true;
+  }
+  const body = byId('right').querySelector<HTMLElement>('.panel-body');
+  if (body) enhanceIndustryPanel(body, panel, w);
+  if (focused && !focused.isConnected) {
+    const replacement = focused.id
+      ? document.getElementById(focused.id)
+      : [...byId('right').querySelectorAll<HTMLElement>('[data-action], [data-input]')].find(
+          (candidate) =>
+            focused.dataset.action
+              ? candidate.dataset.action === focused.dataset.action &&
+                candidate.dataset.value === focused.dataset.value
+              : focused.dataset.input
+                ? candidate.dataset.input === focused.dataset.input &&
+                  candidate.dataset.key === focused.dataset.key
+                : false,
+        );
+    if (
+      replacement &&
+      !replacement.closest('[hidden]') &&
+      !(replacement instanceof HTMLButtonElement && replacement.disabled)
+    )
+      replacement.focus({ preventScroll: true });
+    else if (focused.matches('button')) {
+      const heading = byId('right').querySelector<HTMLElement>('h2');
+      if (heading) {
+        heading.tabIndex = -1;
+        heading.focus({ preventScroll: true });
+      }
+    }
+  }
 }
 function personnelLedger() {
   const a = n(),
@@ -749,6 +843,41 @@ function personnelLedger() {
     '<p class="muted">Population and casualty categories are simulation estimates; attrition is included in total casualties.</p>'
   );
 }
+function unitEquipment(unit: Unit) {
+  const nation = w.nations[unit.tag];
+  const models = nation?.industry?.models ?? {};
+  const items = Object.entries(unit.equipment ?? {});
+  const requirements = equipmentRequirements(unit.brigades);
+  const held: Record<string, number> = {};
+  for (const [id, count] of items) {
+    const family = models[id]?.family;
+    if (family) held[family] = (held[family] ?? 0) + count;
+  }
+  const readiness = equipmentReadiness(unit, nation) * 100;
+  return `<div class="line"><span>Equipment readiness</span><b>${fmt(readiness)}%</b></div>${bar(readiness, 'blue')}${Object.entries(
+    requirements,
+  )
+    .map(
+      ([family, count]) =>
+        `<div class="line"><span>${esc(family)}</span><b>${fmt(held[family] ?? 0)} / ${fmt(count)} items</b></div>`,
+    )
+    .join(
+      '',
+    )}<div class="line"><span>Equipment issued</span><b>${fmt(items.reduce((sum, [, count]) => sum + count, 0))} items</b></div><p class="muted">${items.map(([id, count]) => esc(models[id]?.name ?? id) + ': ' + fmt(count)).join(' · ') || 'No equipment recorded'}</p>`;
+}
+function refitControls(v: Unit) {
+  const industry = n().industry;
+  if (!industry) return '';
+  const families = equipmentRequirements(v.brigades);
+  const models = Object.values(industry.models).filter(
+    (m) =>
+      families[m.family] &&
+      ((industry.inventory[m.id] ?? 0) > 0 || (v.kind === 'naval' && m.sector === 'shipbuilding')),
+  );
+  return models.length
+    ? `<details class="industry-card"><summary>Refit equipment</summary><label class="field-label">Replacement model<select id="refit-model">${models.map((m) => `<option value="${esc(m.id)}">${esc(m.name)} · ${fmt(industry.inventory[m.id])} in stock</option>`).join('')}</select></label><label class="field-label">Quantity<input id="refit-count" type="number" min="1" step="1" value="1"></label>${button('Refit equipment', 'refitEquipment', '', 'wide')}</details>`
+    : '';
+}
 function formationManagement() {
   const v = u();
   if (!v || v.tag !== w.player) return '<p class="muted">Select your formation to manage it.</p>';
@@ -758,7 +887,7 @@ function formationManagement() {
   }
   const op = ensureOperations(w).missions[v.id],
     leader = ensureStrategy(w).leaders[v.id];
-  return `<div class="callout"><h3>${esc(v.name)}</h3><div class="line"><span>Commander</span><b>${esc(leader?.name ?? 'Unassigned')} · ${leader?.skill ?? 0}</b></div>${op ? '<p class="muted">Mission: ' + esc(op.mission.replaceAll('_', ' ')) + ' · ' + op.remaining + ' h</p>' : ''}</div>${section('Personnel')}<div class="line"><span>Active / target</span><b>${fmt(personnel(v))} / ${fmt(targetPersonnel(n(), v))}</b></div>${button('Reinforcement: ' + (v.reinforcementPriority === undefined ? 'Inherited (' + ['Low', 'Normal', 'High'][reinforcementPriority(v, new Map(w.units.map((u) => [u.id, u])))] + ')' : ['Low', 'Normal', 'High'][v.reinforcementPriority]), 'priority', '', 'wide')}${button('Disband formation', 'disband', '', 'wide')}${section('Orders')}${MISSIONS.filter(
+  return `<div class="callout"><h3>${esc(v.name)}</h3><div class="line"><span>Commander</span><b>${esc(leader?.name ?? 'Unassigned')} · ${leader?.skill ?? 0}</b></div>${op ? '<p class="muted">Mission: ' + esc(op.mission.replaceAll('_', ' ')) + ' · ' + op.remaining + ' h</p>' : ''}</div>${section('Personnel')}<div class="line"><span>Active / target</span><b>${fmt(personnel(v))} / ${fmt(targetPersonnel(n(), v))}</b></div>${unitEquipment(v)}${refitControls(v)}${button('Reinforcement: ' + (v.reinforcementPriority === undefined ? 'Inherited (' + ['Low', 'Normal', 'High'][reinforcementPriority(v, new Map(w.units.map((u) => [u.id, u])))] + ')' : ['Low', 'Normal', 'High'][v.reinforcementPriority]), 'priority', '', 'wide')}${button('Disband formation', 'disband', '', 'wide')}${section('Orders')}${MISSIONS.filter(
     (m) => m.kind === v.kind || (v.kind === 'hq' && m.id === 'strategic_redeployment'),
   )
     .map((m) => button(m.name, 'mission', m.id, 'wide'))
@@ -839,7 +968,7 @@ function loop() {
   renderTop();
   if (w.hour % 24 < actual || performance.now() - lastRender > 850) {
     map.redraw();
-    if (!document.activeElement?.matches('input, select')) {
+    if (!document.activeElement?.matches('input, select, textarea, summary')) {
       renderLeft();
       renderRight();
     }
@@ -873,6 +1002,7 @@ function focusProvince(id: number) {
   map.unit = -1;
   map.focus(id, Math.max(map.zoom, 3));
   renderLeft();
+  if (['industry', 'production'].includes(panel)) renderRight();
 }
 function focusUnit(id: number) {
   const v = w.units.find((u) => u.id === id);
@@ -976,6 +1106,15 @@ async function action(key: string, val: string) {
     return;
   }
   if (!isRunning) return;
+  const industryMessage =
+    handleWorkflowAction(w, key, val) ??
+    handleIndustryAction(w, key, val) ??
+    handleResearchAction(w, key, val);
+  if (industryMessage !== undefined) {
+    toast(industryMessage);
+    if (key !== 'researchSystemPreview') render();
+    return;
+  }
   switch (key) {
     case 'menu':
       speed = 0;
@@ -1106,7 +1245,7 @@ async function action(key: string, val: string) {
       map.unit = unitId;
       map.drawOverlay();
       renderLeft();
-      if (panel === 'army') renderRight();
+      if (['army', 'industry', 'production'].includes(panel)) renderRight();
       return;
     case 'locateUnit':
       focusUnit(Number(val));
@@ -1195,10 +1334,40 @@ async function action(key: string, val: string) {
       );
       break;
     }
+    case 'tradeEmbargo': {
+      if (!w.nations[val] || val === w.player) break;
+      const enabled = n().laws['embargo:' + val] !== 'true';
+      if (
+        enabled &&
+        !confirm(
+          'Impose a bilateral trade embargo on ' +
+            w.nations[val].name +
+            '? Existing shipments will be blocked.',
+        )
+      )
+        break;
+      toast(
+        setTradeEmbargo(w, w.player, val, enabled)
+          ? enabled
+            ? 'Trade embargo imposed.'
+            : 'Trade embargo lifted.'
+          : 'Embargo unavailable.',
+      );
+      break;
+    }
     case 'cancelTrade': {
-      const st = ensureStrategy(w),
-        i = Number(val);
-      if (st.trades[i]?.from === w.player || st.trades[i]?.to === w.player) st.trades.splice(i, 1);
+      const [from, to, key] = val.split(':');
+      const resource = resources.find((r) => r === key);
+      if (
+        resource &&
+        (from === w.player || to === w.player) &&
+        confirm('Cancel this trade agreement?')
+      )
+        toast(
+          cancelTrade(w, from, to, resource)
+            ? 'Trade agreement cancelled.'
+            : 'Trade agreement unavailable.',
+        );
       break;
     }
     case 'convoy':
@@ -1237,7 +1406,7 @@ async function action(key: string, val: string) {
     }
     case 'research':
       toast(
-        queueResearch(w, w.player, val)
+        queueScientificProject(w, w.player, val)
           ? 'Research queued.'
           : 'Research is already queued or unavailable.',
       );
@@ -1245,9 +1414,28 @@ async function action(key: string, val: string) {
     case 'cancelProduction':
       cancelProduction(n(), Number(val));
       break;
-    case 'cancelResearch':
-      n().research = n().research.filter((j) => j.id !== val);
+    case 'cancelResearch': {
+      const project = researchState(n()).projects.find(
+        (p) => p.kind === 'technology' && p.technology === val,
+      );
+      if (project) cancelResearchProject(w, w.player, project.id);
+      else n().research = n().research.filter((j) => j.id !== val);
       break;
+    }
+    case 'refitEquipment': {
+      const unit = u();
+      const model = document.querySelector<HTMLSelectElement>('#refit-model')?.value ?? '';
+      const count = Number(document.querySelector<HTMLInputElement>('#refit-count')?.value);
+      toast(
+        unit?.tag === w.player &&
+          Number.isSafeInteger(count) &&
+          count > 0 &&
+          queueRefit(w, unit.id, model, count)
+          ? 'Refit queued for the next available work day.'
+          : 'Refit unavailable: check stock, family, supplies and location.',
+      );
+      break;
+    }
     case 'provinceDiplomacy':
     case 'diplomacyTarget':
       if (w.nations[val]) {
@@ -1328,12 +1516,6 @@ root.addEventListener('input', (e) => {
   if (!isRunning) return;
   const k = el.dataset.key;
   switch (el.dataset.input) {
-    case 'budget':
-      if (k && k in n().budget) {
-        (n().budget as unknown as Record<string, number>)[k] = Number(el.value);
-        el.parentElement!.querySelector('b')!.textContent = el.value;
-      }
-      break;
     case 'leadership':
       if (k && k in n().leadershipBudget) {
         (n().leadershipBudget as unknown as Record<string, number>)[k] = Number(el.value);
@@ -1408,6 +1590,10 @@ root.addEventListener('input', (e) => {
         renderRight();
       }
       break;
+    case 'researchPartner':
+      setResearchPartner(el.value);
+      renderRight();
+      break;
     case 'target':
       targetTag = el.value;
       renderRight();
@@ -1419,7 +1605,13 @@ root.addEventListener('input', (e) => {
   }
 });
 window.addEventListener('keydown', (e) => {
-  if (!isRunning || (e.target as HTMLElement)?.matches('input, select, textarea')) return;
+  if (
+    !isRunning ||
+    (e.target as HTMLElement)?.closest(
+      'input, select, textarea, button, summary, a, [contenteditable]',
+    )
+  )
+    return;
   if (e.code === 'Space') {
     e.preventDefault();
     void action('pause', '');

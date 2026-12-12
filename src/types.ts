@@ -1,6 +1,6 @@
+import type { IndustrySite, IndustryState, Material } from './industry-types';
 import type { ManpowerState } from './manpower';
-export type Resource =
-  'energy' | 'metal' | 'rares' | 'oil' | 'fuel' | 'supplies' | 'money' | 'manpower';
+export type Resource = Material | 'energy' | 'fuel' | 'supplies' | 'money' | 'manpower';
 export type Terrain =
   'plains' | 'forest' | 'mountain' | 'urban' | 'desert' | 'jungle' | 'marsh' | 'sea';
 export interface Province {
@@ -22,6 +22,7 @@ export interface Province {
   supply: number;
   population?: number; // 1936 baseline
   coreTag?: string;
+  industry?: IndustrySite;
 }
 export interface ProductionJob {
   id: number;
@@ -31,6 +32,10 @@ export interface ProductionJob {
   days: number;
   province: number;
   reservedPersonnel?: number;
+  hullProvince?: number;
+  hullProgress?: Record<string, number>; // paid incomplete hull work at this job’s dock
+  hullModels?: Record<string, string>;
+  equipment?: Record<string, number>;
   reserve?: boolean;
 }
 export interface ResearchJob {
@@ -66,6 +71,7 @@ export interface Nation {
   leadershipBudget: { research: number; officers: number; diplomacy: number; espionage: number };
   ai: boolean;
   manpower?: ManpowerState;
+  industry?: IndustryState;
 }
 export interface Unit {
   id: number;
@@ -84,6 +90,7 @@ export interface Unit {
   progress: number;
   parent: number | null;
   experience: number;
+  equipment?: Record<string, number>;
 }
 export interface World {
   hour: number;

@@ -10,9 +10,11 @@ import {
   mobilize,
   setSpyMission,
   tradeOffer,
+  settleIndustryTrade,
 } from '../src/strategy';
 import { assignHQ, ensureOperations, hourlyOperations, orderMission } from '../src/operations';
 import { hourlyMilitary } from '../src/military';
+import { equipmentRequirements } from '../src/equipment';
 
 function fixture(): World {
   const province = (
@@ -70,6 +72,9 @@ function unit(w: World, kind: Unit['kind'], tag = 'AAA', province = 1): Unit {
     province,
     kind,
     brigades: brigades[kind],
+    equipment: Object.fromEntries(
+      Object.entries(equipmentRequirements(brigades[kind])).map(([k, v]) => [k + '_1936', v]),
+    ),
     strength: 100,
     organization: 100,
     supply: 100,
@@ -93,29 +98,34 @@ test('trade conserves both commodity and money, charges diplomatic points and ex
     s = ensureStrategy(w);
   const a = w.nations.AAA.resources,
     b = w.nations.BBB.resources;
-  const before = [a.energy, b.energy, a.money, b.money];
+  const before = [a.coal, b.coal, a.money, b.money];
   const points = s.diplomaticPoints.AAA;
-  assert.equal(tradeOffer(w, 'AAA', 'BBB', 'energy', 10, 2), true);
-  assert.equal(s.diplomaticPoints.AAA, points - 1);
   assert.equal(tradeOffer(w, 'AAA', 'BBB', 'energy', 10, 2), false);
+  assert.equal(tradeOffer(w, 'AAA', 'BBB', 'coal', 2, 2), true);
+  assert.equal(s.diplomaticPoints.AAA, points - 1);
+  assert.equal(tradeOffer(w, 'AAA', 'BBB', 'coal', 2, 2), false);
   assert.equal(tradeOffer(w, 'AAA', 'BBB', 'money', 10, 2), false);
   assert.equal(tradeOffer(w, 'AAA', 'BBB', 'metal', NaN, 2), false);
   assert.equal(tradeOffer(w, 'AAA', 'AAA', 'metal', 10, 2), false);
   nextDay(w);
+  settleIndustryTrade(w);
   assert.deepEqual(
-    [a.energy, b.energy, a.money, b.money],
-    [before[0] - 10, before[1] + 10, before[2] + 20, before[3] - 20],
+    [a.coal, b.coal, a.money, b.money],
+    [before[0] - 2, before[1] + 2, before[2] + 4, before[3] - 4],
   );
   dailyStrategy(w);
+  settleIndustryTrade(w);
   assert.deepEqual(
-    [a.energy, b.energy, a.money, b.money],
-    [before[0] - 10, before[1] + 10, before[2] + 20, before[3] - 20],
+    [a.coal, b.coal, a.money, b.money],
+    [before[0] - 2, before[1] + 2, before[2] + 4, before[3] - 4],
   );
   b.money = 0;
   nextDay(w);
-  assert.equal(a.energy, before[0] - 10);
+  settleIndustryTrade(w);
+  assert.equal(a.coal, before[0] - 2);
   w.wars.push(warKey('AAA', 'BBB'));
   nextDay(w);
+  settleIndustryTrade(w);
   assert.equal(s.trades.length, 0);
   assert.equal(tradeOffer(w, 'AAA', 'BBB', 'metal', 1, 1), false);
 });
