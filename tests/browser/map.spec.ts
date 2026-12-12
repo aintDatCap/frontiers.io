@@ -1,0 +1,53 @@
+import { test, expect } from '@playwright/test';
+import { mapX, mapY, MAP_WIDTH, MAP_HEIGHT } from '../../src/map-raster';
+
+test('3D map: camera, selection, orders, modes, Soviet geography and restart', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await expect(page.locator('h1')).toContainText('frontiers');
+  await page.locator('[data-action=start]').click();
+  await expect(page.locator('.terrain-canvas')).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('.tactical-canvas')).toBeVisible();
+  await expect(page.locator('#left h2')).toHaveText('Berlin');
+  const box = (await page.locator('#map').boundingBox())!;
+  const x = box.x + box.width / 2,
+    y = box.y + box.height / 2;
+  await page.mouse.click(x, y);
+  await expect(page.locator('#left h2')).toHaveText('Berlin');
+  await page.mouse.move(x, y);
+  await page.mouse.wheel(0, -500);
+  await page.waitForTimeout(1000);
+  await page.mouse.click(x, y);
+  await expect(page.locator('#left h2')).toHaveText('Berlin');
+  await page.mouse.click(x - 35, y, { button: 'right' });
+  await expect(page.locator('#toast')).toContainText('Order issued');
+  await page.locator('[data-action=mode][data-value=terrain]').click();
+  await expect(page.locator('#map-label')).toHaveText('TERRAIN MAP');
+  await page.mouse.move(x, y);
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(450);
+  await page.keyboard.up('ArrowRight');
+  await page.mouse.click(x, y);
+  await expect(page.locator('#left h2')).not.toHaveText('Berlin');
+  await page.locator('[data-action=worldView]').click();
+  const fit = Math.min(box.width / MAP_WIDTH, box.height / MAP_HEIGHT);
+  const ox = box.x + (box.width - MAP_WIDTH * fit) / 2,
+    oy = box.y + (box.height - MAP_HEIGHT * fit) / 2;
+  for (const [lon, lat] of [
+    [175, 67],
+    [-175, 66],
+  ]) {
+    await page.mouse.click(ox + mapX(lon) * fit, oy + mapY(lat) * fit);
+    await expect(page.locator('#left .panel-header')).toContainText('Soviet Union');
+  }
+  await page.locator('[data-action=capital]').click();
+  await expect(page.locator('#left h2')).toHaveText('Berlin');
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.locator('[data-action=menu]').click();
+  await expect(page.locator('#map canvas')).toHaveCount(0);
+  await page.locator('[data-action=start]').click();
+  await expect(page.locator('.terrain-canvas')).toBeVisible({ timeout: 30000 });
+  await expect(page.locator('#map canvas')).toHaveCount(2);
+  expect(errors).toEqual([]);
+});

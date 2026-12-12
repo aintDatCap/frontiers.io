@@ -1,0 +1,36 @@
+frontiers.io — Map data credits
+
+Country boundaries and river/lake centerlines: Natural Earth, 1:50m.
+Made with Natural Earth. Free vector and raster map data at naturalearthdata.com.
+https://www.naturalearthdata.com/about/terms-of-use/
+https://www.naturalearthdata.com/downloads/50m-physical-vectors/50m-rivers-lake-centerlines/
+
+Elevation: Mapzen / Tilezen public AWS Terrain Tiles (Terrarium).
+https://registry.opendata.aws/terrain-tiles/
+https://github.com/tilezen/joerd/blob/master/docs/data-sources.md
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+Terrain tile source attributions:
+* ArcticDEM terrain data DEM(s) were created from DigitalGlobe, Inc., imagery and
+  funded under National Science Foundation awards 1043681, 1559691, and 1542736;
+* Australia terrain data © Commonwealth of Australia (Geoscience Australia) 2017;
+* Austria terrain data © offene Daten Österreichs – Digitales Geländemodell (DGM)
+  Österreich;
+* Canada terrain data contains information licensed under the Open Government
+  Licence – Canada;
+* Europe terrain data produced using Copernicus data and information funded by the
+  European Union - EU-DEM layers;
+* Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration
+* Mexico terrain data source: INEGI, Continental relief, 2016;
+* New Zealand terrain data Copyright 2011 Crown copyright (c) Land Information New
+  Zealand and the New Zealand Government (All rights reserved);
+* Norway terrain data © Kartverket;
+* United Kingdom terrain data © Environment Agency copyright and/or database right
+  2015. All rights reserved;
+* United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data
+  courtesy of the U.S. Geological Survey.
+
+frontiers.io transforms these geographic data into independent fictional gameplay
+provinces and approximate historical borders. Elevations are simplified and
+exaggerated for visual readability. Forest and desert models are procedural.
+No proprietary original game assets are included.

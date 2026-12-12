@@ -4,7 +4,7 @@ Before doing ANY work in this codebase (including reading for a task, planning, 
 
 ## Project
 
-Independent browser grand strategy inspired by HOI3, set in 1936–1948. TypeScript + Vite, PixiJS for map UI, procedural geography. `src/game.ts` owns world creation/ticks/save format; `types.ts` defines state; `military.ts`, `operations.ts`, `economy.ts`, `government.ts`, `diplomacy.ts`, `strategy.ts`, `campaign.ts` and `plans.ts` implement simulation. `main.ts` hosts menus/HUD, `map.ts` handles map interaction/rendering, `local-map.ts` imports optional local assets, `scripts/setup-map.mjs` generates fallback geography. No mods. Never commit proprietary assets from a local game installation. Keep geographic assumptions and map identity explicit.
+Independent browser grand strategy inspired by HOI3, set in 1936–1948. TypeScript + Vite, PixiJS for tactical overlays and Three.js for terrain rendering, procedural geography. `src/game.ts` owns world creation/ticks/save format; `types.ts` defines state; `military.ts`, `operations.ts`, `economy.ts`, `government.ts`, `diplomacy.ts`, `strategy.ts`, `campaign.ts` and `plans.ts` implement simulation. `main.ts` hosts menus/HUD, `map.ts` handles map interaction/overlays, `map-raster.ts` handles raster decoding and projection, `terrain-scene.ts` handles Three.js terrain, `local-map.ts` imports optional local assets, `scripts/setup-map.mjs` generates fallback geography. No mods. Never commit proprietary assets from a local game installation. Keep geographic assumptions and map identity explicit.
 
 ## Skills routing
 
@@ -15,4 +15,4 @@ Independent browser grand strategy inspired by HOI3, set in 1936–1948. TypeScr
 
 ## Workflow
 
-Keep changes focused and commit independently. Run `npm run format:check`, `npm test`, `npm run build`, and `.venv/bin/python -m unittest discover -s tests -p '*_test.py'` for importer changes. Test actual browser interaction for map changes. Preserve simulation invariants, save compatibility where possible, and symmetric adjacency. Do not silently claim HOI3 parity or historical precision. Keep generated data reproducible; do not hand-edit `public/map.json`. Avoid unnecessary dependencies and unbounded per-frame work.
+Keep changes focused and commit independently. Run `npm run format:check`, `npm test`, `npm run build`, and `.venv/bin/python -m unittest discover -s tests -p '*_test.py'` for importer changes. Run `PLAYWRIGHT_CHANNEL=chrome npm run test:browser` for map changes (or use installed Playwright Chromium). Run `uvx ruff format --check scripts tests` for Python. See `docs/MAP.md` for map generation, geographic assumptions and attribution. Preserve simulation invariants, save compatibility where possible, and symmetric adjacency. Do not silently claim HOI3 parity or historical precision. Keep generated data reproducible; do not hand-edit `public/map.json`. Avoid unnecessary dependencies and unbounded per-frame work.

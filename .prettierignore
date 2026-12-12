@@ -6,3 +6,7 @@ public/map.json
 public/local/
 skills-lock.json
 package-lock.json
+
+public/rivers.json
+test-results/
+playwright-report/

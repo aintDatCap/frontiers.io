@@ -14,7 +14,9 @@
     "map": "node scripts/setup-map.mjs",
     "preview": "vite preview --host 127.0.0.1",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "test:browser": "playwright test",
+    "map:rivers": "node scripts/setup-rivers.mjs"
   },
   "keywords": [],
   "type": "module",

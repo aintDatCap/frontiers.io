@@ -19,7 +19,7 @@ La build frontiers.io implementa un insieme ampio di meccaniche indipendenti. **
 | Eventi e decisioni | Selezione di eventi storici, decisioni, resa, statistiche                                           | Nessun interprete completo degli script HOI3                                                               |
 | IA                 | Bilanci, ricerca, produzione, ordini, ricerca percorsi; delega HQ                                   | Nessuna equivalenza con l'IA originale, calibrazione lunga campagna necessaria                             |
 | TFH                | Custom Game, armor/piercing, combined arms, piani grafici, lend-lease, ledger                       | Tratti acquisiti completi, unità élite nazionali, tattiche e scenari dedicati non riprodotti integralmente |
-| Interfaccia        | Mappa PixiJS, schede di gestione, ricerca, velocità, salvataggi e import/export                     | UI autonoma in inglese, niente multiplayer, mod escluse su richiesta                                       |
+| Interfaccia        | Mappa Three.js/PixiJS, schede di gestione, ricerca, velocità, salvataggi e import/export            | UI autonoma in inglese, niente multiplayer, mod escluse su richiesta                                       |
 
 ## Verifiche svolte
 

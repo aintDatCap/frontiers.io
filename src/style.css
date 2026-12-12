@@ -829,3 +829,8 @@ input:focus {
   grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
+
+.map-credits {
+  color: #c5d5d4;
+  pointer-events: auto;
+}

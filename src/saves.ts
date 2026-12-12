@@ -1,4 +1,5 @@
 // Browser persistence is deliberately independent of campaign serialization.
+// Keep legacy storage keys after the rebrand so existing saves remain discoverable.
 const DB_NAME = 'iron-atlas';
 const STORE_NAME = 'campaigns';
 const SLOT = 'current';
