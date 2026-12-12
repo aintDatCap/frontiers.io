@@ -16,7 +16,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test:browser": "playwright test",
-    "map:rivers": "node scripts/setup-rivers.mjs"
+    "map:rivers": "node scripts/setup-rivers.mjs",
+    "models:generate": "tsx scripts/generate-unit-models.ts"
   },
   "keywords": [],
   "type": "module",
