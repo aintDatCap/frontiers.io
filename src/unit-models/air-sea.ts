@@ -203,8 +203,8 @@ export function aircraft(s: Sculpt, id: Archetype) {
         for (const side of [-1, 1]) {
             const x = span * 0.43;
             const sy = wingHeight(wy, x, span, dihedral, gull);
-            s.oval(0.15, 0.22, 0.33, p.olive, side * x, sy - 0.075, wz - 0.04);
-            if (s.detail) s.oval(0.095, 0.1, 0.12, p.rubber, side * x, sy - 0.16, wz - 0.04);
+            s.oval(0.15, 0.22, 0.33, p.olive, side * x, sy - 0.11, wz - 0.04);
+            if (s.detail) s.oval(0.095, 0.1, 0.12, p.rubber, side * x, sy - 0.195, wz - 0.04);
         }
     }
     if (id === 'tactical_bomber' || id === 'strategic_bomber') {
@@ -216,7 +216,54 @@ export function aircraft(s: Sculpt, id: Archetype) {
         for (let i = 0; i < 6; i++)
             for (const side of [-1, 1]) {
                 const z = -0.46 + i * 0.15;
-                s.box(0.025, 0.066, 0.08, p.glass, side * w * 0.43, y + h * 0.08, z);
+                // Follow the local faceted fuselage instead of embedding identical boxes.
+                const stations = [
+                    [-0.5, 0.15],
+                    [-0.39, 0.7],
+                    [-0.12, 1],
+                    [0.22, 0.92],
+                    [0.43, 0.73],
+                    [0.5, 0.25],
+                ];
+                const surface = (zz: number, yy: number) => {
+                    const k = zz / l;
+                    const j = stations.findIndex(([a]) => a >= k);
+                    const [a, r0] = stations[j - 1],
+                        [b, r1] = stations[j];
+                    const r = r0 + ((r1 - r0) * (k - a)) / (b - a);
+                    const angle = (2 * Math.PI) / s.segments;
+                    return (
+                        side * ((w * r) / 2 - (((yy - y) * w) / h) * Math.tan(angle / 2) + 0.0015)
+                    );
+                };
+                const bounds = [
+                    z - 0.04,
+                    ...stations.map(([k]) => k * l).filter((k) => k > z - 0.04 && k < z + 0.04),
+                    z + 0.04,
+                ];
+                const vertices: number[] = [];
+                const indices: number[] = [];
+                for (let j = 0; j < bounds.length - 1; j++) {
+                    const a = vertices.length / 3;
+                    for (const [zz, yy] of [
+                        [bounds[j], y + 0.012],
+                        [bounds[j], y + 0.078],
+                        [bounds[j + 1], y + 0.078],
+                        [bounds[j + 1], y + 0.012],
+                    ]) {
+                        vertices.push(surface(zz, yy), yy, zz);
+                    }
+                    indices.push(
+                        ...(side > 0
+                            ? [a, a + 1, a + 2, a, a + 2, a + 3]
+                            : [a, a + 2, a + 1, a, a + 3, a + 2]),
+                    );
+                }
+                const geometry = new T.BufferGeometry();
+                geometry.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
+                geometry.setIndex(indices);
+                geometry.computeVertexNormals();
+                s.add(geometry, p.glass);
             }
     }
 }
