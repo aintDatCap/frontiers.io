@@ -1,6 +1,6 @@
 # Stato di parità con HOI3 / TFH
 
-La build Iron Atlas implementa un insieme ampio di meccaniche indipendenti. **Nessuna riga implica equivalenza 1:1**: senza installazione originale accessibile, dati completi e confronto sistematico, non è possibile certificare parità.
+La build frontiers.io implementa un insieme ampio di meccaniche indipendenti. **Nessuna riga implica equivalenza 1:1**: senza installazione originale accessibile, dati completi e confronto sistematico, non è possibile certificare parità.
 
 | Area | Implementazione presente | Differenze e lavoro residuo |
 |---|---|---|

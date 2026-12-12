@@ -1,4 +1,4 @@
-# Iron Atlas — sviluppo web
+# frontiers.io — sviluppo web
 
 Grand strategy indipendente ispirato a Hearts of Iron III / Their Finest Hour. È una build giocabile, non una riproduzione 1:1 del motore o dei dati originali.
 
