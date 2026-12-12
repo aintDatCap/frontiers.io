@@ -3,7 +3,8 @@ import type { World, Province, Unit } from './types';
 import type { MapRaster } from './game';
 import { ensureStrategy } from './strategy';
 import { ensurePlans, visibleProvinceIds } from './plans';
-import { battleDetails } from './military';
+import { MAP_WIDTH as W, MAP_HEIGHT as H, mapX, mapY, rasterColumn } from './map-raster';
+import { TerrainScene, cameraTilt, projectSurfaceY, unprojectSurfaceY } from './terrain-scene';
 
 export type MapMode =
   | 'political'
@@ -14,8 +15,6 @@ export type MapMode =
   | 'infrastructure'
   | 'victory'
   | 'weather';
-const W = 1440,
-  H = 600;
 const terrain: Record<string, number> = {
   sea: 0x274556,
   plains: 0x87916c,
@@ -56,6 +55,19 @@ export class WarMap {
   private raster: MapRaster;
   private pixels!: Int32Array;
   private image!: ImageData;
+  private terrainScene?: TerrainScene;
+  private resizeObserver?: ResizeObserver;
+  private readonly listeners = new AbortController();
+  private readonly keys = new Set<string>();
+  private zoomTarget = 1;
+  private zoomAnchor = { x: 0, y: 0 };
+  private lastOverlay = 0;
+  private lastPalette = '';
+  private disposed = false;
+  private outlineCache = new Map<number, number[]>();
+  private labelBoxes: { x: number; y: number; w: number; h: number }[] = [];
+  private countryLabels: { p: Province; name: string; tag: string; count: number }[] = [];
+  private countryKey = '';
   constructor(w: World, raster?: MapRaster) {
     this.world = w;
     this.ps = new Map(w.provinces.map((p) => [p.id, p]));
@@ -65,13 +77,17 @@ export class WarMap {
     await this.app.init({
       resizeTo: host,
       background: 0x172b3a,
+      backgroundAlpha: 0,
       antialias: true,
       resolution: Math.min(devicePixelRatio, 2),
       autoDensity: true,
       preference: 'webgl',
     });
     host.appendChild(this.app.canvas);
-    this.canvas.width = Math.min(2880, Math.max(1440, this.raster.width));
+    this.app.canvas.classList.add('tactical-canvas');
+    this.app.canvas.setAttribute('aria-label', 'Interactive world map');
+    this.app.canvas.tabIndex = 0;
+    this.canvas.width = Math.min(4096, Math.max(1440, this.raster.width));
     this.canvas.height = Math.round((this.canvas.width * H) / W);
     this.ctx = this.canvas.getContext('2d')!;
     this.image = this.ctx.createImageData(this.canvas.width, this.canvas.height);
@@ -79,13 +95,10 @@ export class WarMap {
     for (let y = 0; y < this.canvas.height; y++) {
       const sy = Math.min(
         this.raster.height - 1,
-        Math.floor((y / this.canvas.height) * this.raster.height),
+        Math.floor(((y + 0.5) / this.canvas.height) * this.raster.height),
       );
       for (let x = 0; x < this.canvas.width; x++) {
-        const sx = Math.min(
-          this.raster.width - 1,
-          Math.floor((x / this.canvas.width) * this.raster.width),
-        );
+        const sx = rasterColumn(((x + 0.5) / this.canvas.width) * W, this.raster.width);
         this.pixels[y * this.canvas.width + x] = this.raster.ids[sy * this.raster.width + sx] ?? -1;
       }
     }
@@ -95,87 +108,289 @@ export class WarMap {
     this.base.height = H;
     this.scene.addChild(this.base, this.labels, this.overlay, this.unitsLayer);
     this.app.stage.addChild(this.scene);
+    try {
+      this.terrainScene = await TerrainScene.create(host, this.canvas, this.world, this.raster);
+      this.base.visible = false;
+    } catch (error) {
+      // A second WebGL context is optional: preserve gameplay with the 2D map.
+      console.warn('3D terrain unavailable; using flat map', error);
+      host.querySelector('.terrain-canvas')?.remove();
+    }
+    this.resizeObserver = new ResizeObserver(() => this.app.queueResize());
+    this.resizeObserver.observe(host);
+    this.app.renderer.on('resize', () => {
+      if (!this.disposed) {
+        this.transform();
+        this.drawOverlay();
+      }
+    });
     this.redraw();
     this.focus(this.world.nations[this.world.player].capital, 3.8);
     const el = this.app.canvas;
-    el.addEventListener('contextmenu', (e) => e.preventDefault());
-    el.addEventListener('pointerdown', (e) => {
-      if (e.button === 0) {
-        el.setPointerCapture(e.pointerId);
-        this.drag = { x: e.offsetX, y: e.offsetY, ox: this.ox, oy: this.oy, moved: false };
-      }
-    });
-    el.addEventListener('pointermove', (e) => {
-      if (this.drag) {
-        const d = this.drag,
-          dx = e.offsetX - d.x,
-          dy = e.offsetY - d.y;
-        if (Math.abs(dx) + Math.abs(dy) > 4) d.moved = true;
-        if (d.moved) {
-          this.ox = d.ox + dx;
-          this.oy = d.oy + dy;
-          this.transform();
+    const signal = this.listeners.signal;
+    el.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
+    el.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (e.button === 0 || e.button === 1) {
+          e.preventDefault();
+          el.focus({ preventScroll: true });
+          el.setPointerCapture(e.pointerId);
+          this.zoomTarget = this.zoom;
+          this.drag = {
+            x: e.offsetX,
+            y: e.offsetY,
+            ox: this.ox,
+            oy: this.oy,
+            moved: e.button === 1,
+          };
         }
-      }
-      this.onHover(this.pick(e.offsetX, e.offsetY));
-    });
-    el.addEventListener('pointerleave', () => this.onHover());
-    el.addEventListener('pointercancel', () => (this.drag = null));
-    el.addEventListener('pointerup', (e) => {
-      const p = this.pick(e.offsetX, e.offsetY);
-      if (e.button === 2 && p) {
-        this.onOrder(p);
-        return;
-      }
-      const moved = this.drag?.moved;
-      this.drag = null;
-      if (!moved && p) {
-        const visible = !this.fog || visibleProvinceIds(this.world, this.world.player).has(p.id);
-        const stack = this.world.units.filter(
-          (u) => u.province === p.id && (visible || u.tag === this.world.player),
-        );
-        const own =
-          stack.find((u) => u.tag === this.world.player && u.kind !== 'hq') ??
-          stack.find((u) => u.tag === this.world.player);
-        this.onSelect(p, own ?? stack[0]);
-      }
-    });
+      },
+      { signal },
+    );
+    el.addEventListener(
+      'pointermove',
+      (e) => {
+        if (this.drag) {
+          const d = this.drag,
+            dx = e.offsetX - d.x,
+            dy = e.offsetY - d.y;
+          if (Math.abs(dx) + Math.abs(dy) > 4) d.moved = true;
+          if (d.moved) {
+            this.ox = d.ox + dx;
+            this.oy = d.oy + dy;
+            this.transform();
+            this.refreshOverlay();
+            return;
+          }
+        }
+        this.onHover(this.pick(e.offsetX, e.offsetY));
+      },
+      { signal },
+    );
+    el.addEventListener('pointerleave', () => this.onHover(), { signal });
+    el.addEventListener(
+      'pointercancel',
+      () => {
+        this.drag = null;
+        this.drawOverlay();
+      },
+      { signal },
+    );
+    el.addEventListener(
+      'pointerup',
+      (e) => {
+        const p = this.pick(e.offsetX, e.offsetY);
+        if (e.button === 2 && p) {
+          this.onOrder(p);
+          return;
+        }
+        if (e.button !== 0 && e.button !== 1) return;
+        const moved = this.drag?.moved;
+        this.drag = null;
+        if (moved) {
+          this.drawOverlay();
+          return;
+        }
+        if (e.button === 0 && p) {
+          const visible = !this.fog || visibleProvinceIds(this.world, this.world.player).has(p.id);
+          const stack = this.world.units.filter(
+            (u) => u.province === p.id && (visible || u.tag === this.world.player),
+          );
+          const own =
+            stack.find((u) => u.tag === this.world.player && u.kind !== 'hq') ??
+            stack.find((u) => u.tag === this.world.player);
+          this.onSelect(p, own ?? stack[0]);
+        }
+      },
+      { signal },
+    );
     el.addEventListener(
       'wheel',
       (e) => {
         e.preventDefault();
-        const old = this.zoom;
-        this.zoom = Math.min(15, Math.max(0.25, this.zoom * Math.exp(-e.deltaY * 0.0015)));
-        this.ox = e.offsetX - ((e.offsetX - this.ox) * this.zoom) / old;
-        this.oy = e.offsetY - ((e.offsetY - this.oy) * this.zoom) / old;
-        this.transform();
-        this.drawOverlay();
+        this.zoomAnchor = { x: e.offsetX, y: e.offsetY };
+        this.zoomTarget = this.clampZoom(this.zoomTarget * Math.exp(-e.deltaY * 0.0015));
       },
-      { passive: false },
+      { passive: false, signal },
     );
+    const navigationKeys = new Set([
+      'arrowleft',
+      'arrowright',
+      'arrowup',
+      'arrowdown',
+      'w',
+      'a',
+      's',
+      'd',
+    ]);
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        const key = e.key.toLowerCase();
+        if (
+          !navigationKeys.has(key) ||
+          e.ctrlKey ||
+          e.altKey ||
+          e.metaKey ||
+          document.activeElement?.matches('input,textarea,select,[contenteditable=true]')
+        )
+          return;
+        e.preventDefault();
+        this.keys.add(key);
+      },
+      { signal },
+    );
+    window.addEventListener(
+      'keyup',
+      (e) => {
+        if (this.keys.delete(e.key.toLowerCase()) && !this.keys.size) this.refreshOverlay(true);
+      },
+      { signal },
+    );
+    window.addEventListener(
+      'blur',
+      () => {
+        if (this.keys.size) {
+          this.keys.clear();
+          this.refreshOverlay(true);
+        }
+      },
+      { signal },
+    );
+    this.app.ticker.add((ticker) => this.moveCamera(Math.min(50, ticker.deltaMS)));
+  }
+  private get tilt() {
+    return this.terrainScene ? cameraTilt(this.zoom) : 0;
+  }
+  private get scaleY() {
+    return this.zoom * Math.cos(this.tilt);
+  }
+  private clampZoom(z: number) {
+    const fit = Math.min(this.app.screen.width / W, this.app.screen.height / H);
+    return Math.max(Math.max(fit, 0.08), Math.min(18, z));
+  }
+  private refreshOverlay(force = false) {
+    const now = performance.now();
+    if (force || now - this.lastOverlay >= 85) {
+      this.lastOverlay = now;
+      this.drawOverlay();
+    }
+  }
+  private moveCamera(ms: number) {
+    if (this.disposed) return;
+    let moved = false;
+    if (Math.abs(this.zoomTarget - this.zoom) > 0.001) {
+      const difference = this.zoomTarget - this.zoom;
+      const z =
+        Math.abs(difference) < 0.012
+          ? this.zoomTarget
+          : this.zoom + difference * (1 - Math.exp(-ms / 75));
+      this.zoomAround(z, this.zoomAnchor.x, this.zoomAnchor.y);
+      moved = true;
+    }
+    const left = this.keys.has('arrowleft') || this.keys.has('a');
+    const right = this.keys.has('arrowright') || this.keys.has('d');
+    const up = this.keys.has('arrowup') || this.keys.has('w');
+    const down = this.keys.has('arrowdown') || this.keys.has('s');
+    if (left || right || up || down) {
+      const dx = Number(left) - Number(right),
+        dy = Number(up) - Number(down);
+      const distance = (ms * 0.75) / (dx && dy ? Math.SQRT2 : 1);
+      this.ox += dx * distance;
+      this.oy += dy * distance;
+      moved = true;
+    }
+    if (moved) {
+      this.transform();
+      this.refreshOverlay(Math.abs(this.zoomTarget - this.zoom) < 0.001 && !this.keys.size);
+    }
+  }
+  private projectedY(x: number, y: number) {
+    return projectSurfaceY(y, this.terrainScene?.heightAt(x, y) ?? 0, this.tilt);
+  }
+  private groundPoint(x: number, y: number) {
+    const gx = (x - this.ox) / this.zoom,
+      gy = (y - this.oy) / this.scaleY;
+    return [
+      gx,
+      this.terrainScene
+        ? unprojectSurfaceY(gx, gy, this.tilt, (a, b) => this.terrainScene!.heightAt(a, b))
+        : gy,
+    ] as const;
+  }
+  private zoomAround(z: number, x: number, y: number) {
+    const [gx, gy] = this.groundPoint(x, y);
+    this.zoom = this.clampZoom(z);
+    this.ox = x - gx * this.zoom;
+    this.oy = y - this.projectedY(gx, gy) * this.scaleY;
   }
   xy(p: Province) {
-    return [(p.x + 180) * 4, (84 - p.y) * 4] as const;
+    const x = mapX(p.x),
+      y = mapY(p.y);
+    return [x, this.projectedY(x, y)] as const;
   }
   pick(x: number, y: number) {
-    const col = Math.floor(((x - this.ox) / this.zoom / W) * this.raster.width),
-      row = Math.floor(((y - this.oy) / this.zoom / H) * this.raster.height);
-    if (col < 0 || col >= this.raster.width || row < 0 || row >= this.raster.height) return;
+    const [gx, gy] = this.groundPoint(x, y);
+    if (gx < 0 || gx >= W || gy < 0 || gy >= H) return;
+    const col = rasterColumn(gx, this.raster.width),
+      row = Math.floor((gy / H) * this.raster.height);
     return this.ps.get(this.raster.ids[row * this.raster.width + col]);
   }
   focus(id: number, z = this.zoom) {
     const p = this.ps.get(id);
     if (!p) return;
+    this.zoom = this.clampZoom(z);
+    this.zoomTarget = this.zoom;
     const [x, y] = this.xy(p);
-    this.zoom = z;
-    this.ox = this.app.screen.width / 2 - x * z;
-    this.oy = this.app.screen.height / 2 - y * z;
+    this.ox = this.app.screen.width / 2 - x * this.zoom;
+    this.oy = this.app.screen.height / 2 - y * this.scaleY;
     this.transform();
     this.drawOverlay();
   }
+  zoomBy(factor: number) {
+    this.zoomAnchor = { x: this.app.screen.width / 2, y: this.app.screen.height / 2 };
+    this.zoomTarget = this.clampZoom(this.zoomTarget * factor);
+  }
+  worldView() {
+    this.zoom = Math.min(this.app.screen.width / W, this.app.screen.height / H);
+    this.zoomTarget = this.zoom;
+    this.ox = (this.app.screen.width - W * this.zoom) / 2;
+    this.oy = (this.app.screen.height - H * this.scaleY) / 2;
+    this.transform();
+    this.drawOverlay();
+  }
+  private renderTerrain() {
+    this.terrainScene?.setView(
+      this.app.screen.width,
+      this.app.screen.height,
+      this.zoom,
+      this.ox,
+      this.oy,
+      this.tilt,
+      this.mode === 'political' || this.mode === 'terrain',
+    );
+  }
   transform() {
+    const bound = (offset: number, map: number, view: number) => {
+      if (map <= view) return (view - map) / 2;
+      const margin = Math.min(80, view * 0.15);
+      return Math.max(view - map - margin, Math.min(margin, offset));
+    };
+    this.ox = bound(this.ox, W * this.zoom, this.app.screen.width);
+    this.oy = bound(this.oy, H * this.scaleY, this.app.screen.height);
     this.scene.position.set(this.ox, this.oy);
-    this.scene.scale.set(this.zoom);
+    this.scene.scale.set(this.zoom, this.scaleY);
+    this.renderTerrain();
+  }
+  destroy() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.listeners.abort();
+    this.resizeObserver?.disconnect();
+    this.terrainScene?.destroy();
+    this.keys.clear();
+    this.app.destroy(true, { children: true, texture: true, textureSource: true });
   }
   setMode(mode: MapMode) {
     this.mode = mode;
@@ -225,10 +440,25 @@ export class WarMap {
     for (const p of this.world.provinces) {
       const base = this.color(p);
       palette.set(p.id, base);
-      border.set(p.id, shade(base, 0.87));
+      border.set(p.id, shade(base, p.terrain === 'sea' ? 0.95 : 0.83));
       nationBorder.set(p.id, shade(base, 0.6));
       controllers.set(p.id, p.controller);
     }
+    const countryKey = this.world.provinces.map((p) => p.controller).join(',');
+    if (countryKey !== this.countryKey) {
+      this.countryKey = countryKey;
+      this.rebuildCountryLabels();
+    }
+    const key =
+      this.mode +
+      '|' +
+      this.world.provinces.map((p) => palette.get(p.id) + ':' + p.controller).join(',');
+    if (key === this.lastPalette) {
+      this.renderTerrain();
+      this.drawOverlay();
+      return;
+    }
+    this.lastPalette = key;
     const width = this.canvas.width,
       height = this.canvas.height,
       buf = this.image.data,
@@ -276,25 +506,118 @@ export class WarMap {
         buf[k + 3] = 255;
       }
     this.ctx.putImageData(this.image, 0, 0);
-    this.texture.source.update();
+    if (this.terrainScene) {
+      this.terrainScene.updateTexture();
+      this.renderTerrain();
+    } else this.texture.source.update();
     this.drawOverlay();
   }
-  private label(text: string, x: number, y: number, size: number, color = 0xffeac1) {
+  private rebuildCountryLabels() {
+    this.countryLabels = [];
+    for (const nation of Object.values(this.world.nations)) {
+      const capital = this.ps.get(nation.capital);
+      if (!capital || capital.controller !== nation.tag) continue;
+      const queue = [capital],
+        seen = new Set([capital.id]);
+      const origin = mapX(capital.x);
+      const relativeX = (p: Province) => ((mapX(p.x) - origin + W * 1.5) % W) - W / 2;
+      let sx = 0,
+        sy = 0;
+      for (let i = 0; i < queue.length; i++) {
+        const p = queue[i];
+        sx += relativeX(p);
+        sy += p.y;
+        for (const id of p.neighbors) {
+          if (seen.has(id)) continue;
+          const q = this.ps.get(id);
+          if (!q || q.terrain === 'sea' || q.controller !== nation.tag) continue;
+          seen.add(id);
+          queue.push(q);
+        }
+      }
+      const x = sx / queue.length,
+        y = sy / queue.length;
+      const distance = (p: Province) => (relativeX(p) - x) ** 2 + ((p.y - y) * 4) ** 2;
+      const p = queue.reduce((best, q) => (distance(q) < distance(best) ? q : best), capital);
+      this.countryLabels.push({ p, name: nation.name, tag: nation.tag, count: queue.length });
+    }
+    this.countryLabels.sort((a, b) => b.count - a.count);
+  }
+  private label(
+    text: string,
+    x: number,
+    y: number,
+    size: number,
+    color = 0xffeac1,
+    centered = false,
+    avoidOverlap = false,
+  ) {
+    // Rasterize at screen size rather than magnifying tiny world-space glyphs.
+    const fontSize = Math.max(9, Math.min(19, size * this.zoom));
+    const w = text.length * fontSize * 0.63 + 4,
+      h = fontSize * 1.4;
+    const box = {
+      x: x * this.zoom + this.ox - (centered ? w / 2 : 0),
+      y: y * this.scaleY + this.oy - (centered ? h / 2 : 0),
+      w,
+      h,
+    };
+    if (
+      avoidOverlap &&
+      this.labelBoxes.some(
+        (b) => box.x < b.x + b.w && box.x + box.w > b.x && box.y < b.y + b.h && box.y + box.h > b.y,
+      )
+    )
+      return;
+    if (avoidOverlap) this.labelBoxes.push(box);
     const t = new Text({
       text,
+      resolution: Math.min(devicePixelRatio, 2),
       style: {
         fontFamily: 'system-ui',
-        fontSize: size,
+        fontSize,
+        fontWeight: '600',
         fill: color,
-        stroke: { color: 0x18272c, width: 1.6 / Math.sqrt(this.zoom) },
+        stroke: { color: 0x18272c, width: 2 },
+        padding: 2,
       },
     });
+    if (centered) t.anchor.set(0.5);
+    t.scale.set(1 / this.zoom, 1 / this.scaleY);
     t.position.set(x, y);
     this.labels.addChild(t);
+  }
+  private selectedOutline(id: number): number[] {
+    const cached = this.outlineCache.get(id);
+    if (cached) return cached;
+    const width = this.canvas.width,
+      height = this.canvas.height,
+      ids = this.pixels;
+    const dx = W / width,
+      dy = H / height,
+      edges: number[] = [];
+    for (let y = 0; y < height; y++)
+      for (let x = 0; x < width; x++) {
+        const i = y * width + x;
+        if (ids[i] !== id) continue;
+        const a = x * dx,
+          b = y * dy,
+          c = a + dx,
+          d = b + dy;
+        if (x === 0 || ids[i - 1] !== id) edges.push(a, b, a, d);
+        if (x === width - 1 || ids[i + 1] !== id) edges.push(c, b, c, d);
+        if (y === 0 || ids[i - width] !== id) edges.push(a, b, c, b);
+        if (y === height - 1 || ids[i + width] !== id) edges.push(a, d, c, d);
+      }
+    if (this.outlineCache.size >= 32)
+      this.outlineCache.delete(this.outlineCache.keys().next().value!);
+    this.outlineCache.set(id, edges);
+    return edges;
   }
   drawOverlay() {
     this.overlay.clear();
     this.unitsLayer.clear();
+    this.labelBoxes = [];
     for (const child of this.labels.removeChildren()) child.destroy();
     const size = 1 / Math.sqrt(this.zoom);
     const viewport = (p: Province) => {
@@ -302,24 +625,27 @@ export class WarMap {
       return (
         x * this.zoom + this.ox > -40 &&
         x * this.zoom + this.ox < this.app.screen.width + 40 &&
-        y * this.zoom + this.oy > -40 &&
-        y * this.zoom + this.oy < this.app.screen.height + 40
+        y * this.scaleY + this.oy > -40 &&
+        y * this.scaleY + this.oy < this.app.screen.height + 40
       );
     };
     if (this.zoom < 2.8) {
-      for (const nation of Object.values(this.world.nations)) {
-        const p = this.ps.get(nation.capital);
-        if (p && p.controller === nation.tag && viewport(p)) {
-          const [x, y] = this.xy(p);
-          this.label(nation.tag, x - 6 * size, y - 8 * size, 9 * size, 0xeee1c4);
-        }
+      for (const label of this.countryLabels) {
+        if (
+          !viewport(label.p) ||
+          (this.zoom < 0.9 && label.count < 90 && label.tag !== this.world.player)
+        )
+          continue;
+        const [x, y] = this.xy(label.p);
+        const name = label.count >= 140 ? label.name.toUpperCase() : label.tag;
+        this.label(name, x, y, (label.count >= 140 ? 14 : 11) / this.zoom, 0xeee1c4, true, true);
       }
     }
     for (const p of this.world.provinces) {
       if (!p.vp || !viewport(p)) continue;
       const [x, y] = this.xy(p);
       this.overlay.circle(x, y, 1.3 * size).fill(0xffe7ac);
-      if (this.zoom > 2.8) this.label(p.name, x + 2, y + 2, 7 * size);
+      if (this.zoom > 2.8) this.label(p.name, x + 2, y + 2, 7 * size, 0xffeac1, false, true);
     }
     const visible = this.fog ? visibleProvinceIds(this.world, this.world.player) : null;
     const groups = new Map<number, Unit[]>();
@@ -377,6 +703,7 @@ export class WarMap {
               if (!a || !b) continue;
               const [x, y] = this.xy(a),
                 [X, Y] = this.xy(b);
+              if (Math.abs(X - x) > W / 2) continue;
               const angle = Math.atan2(Y - y, X - x),
                 k = 7 * size;
               this.overlay
@@ -399,7 +726,17 @@ export class WarMap {
     const p = this.ps.get(this.selected);
     if (p) {
       const [x, y] = this.xy(p);
-      this.overlay.circle(x, y, Math.max(2, 5 * size)).stroke({ color: 0xffd68c, width: 1.2 });
+      if (this.zoom >= 1.2) {
+        const edges = this.selectedOutline(p.id);
+        for (let i = 0; i < edges.length; i += 4) {
+          const [a, b, c, d] = edges.slice(i, i + 4);
+          this.overlay.moveTo(a, this.projectedY(a, b)).lineTo(c, this.projectedY(c, d));
+        }
+        this.overlay.stroke({ color: 0xffd68c, width: 1.6 / this.zoom });
+      }
+      this.overlay
+        .circle(x, y, Math.max(2 / this.zoom, 2.5 * size))
+        .stroke({ color: 0xffd68c, width: 1.5 / this.zoom });
     }
     const u = this.world.units.find((u) => u.id === this.unit);
     if (u) {
@@ -410,9 +747,10 @@ export class WarMap {
         let prev = p;
         for (const id of u.order) {
           const q = this.ps.get(id);
-          if (q && Math.abs(q.x - prev.x) < 180) {
+          if (q) {
             const [a, b] = this.xy(q);
-            this.overlay.lineTo(a, b);
+            if (Math.abs(mapX(q.x) - mapX(prev.x)) < W / 2) this.overlay.lineTo(a, b);
+            else this.overlay.moveTo(a, b);
             prev = q;
           }
         }

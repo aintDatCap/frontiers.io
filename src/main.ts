@@ -153,7 +153,7 @@ function menu() {
   if (interval) clearInterval(interval);
   speed = 0;
   isRunning = false;
-  if (map?.app.renderer) map.app.destroy(true, { children: true });
+  map?.destroy();
   root.innerHTML = `<div class="menu"><div class="menu-bg"></div><main class="menu-main"><div class="kicker">GRAND STRATEGY • 1936–1948</div><h1>frontiers<em>.io</em></h1><p class="subtitle">A world in the balance.</p><div class="menu-grid"><section class="menu-panel"><h2>Choose your campaign</h2><div class="scenario-list">${availableScenarios(
     data,
   )
@@ -181,7 +181,7 @@ function menu() {
     )
     .join(
       '',
-    )}</select></label><div class="menu-actions">${button('Begin campaign', 'start', '', 'primary')}${button('Custom setup', 'customOpen')}${button('Load save', 'import')}${saved ? button('Continue', 'continue') : ''}</div></section></div><footer>frontiers.io / DEVELOPMENT BUILD · TypeScript + PixiJS · Map data: ${data.source === 'local-hoi3' ? 'Local installation' : 'Natural Earth'}</footer></main></div><input type="file" id="file" accept=".json" hidden>`;
+    )}</select></label><div class="menu-actions">${button('Begin campaign', 'start', '', 'primary')}${button('Custom setup', 'customOpen')}${button('Load save', 'import')}${saved ? button('Continue', 'continue') : ''}</div></section></div><footer>frontiers.io / DEVELOPMENT BUILD · TypeScript + PixiJS + Three.js · Map data: ${data.source === 'local-hoi3' ? 'Local installation' : 'Natural Earth'}</footer></main></div><input type="file" id="file" accept=".json" hidden>`;
   bindFile();
 }
 async function begin(world: World) {
@@ -189,7 +189,7 @@ async function begin(world: World) {
   if (!source) throw Error('The local map required by this save is not installed.');
   checkMap(world, source);
   if (interval) clearInterval(interval);
-  if (map?.app.renderer && isRunning) map.app.destroy(true, { children: true });
+  if (isRunning) map?.destroy();
   data = source;
   w = world;
   speed = 0;
@@ -205,7 +205,7 @@ async function begin(world: World) {
   brigadeUnit = -1;
   mapMode = 'political';
   isRunning = true;
-  root.innerHTML = `<div class="game"><header class="topbar"><div class="brand"><b>frontiers<span>.io</span></b><small>COMMAND INTERFACE</small></div><div id="national" class="national"></div><div id="stocks" class="stocks"></div><div id="clock" class="clock"></div></header><nav id="nav" class="nav"></nav><main class="workspace"><aside id="left" class="left sidebar"></aside><div class="map-area"><div id="map"></div><div class="map-top"><div id="map-label" class="map-label">POLITICAL MAP</div><div class="map-tools">${button('⌖ Capital', 'capital')}${button('−', 'zoom', -1)}${button('+', 'zoom', 1)}${button('World', 'worldView')}</div></div><div id="hover" class="hover"></div><div class="map-bottom"><div id="modes" class="modes"></div><small>Drag to pan · Wheel to zoom · Right-click to order</small></div><div id="toast" class="toast"></div></div><aside id="right" class="right sidebar"></aside></main><footer class="statusbar"><div id="status"></div><div class="save-tools">${button('Save', 'save')}${button('Export', 'export')}${button('Load', 'import')}${button('Main menu', 'menu')}</div></footer><input type="file" id="file" accept=".json" hidden></div>`;
+  root.innerHTML = `<div class="game"><header class="topbar"><div class="brand"><b>frontiers<span>.io</span></b><small>COMMAND INTERFACE</small></div><div id="national" class="national"></div><div id="stocks" class="stocks"></div><div id="clock" class="clock"></div></header><nav id="nav" class="nav"></nav><main class="workspace"><aside id="left" class="left sidebar"></aside><div class="map-area"><div id="map"></div><div class="map-top"><div id="map-label" class="map-label">POLITICAL MAP</div><div class="map-tools">${button('⌖ Capital', 'capital')}${button('−', 'zoom', -1)}${button('+', 'zoom', 1)}${button('World', 'worldView')}</div></div><div id="hover" class="hover"></div><div class="map-bottom"><div id="modes" class="modes"></div><small>Drag / WASD to pan · Wheel to zoom · Right-click to order</small></div><div id="toast" class="toast"></div></div><aside id="right" class="right sidebar"></aside></main><footer class="statusbar"><div id="status"></div><div class="save-tools">${button('Save', 'save')}${button('Export', 'export')}${button('Load', 'import')}${button('Main menu', 'menu')}</div></footer><input type="file" id="file" accept=".json" hidden></div>`;
   planId = -1;
   planOrigin = -1;
   planMarker = false;
@@ -961,17 +961,10 @@ async function action(key: string, val: string) {
       focusProvince(w.nations[targetTag].capital);
       return;
     case 'zoom':
-      map.focus(
-        selected,
-        Math.min(15, Math.max(0.25, map.zoom * (Number(val) > 0 ? 1.3 : 1 / 1.3))),
-      );
+      map.zoomBy(Number(val) > 0 ? 1.3 : 1 / 1.3);
       return;
     case 'worldView':
-      map.zoom = Math.min(map.app.screen.width / 1440, map.app.screen.height / 600);
-      map.ox = (map.app.screen.width - 1440 * map.zoom) / 2;
-      map.oy = (map.app.screen.height - 600 * map.zoom) / 2;
-      map.transform();
-      map.drawOverlay();
+      map.worldView();
       return;
     case 'unit':
       unitId = Number(val);
