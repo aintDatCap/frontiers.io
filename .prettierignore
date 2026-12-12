@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.venv/
+.agents/
+public/map.json
+public/local/
+skills-lock.json
+package-lock.json

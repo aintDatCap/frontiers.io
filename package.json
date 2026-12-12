@@ -12,7 +12,9 @@
     "dev": "vite --host 127.0.0.1",
     "build": "tsc && vite build",
     "map": "node scripts/setup-map.mjs",
-    "preview": "vite preview --host 127.0.0.1"
+    "preview": "vite preview --host 127.0.0.1",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "keywords": [],
   "type": "module",
@@ -24,6 +26,7 @@
     "world-atlas": "^2.0.2"
   },
   "devDependencies": {
+    "prettier": "^3.10.2",
     "tsx": "^4.23.15"
   },
   "private": true

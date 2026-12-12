@@ -19,8 +19,7 @@ function makeRecord(text: string | null): SaveRecord {
 function isRecord(value: unknown): value is SaveRecord {
   if (!value || typeof value !== 'object') return false;
   const r = value as Partial<SaveRecord>;
-  return Number.isSafeInteger(r.updatedAt) &&
-    (r.text === null || typeof r.text === 'string');
+  return Number.isSafeInteger(r.updatedAt) && (r.text === null || typeof r.text === 'string');
 }
 
 function openDatabase(): Promise<IDBDatabase> {
@@ -42,7 +41,10 @@ function openDatabase(): Promise<IDBDatabase> {
     };
     request.onsuccess = () => {
       const db = request.result;
-      if (failed) { db.close(); return; }
+      if (failed) {
+        db.close();
+        return;
+      }
       db.onversionchange = () => db.close();
       resolve(db);
     };
@@ -66,7 +68,11 @@ async function transaction<T>(
       try {
         request = operation(tx.objectStore(STORE_NAME));
       } catch (error) {
-        try { tx.abort(); } catch { /* transaction already inactive */ }
+        try {
+          tx.abort();
+        } catch {
+          /* transaction already inactive */
+        }
         reject(error);
       }
     });
@@ -76,7 +82,7 @@ async function transaction<T>(
 }
 
 async function databaseRecord(): Promise<SaveRecord | null> {
-  const value: unknown = await transaction('readonly', store => store.get(SLOT));
+  const value: unknown = await transaction('readonly', (store) => store.get(SLOT));
   if (value === undefined) return null;
   if (!isRecord(value)) throw new Error('Invalid campaign storage record');
   return value;
@@ -112,13 +118,15 @@ function cleanupLocal(record: SaveRecord): void {
       storage.removeItem(LEGACY_KEY);
       storage.removeItem(FALLBACK_KEY);
     }
-  } catch { /* primary transaction has already committed */ }
+  } catch {
+    /* primary transaction has already committed */
+  }
 }
 
 async function persist(text: string | null): Promise<void> {
   const record = makeRecord(text);
   try {
-    await transaction('readwrite', store => store.put(record, SLOT));
+    await transaction('readwrite', (store) => store.put(record, SLOT));
     cleanupLocal(record);
     return;
   } catch (databaseError) {
@@ -126,11 +134,18 @@ async function persist(text: string | null): Promise<void> {
       // A timestamped fallback must win over an older IndexedDB save if
       // IndexedDB temporarily fails and subsequently becomes available.
       globalThis.localStorage.setItem(FALLBACK_KEY, JSON.stringify(record));
-      try { globalThis.localStorage.removeItem(LEGACY_KEY); } catch { /* best effort */ }
+      try {
+        globalThis.localStorage.removeItem(LEGACY_KEY);
+      } catch {
+        /* best effort */
+      }
     } catch (localError) {
       throw new Error(
         'Cannot persist campaign in browser storage. Export a save file instead. ' +
-        'IndexedDB: ' + String(databaseError) + '; localStorage: ' + String(localError),
+          'IndexedDB: ' +
+          String(databaseError) +
+          '; localStorage: ' +
+          String(localError),
       );
     }
   }
@@ -143,16 +158,28 @@ async function currentRecord(): Promise<SaveRecord | null> {
   let fallbackError: unknown;
   let primaryFailed = false;
   let fallbackFailed = false;
-  try { primary = await databaseRecord(); }
-  catch (error) { primaryFailed = true; primaryError = error; }
-  try { fallback = localRecord(); }
-  catch (error) { fallbackFailed = true; fallbackError = error; }
-  if (primaryFailed && fallbackFailed) {
-    throw new Error('Cannot read campaign storage. IndexedDB: ' +
-      String(primaryError) + '; localStorage: ' + String(fallbackError));
+  try {
+    primary = await databaseRecord();
+  } catch (error) {
+    primaryFailed = true;
+    primaryError = error;
   }
-  const record = !primary || (fallback && fallback.updatedAt > primary.updatedAt)
-    ? fallback : primary;
+  try {
+    fallback = localRecord();
+  } catch (error) {
+    fallbackFailed = true;
+    fallbackError = error;
+  }
+  if (primaryFailed && fallbackFailed) {
+    throw new Error(
+      'Cannot read campaign storage. IndexedDB: ' +
+        String(primaryError) +
+        '; localStorage: ' +
+        String(fallbackError),
+    );
+  }
+  const record =
+    !primary || (fallback && fallback.updatedAt > primary.updatedAt) ? fallback : primary;
   if (record) lastTimestamp = Math.max(lastTimestamp, record.updatedAt);
   return record;
 }

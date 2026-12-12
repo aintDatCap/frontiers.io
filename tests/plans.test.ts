@@ -4,38 +4,88 @@ import { newWorld } from '../src/game.ts';
 import { type Province, type Unit, warKey } from '../src/types.ts';
 import { setSpyMission } from '../src/strategy.ts';
 import {
-  ensurePlans, createPlan, addPlanArrow, addPlanMarker, removePlan, removePlanItem,
-  setPlanVisible, setPlansVisible, togglePlanVisibility, visibleProvinceIds,
+  ensurePlans,
+  createPlan,
+  addPlanArrow,
+  addPlanMarker,
+  removePlan,
+  removePlanItem,
+  setPlanVisible,
+  setPlansVisible,
+  togglePlanVisibility,
+  visibleProvinceIds,
 } from '../src/plans.ts';
 
 function province(id: number, owner: string, neighbors: number[]): Province {
-  return { id, owner, controller: owner, neighbors, name: 'P' + id, terrain: 'plains',
-    x: id, y: 0, ic: 10, vp: 1, infrastructure: 100, port: 0, airbase: 0,
-    fort: 0, resources: {}, supply: 0 };
+  return {
+    id,
+    owner,
+    controller: owner,
+    neighbors,
+    name: 'P' + id,
+    terrain: 'plains',
+    x: id,
+    y: 0,
+    ic: 10,
+    vp: 1,
+    infrastructure: 100,
+    port: 0,
+    airbase: 0,
+    fort: 0,
+    resources: {},
+    supply: 0,
+  };
 }
 function unit(id: number, tag: string, province: number, strength = 100): Unit {
-  return { id, tag, province, name: 'U' + id, kind: 'land', brigades: ['infantry'],
-    strength, organization: 100, supply: 100, fuel: 100, order: [], progress: 0,
-    parent: null, experience: 0 };
+  return {
+    id,
+    tag,
+    province,
+    name: 'U' + id,
+    kind: 'land',
+    brigades: ['infantry'],
+    strength,
+    organization: 100,
+    supply: 100,
+    fuel: 100,
+    order: [],
+    progress: 0,
+    parent: null,
+    experience: 0,
+  };
 }
 function fixture() {
-  const w = newWorld({
-    provinces: [
-      province(10, 'GER', [20]), province(20, 'POL', [10, 30]),
-      province(30, 'POL', [20, 40]), province(40, 'POL', [30]),
-      province(50, 'ITA', [60]), province(60, 'POL', [50]),
-      province(70, 'POL', []), province(80, 'SWE', [90]), province(90, 'POL', [80]),
-      province(100, 'POL', []),
-    ],
-    names: { GER: 'Germany', POL: 'Poland', ITA: 'Italy', SWE: 'Sweden' },
-    capitals: { GER: 10, POL: 30, ITA: 50, SWE: 80 },
-  }, 'GER');
+  const w = newWorld(
+    {
+      provinces: [
+        province(10, 'GER', [20]),
+        province(20, 'POL', [10, 30]),
+        province(30, 'POL', [20, 40]),
+        province(40, 'POL', [30]),
+        province(50, 'ITA', [60]),
+        province(60, 'POL', [50]),
+        province(70, 'POL', []),
+        province(80, 'SWE', [90]),
+        province(90, 'POL', [80]),
+        province(100, 'POL', []),
+      ],
+      names: { GER: 'Germany', POL: 'Poland', ITA: 'Italy', SWE: 'Sweden' },
+      capitals: { GER: 10, POL: 30, ITA: 50, SWE: 80 },
+    },
+    'GER',
+  );
   w.nations.GER.faction = w.nations.ITA.faction = 'axis';
   w.nations.POL.faction = w.nations.SWE.faction = 'neutral';
   w.nations.GER.spies = {};
   w.wars = [warKey('GER', 'POL')];
-  w.units = [unit(1, 'GER', 10), unit(2, 'ITA', 50), unit(3, 'POL', 40),
-    unit(4, 'POL', 70, 0), unit(5, 'SWE', 80), unit(6, 'POL', 100)];
+  w.units = [
+    unit(1, 'GER', 10),
+    unit(2, 'ITA', 50),
+    unit(3, 'POL', 40),
+    unit(4, 'POL', 70, 0),
+    unit(5, 'SWE', 80),
+    unit(6, 'POL', 100),
+  ];
   return w;
 }
 
@@ -102,6 +152,9 @@ test('fog reveals friendly formations, adjacent provinces and occupied targets o
 test('neutral factions do not share sight and occupation follows controller', () => {
   const w = fixture();
   w.nations.GER.faction = w.nations.ITA.faction = 'neutral';
-  w.provinces.find(p => p.id === 30)!.controller = 'GER';
-  assert.deepEqual([...visibleProvinceIds(w, 'GER')].sort((a, b) => a - b), [10, 20, 30]);
+  w.provinces.find((p) => p.id === 30)!.controller = 'GER';
+  assert.deepEqual(
+    [...visibleProvinceIds(w, 'GER')].sort((a, b) => a - b),
+    [10, 20, 30],
+  );
 });

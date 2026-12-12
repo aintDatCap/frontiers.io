@@ -35,11 +35,13 @@ export type PlanState = PlansState;
 
 // Optional on old saves; only plain JSON-compatible data is persisted.
 declare module './types' {
-  interface World { plans?: PlansState }
+  interface World {
+    plans?: PlansState;
+  }
 }
 
 export function ensurePlans(w: World): PlansState {
-  return w.plans ??= { visible: true, nextPlanId: 1, nextItemId: 1, plans: [] };
+  return (w.plans ??= { visible: true, nextPlanId: 1, nextItemId: 1, plans: [] });
 }
 
 const defaultColor = 0xffc857;
@@ -49,33 +51,65 @@ function validColor(color: PlanColor): boolean {
     : typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
 }
 
-export function createPlan(w: World, name: string, color: PlanColor = defaultColor): OperationalPlan | undefined {
+export function createPlan(
+  w: World,
+  name: string,
+  color: PlanColor = defaultColor,
+): OperationalPlan | undefined {
   const clean = name.trim();
   if (!clean || !validColor(color)) return undefined;
   const state = ensurePlans(w);
-  const plan: OperationalPlan = { id: state.nextPlanId++, name: clean, color, visible: true, items: [] };
+  const plan: OperationalPlan = {
+    id: state.nextPlanId++,
+    name: clean,
+    color,
+    visible: true,
+    items: [],
+  };
   state.plans.push(plan);
   return plan;
 }
 
 function hasProvince(w: World, id: number): boolean {
-  return Number.isInteger(id) && w.provinces.some(p => p.id === id);
+  return Number.isInteger(id) && w.provinces.some((p) => p.id === id);
 }
 
-export function addPlanArrow(w: World, planId: number, from: number, to: number): PlanArrow | undefined {
-  const plan = w.plans?.plans.find(p => p.id === planId);
+export function addPlanArrow(
+  w: World,
+  planId: number,
+  from: number,
+  to: number,
+): PlanArrow | undefined {
+  const plan = w.plans?.plans.find((p) => p.id === planId);
   if (!plan || from === to || !hasProvince(w, from) || !hasProvince(w, to)) return undefined;
   // Endpoints need not be adjacent or traversable: this is an annotation, not an order.
-  const item: PlanArrow = { id: ensurePlans(w).nextItemId++, kind: 'arrow', from, to, color: plan.color };
+  const item: PlanArrow = {
+    id: ensurePlans(w).nextItemId++,
+    kind: 'arrow',
+    from,
+    to,
+    color: plan.color,
+  };
   plan.items.push(item);
   return item;
 }
 
-export function addPlanMarker(w: World, planId: number, province: number, text: string, color?: PlanColor): PlanMarker | undefined {
-  const plan = w.plans?.plans.find(p => p.id === planId);
-  if (!plan || !hasProvince(w, province) || (color !== undefined && !validColor(color))) return undefined;
+export function addPlanMarker(
+  w: World,
+  planId: number,
+  province: number,
+  text: string,
+  color?: PlanColor,
+): PlanMarker | undefined {
+  const plan = w.plans?.plans.find((p) => p.id === planId);
+  if (!plan || !hasProvince(w, province) || (color !== undefined && !validColor(color)))
+    return undefined;
   const item: PlanMarker = {
-    id: ensurePlans(w).nextItemId++, kind: 'marker', province, text: text.trim(), color: color ?? plan.color,
+    id: ensurePlans(w).nextItemId++,
+    kind: 'marker',
+    province,
+    text: text.trim(),
+    color: color ?? plan.color,
   };
   plan.items.push(item);
   return item;
@@ -84,30 +118,30 @@ export function addPlanMarker(w: World, planId: number, province: number, text: 
 export function removePlan(w: World, id: number): boolean {
   const state = w.plans;
   if (!state) return false;
-  const index = state.plans.findIndex(p => p.id === id);
+  const index = state.plans.findIndex((p) => p.id === id);
   if (index < 0) return false;
   state.plans.splice(index, 1);
   return true;
 }
 
 export function removePlanItem(w: World, planId: number, itemId: number): boolean {
-  const plan = w.plans?.plans.find(p => p.id === planId);
+  const plan = w.plans?.plans.find((p) => p.id === planId);
   if (!plan) return false;
-  const index = plan.items.findIndex(i => i.id === itemId);
+  const index = plan.items.findIndex((i) => i.id === itemId);
   if (index < 0) return false;
   plan.items.splice(index, 1);
   return true;
 }
 
 export function setPlanVisible(w: World, planId: number, visible: boolean): boolean {
-  const plan = w.plans?.plans.find(p => p.id === planId);
+  const plan = w.plans?.plans.find((p) => p.id === planId);
   if (!plan) return false;
   plan.visible = visible;
   return true;
 }
 
 export function togglePlanVisibility(w: World, planId: number): boolean {
-  const plan = w.plans?.plans.find(p => p.id === planId);
+  const plan = w.plans?.plans.find((p) => p.id === planId);
   if (!plan) return false;
   plan.visible = !plan.visible;
   return true;
@@ -131,7 +165,7 @@ export function visibleProvinceIds(w: World, tag: string): Set<number> {
   const visible = new Set<number>();
   const nation = w.nations[tag];
   if (!nation) return visible;
-  const provinces = new Map(w.provinces.map(p => [p.id, p]));
+  const provinces = new Map(w.provinces.map((p) => [p.id, p]));
   const wars = new Set(w.wars);
   const hostile = (other: string) => wars.has(warKey(tag, other));
   const faction = nation.faction;
@@ -146,8 +180,8 @@ export function visibleProvinceIds(w: World, tag: string): Set<number> {
 
   const militaryTargets = new Set(
     ((w as World & { strategy?: StrategyState }).strategy?.intelligence ?? [])
-      .filter(m => m.tag === tag && m.mission === 'military' && m.priority > 0)
-      .map(m => m.target),
+      .filter((m) => m.tag === tag && m.mission === 'military' && m.priority > 0)
+      .map((m) => m.target),
   );
   for (const unit of w.units) {
     const p = provinces.get(unit.province);
@@ -155,7 +189,10 @@ export function visibleProvinceIds(w: World, tag: string): Set<number> {
     if (friendly.has(unit.tag)) {
       visible.add(p.id);
       for (const id of p.neighbors) if (provinces.has(id)) visible.add(id);
-    } else if (hostile(unit.tag) && (nation.spies[unit.tag] ?? 0) >= (militaryTargets.has(unit.tag) ? 3 : 5)) {
+    } else if (
+      hostile(unit.tag) &&
+      (nation.spies[unit.tag] ?? 0) >= (militaryTargets.has(unit.tag) ? 3 : 5)
+    ) {
       visible.add(p.id);
     }
   }
