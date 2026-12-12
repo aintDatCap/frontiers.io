@@ -1,38 +1,22 @@
 {
-  "key": "anti_tank-lod1",
-  "id": "anti_tank",
-  "category": "land",
-  "lod": 1,
-  "preset": "generic",
-  "palette": "generic",
-  "triangles": 240,
-  "meshes": 1,
-  "materials": 1,
-  "bounds": {
-    "min": [
-      -0.46000000834465027,
-      0.03081415221095085,
-      -0.8403383493423462
-    ],
-    "max": [
-      0.46000000834465027,
-      0.5071445107460022,
-      0.9425991773605347
-    ],
-    "size": [
-      0.9200000166893005,
-      0.47633035853505135,
-      1.7829375267028809
-    ]
-  },
-  "movingParts": [],
-  "bytes": 27128,
-  "pivot": [
-    0,
-    0,
-    0
-  ],
-  "seed": 1,
-  "version": 1,
-  "path": "/models/units/anti_tank-lod1.glb"
+    "key": "anti_tank-lod1",
+    "id": "anti_tank",
+    "category": "land",
+    "lod": 1,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 240,
+    "meshes": 1,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.46000000834465027, 0.03081415221095085, -0.8403383493423462],
+        "max": [0.46000000834465027, 0.5071445107460022, 0.9425991773605347],
+        "size": [0.9200000166893005, 0.47633035853505135, 1.7829375267028809]
+    },
+    "movingParts": [],
+    "bytes": 27128,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/anti_tank-lod1.glb"
 }

@@ -1,38 +1,22 @@
 {
-  "key": "motorized-lod2",
-  "id": "motorized",
-  "category": "land",
-  "lod": 2,
-  "preset": "generic",
-  "palette": "generic",
-  "triangles": 984,
-  "meshes": 1,
-  "materials": 1,
-  "bounds": {
-    "min": [
-      -0.5,
-      0.010000002570450306,
-      -0.9800000190734863
-    ],
-    "max": [
-      0.5,
-      0.8550000190734863,
-      0.9399999976158142
-    ],
-    "size": [
-      1,
-      0.845000016503036,
-      1.9200000166893005
-    ]
-  },
-  "movingParts": [],
-  "bytes": 107456,
-  "pivot": [
-    0,
-    0,
-    0
-  ],
-  "seed": 1,
-  "version": 1,
-  "path": "/models/units/motorized-lod2.glb"
+    "key": "motorized-lod2",
+    "id": "motorized",
+    "category": "land",
+    "lod": 2,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 984,
+    "meshes": 1,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.5, 0.010000002570450306, -0.9800000190734863],
+        "max": [0.5, 0.8550000190734863, 0.9399999976158142],
+        "size": [1, 0.845000016503036, 1.9200000166893005]
+    },
+    "movingParts": [],
+    "bytes": 107456,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/motorized-lod2.glb"
 }

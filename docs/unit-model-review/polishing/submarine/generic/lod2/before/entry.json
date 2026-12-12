@@ -1,38 +1,22 @@
 {
-  "key": "submarine-lod2",
-  "id": "submarine",
-  "category": "naval",
-  "lod": 2,
-  "preset": "generic",
-  "palette": "generic",
-  "triangles": 348,
-  "meshes": 1,
-  "materials": 1,
-  "bounds": {
-    "min": [
-      -0.2800000011920929,
-      -0.09000000357627869,
-      -1.125
-    ],
-    "max": [
-      0.2800000011920929,
-      0.47999998927116394,
-      1.125
-    ],
-    "size": [
-      0.5600000023841858,
-      0.5699999928474426,
-      2.25
-    ]
-  },
-  "movingParts": [],
-  "bytes": 38772,
-  "pivot": [
-    0,
-    0,
-    0
-  ],
-  "seed": 1,
-  "version": 1,
-  "path": "/models/units/submarine-lod2.glb"
+    "key": "submarine-lod2",
+    "id": "submarine",
+    "category": "naval",
+    "lod": 2,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 348,
+    "meshes": 1,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.2800000011920929, -0.09000000357627869, -1.125],
+        "max": [0.2800000011920929, 0.47999998927116394, 1.125],
+        "size": [0.5600000023841858, 0.5699999928474426, 2.25]
+    },
+    "movingParts": [],
+    "bytes": 38772,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/submarine-lod2.glb"
 }

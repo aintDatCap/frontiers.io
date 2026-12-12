@@ -1,0 +1,22 @@
+{
+    "key": "artillery-lod2",
+    "id": "artillery",
+    "category": "land",
+    "lod": 2,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 468,
+    "meshes": 1,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.46000000834465027, -4.172325152040912e-9, -0.925000011920929],
+        "max": [0.46000000834465027, 0.6371445059776306, 0.8030508160591125],
+        "size": [0.9200000166893005, 0.6371445101499558, 1.7280508279800415]
+    },
+    "movingParts": [],
+    "bytes": 26216,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/artillery-lod2.glb"
+}

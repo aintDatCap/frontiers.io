@@ -1,0 +1,22 @@
+{
+    "key": "tactical_bomber-lod2",
+    "id": "tactical_bomber",
+    "category": "air",
+    "lod": 2,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 1072,
+    "meshes": 3,
+    "materials": 1,
+    "bounds": {
+        "min": [-1.4199999570846558, 0.05237211287021637, -1.1360599994659424],
+        "max": [1.4199999570846558, 0.684469997882843, 1.0750000476837158],
+        "size": [2.8399999141693115, 0.6320978850126266, 2.211060047149658]
+    },
+    "movingParts": ["prop_0", "prop_1"],
+    "bytes": 44120,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/tactical_bomber-lod2.glb"
+}

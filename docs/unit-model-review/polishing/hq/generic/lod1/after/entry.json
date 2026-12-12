@@ -1,0 +1,22 @@
+{
+    "key": "hq-lod1",
+    "id": "hq",
+    "category": "hq",
+    "lod": 1,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 968,
+    "meshes": 1,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.5080000162124634, 0.009299266152083874, -0.9850000143051147],
+        "max": [0.5080000162124634, 1.3010436296463013, 0.8769999742507935],
+        "size": [1.0160000324249268, 1.2917443634942174, 1.8619999885559082]
+    },
+    "movingParts": [],
+    "bytes": 56932,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/hq-lod1.glb"
+}

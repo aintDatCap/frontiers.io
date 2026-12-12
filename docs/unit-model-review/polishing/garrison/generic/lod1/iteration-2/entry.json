@@ -1,0 +1,22 @@
+{
+    "key": "garrison-lod1",
+    "id": "garrison",
+    "category": "land",
+    "lod": 1,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 740,
+    "meshes": 3,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.23822982609272003, -2.777037222242626e-17, -0.2304326742887497],
+        "max": [0.24899452924728394, 1.0609999895095825, 0.19939292967319489],
+        "size": [0.48722435534000397, 1.0609999895095825, 0.4298256039619446]
+    },
+    "movingParts": ["leg_0_-1", "leg_0_1"],
+    "bytes": 27688,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/garrison-lod1.glb"
+}

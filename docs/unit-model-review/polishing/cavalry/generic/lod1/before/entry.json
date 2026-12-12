@@ -1,38 +1,22 @@
 {
-  "key": "cavalry-lod1",
-  "id": "cavalry",
-  "category": "land",
-  "lod": 1,
-  "preset": "generic",
-  "palette": "generic",
-  "triangles": 648,
-  "meshes": 1,
-  "materials": 1,
-  "bounds": {
-    "min": [
-      -0.22629165649414062,
-      0.004999999422580004,
-      -0.6930495500564575
-    ],
-    "max": [
-      0.22629165649414062,
-      1.5,
-      0.7389301657676697
-    ],
-    "size": [
-      0.45258331298828125,
-      1.49500000057742,
-      1.4319797158241272
-    ]
-  },
-  "movingParts": [],
-  "bytes": 71248,
-  "pivot": [
-    0,
-    0,
-    0
-  ],
-  "seed": 1,
-  "version": 1,
-  "path": "/models/units/cavalry-lod1.glb"
+    "key": "cavalry-lod1",
+    "id": "cavalry",
+    "category": "land",
+    "lod": 1,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 648,
+    "meshes": 1,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.22629165649414062, 0.004999999422580004, -0.6930495500564575],
+        "max": [0.22629165649414062, 1.5, 0.7389301657676697],
+        "size": [0.45258331298828125, 1.49500000057742, 1.4319797158241272]
+    },
+    "movingParts": [],
+    "bytes": 71248,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/cavalry-lod1.glb"
 }

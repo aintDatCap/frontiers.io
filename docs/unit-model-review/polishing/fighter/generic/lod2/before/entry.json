@@ -1,40 +1,22 @@
 {
-  "key": "fighter-lod2",
-  "id": "fighter",
-  "category": "air",
-  "lod": 2,
-  "preset": "generic",
-  "palette": "generic",
-  "triangles": 428,
-  "meshes": 2,
-  "materials": 1,
-  "bounds": {
-    "min": [
-      -1.0399999618530273,
-      0.06787218153476715,
-      -0.925000011920929
-    ],
-    "max": [
-      1.0399999618530273,
-      0.5721278190612793,
-      1.0360000133514404
-    ],
-    "size": [
-      2.0799999237060547,
-      0.5042556375265121,
-      1.9610000252723694
-    ]
-  },
-  "movingParts": [
-    "prop_0"
-  ],
-  "bytes": 48352,
-  "pivot": [
-    0,
-    0,
-    0
-  ],
-  "seed": 1,
-  "version": 1,
-  "path": "/models/units/fighter-lod2.glb"
+    "key": "fighter-lod2",
+    "id": "fighter",
+    "category": "air",
+    "lod": 2,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 428,
+    "meshes": 2,
+    "materials": 1,
+    "bounds": {
+        "min": [-1.0399999618530273, 0.06787218153476715, -0.925000011920929],
+        "max": [1.0399999618530273, 0.5721278190612793, 1.0360000133514404],
+        "size": [2.0799999237060547, 0.5042556375265121, 1.9610000252723694]
+    },
+    "movingParts": ["prop_0"],
+    "bytes": 48352,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/fighter-lod2.glb"
 }

@@ -1,0 +1,22 @@
+{
+    "key": "heavy_cruiser-lod1",
+    "id": "heavy_cruiser",
+    "category": "naval",
+    "lod": 1,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 832,
+    "meshes": 1,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.29499998688697815, -0.07349999994039536, -1.3600000143051147],
+        "max": [0.29499998688697815, 1.0260000228881836, 1.3600000143051147],
+        "size": [0.5899999737739563, 1.099500022828579, 2.7200000286102295]
+    },
+    "movingParts": [],
+    "bytes": 45188,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/heavy_cruiser-lod1.glb"
+}

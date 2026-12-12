@@ -1,0 +1,22 @@
+{
+    "key": "medium_armor-american-lod2",
+    "id": "medium_armor",
+    "category": "land",
+    "lod": 2,
+    "preset": "american",
+    "palette": "generic",
+    "triangles": 2456,
+    "meshes": 3,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.55348801612854, 0, -0.875],
+        "max": [0.55348801612854, 1.0570000410079956, 1.3828915357589722],
+        "size": [1.10697603225708, 1.0570000410079956, 2.257891535758972]
+    },
+    "movingParts": ["track_-1", "track_1"],
+    "bytes": 129240,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/medium_armor-american-lod2.glb"
+}

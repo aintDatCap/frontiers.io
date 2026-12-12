@@ -1,0 +1,22 @@
+{
+    "key": "rocket_artillery-lod1",
+    "id": "rocket_artillery",
+    "category": "land",
+    "lod": 1,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 428,
+    "meshes": 1,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.4194999933242798, -0.0004999988013878465, -0.8650000095367432],
+        "max": [0.4194999933242798, 0.7351738810539246, 0.46148037910461426],
+        "size": [0.8389999866485596, 0.7356738798553124, 1.3264803886413574]
+    },
+    "movingParts": [],
+    "bytes": 21808,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/rocket_artillery-lod1.glb"
+}

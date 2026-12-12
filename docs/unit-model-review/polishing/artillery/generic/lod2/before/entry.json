@@ -1,38 +1,22 @@
 {
-  "key": "artillery-lod2",
-  "id": "artillery",
-  "category": "land",
-  "lod": 2,
-  "preset": "generic",
-  "palette": "generic",
-  "triangles": 420,
-  "meshes": 1,
-  "materials": 1,
-  "bounds": {
-    "min": [
-      -0.46000000834465027,
-      -4.172325152040912e-9,
-      -0.8403383493423462
-    ],
-    "max": [
-      0.46000000834465027,
-      0.6371445059776306,
-      0.8030508160591125
-    ],
-    "size": [
-      0.9200000166893005,
-      0.6371445101499558,
-      1.6433891654014587
-    ]
-  },
-  "movingParts": [],
-  "bytes": 46576,
-  "pivot": [
-    0,
-    0,
-    0
-  ],
-  "seed": 1,
-  "version": 1,
-  "path": "/models/units/artillery-lod2.glb"
+    "key": "artillery-lod2",
+    "id": "artillery",
+    "category": "land",
+    "lod": 2,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 420,
+    "meshes": 1,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.46000000834465027, -4.172325152040912e-9, -0.8403383493423462],
+        "max": [0.46000000834465027, 0.6371445059776306, 0.8030508160591125],
+        "size": [0.9200000166893005, 0.6371445101499558, 1.6433891654014587]
+    },
+    "movingParts": [],
+    "bytes": 46576,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/artillery-lod2.glb"
 }

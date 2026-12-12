@@ -1,0 +1,22 @@
+{
+    "key": "cavalry-lod1",
+    "id": "cavalry",
+    "category": "land",
+    "lod": 1,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 780,
+    "meshes": 1,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.29649999737739563, -1.490116086078075e-10, -0.6910176873207092],
+        "max": [0.29649999737739563, 1.5, 0.7950000166893005],
+        "size": [0.5929999947547913, 1.5000000001490117, 1.4860177040100098]
+    },
+    "movingParts": [],
+    "bytes": 35776,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/cavalry-lod1.glb"
+}

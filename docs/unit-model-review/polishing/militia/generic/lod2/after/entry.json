@@ -1,0 +1,22 @@
+{
+    "key": "militia-lod2",
+    "id": "militia",
+    "category": "land",
+    "lod": 2,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 2048,
+    "meshes": 3,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.2499251812696457, -4.638731267885098e-17, -0.188573956489563],
+        "max": [0.26822638511657715, 1.0470000505447388, 0.22366462647914886],
+        "size": [0.5181515663862228, 1.0470000505447388, 0.41223858296871185]
+    },
+    "movingParts": ["leg_0_-1", "leg_0_1"],
+    "bytes": 68664,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/militia-lod2.glb"
+}

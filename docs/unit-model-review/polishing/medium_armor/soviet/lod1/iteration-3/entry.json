@@ -1,0 +1,22 @@
+{
+    "key": "medium_armor-soviet-lod1",
+    "id": "medium_armor",
+    "category": "land",
+    "lod": 1,
+    "preset": "soviet",
+    "palette": "generic",
+    "triangles": 648,
+    "meshes": 1,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.5088000297546387, 0, -0.8199999928474426],
+        "max": [0.5087999701499939, 0.8859999775886536, 1.2960689067840576],
+        "size": [1.0175999999046326, 0.8859999775886536, 2.1160688996315002]
+    },
+    "movingParts": [],
+    "bytes": 37656,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/medium_armor-soviet-lod1.glb"
+}

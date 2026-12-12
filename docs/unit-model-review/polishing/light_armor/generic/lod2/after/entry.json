@@ -1,0 +1,22 @@
+{
+    "key": "light_armor-lod2",
+    "id": "light_armor",
+    "category": "land",
+    "lod": 2,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 2256,
+    "meshes": 3,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.4044719934463501, 0, -0.7149999737739563],
+        "max": [0.4044719934463501, 0.8220000267028809, 0.9872612953186035],
+        "size": [0.8089439868927002, 0.8220000267028809, 1.7022612690925598]
+    },
+    "movingParts": ["track_-1", "track_1"],
+    "bytes": 126324,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/light_armor-lod2.glb"
+}

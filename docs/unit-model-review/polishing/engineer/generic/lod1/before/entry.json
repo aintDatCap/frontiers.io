@@ -1,41 +1,22 @@
 {
-  "key": "engineer-lod1",
-  "id": "engineer",
-  "category": "land",
-  "lod": 1,
-  "preset": "generic",
-  "palette": "generic",
-  "triangles": 504,
-  "meshes": 3,
-  "materials": 1,
-  "bounds": {
-    "min": [
-      -0.25419458746910095,
-      0.007000000216066837,
-      -0.22500000894069672
-    ],
-    "max": [
-      0.32548788189888,
-      1.090000033378601,
-      0.27185291051864624
-    ],
-    "size": [
-      0.579682469367981,
-      1.0830000331625342,
-      0.49685291945934296
-    ]
-  },
-  "movingParts": [
-    "leg_0_-1",
-    "leg_0_1"
-  ],
-  "bytes": 57504,
-  "pivot": [
-    0,
-    0,
-    0
-  ],
-  "seed": 1,
-  "version": 1,
-  "path": "/models/units/engineer-lod1.glb"
+    "key": "engineer-lod1",
+    "id": "engineer",
+    "category": "land",
+    "lod": 1,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 504,
+    "meshes": 3,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.25419458746910095, 0.007000000216066837, -0.22500000894069672],
+        "max": [0.32548788189888, 1.090000033378601, 0.27185291051864624],
+        "size": [0.579682469367981, 1.0830000331625342, 0.49685291945934296]
+    },
+    "movingParts": ["leg_0_-1", "leg_0_1"],
+    "bytes": 57504,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/engineer-lod1.glb"
 }

@@ -1,0 +1,22 @@
+{
+    "key": "medium_armor-german-lod1",
+    "id": "medium_armor",
+    "category": "land",
+    "lod": 1,
+    "preset": "german",
+    "palette": "generic",
+    "triangles": 632,
+    "meshes": 1,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.5299999713897705, 0, -0.925000011920929],
+        "max": [0.5299999713897705, 0.8980000019073486, 1.4618772268295288],
+        "size": [1.059999942779541, 0.8980000019073486, 2.3868772387504578]
+    },
+    "movingParts": [],
+    "bytes": 37776,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/medium_armor-german-lod1.glb"
+}

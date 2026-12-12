@@ -1,0 +1,22 @@
+{
+    "key": "anti_tank-lod1",
+    "id": "anti_tank",
+    "category": "land",
+    "lod": 1,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 288,
+    "meshes": 1,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.46000000834465027, -1.7881393032936899e-9, -0.925000011920929],
+        "max": [0.46000000834465027, 0.5071445107460022, 0.9425991773605347],
+        "size": [0.9200000166893005, 0.5071445125341415, 1.8675991892814636]
+    },
+    "movingParts": [],
+    "bytes": 18224,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/anti_tank-lod1.glb"
+}

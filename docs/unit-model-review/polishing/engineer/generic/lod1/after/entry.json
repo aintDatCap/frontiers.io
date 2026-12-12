@@ -1,0 +1,22 @@
+{
+    "key": "engineer-lod1",
+    "id": "engineer",
+    "category": "land",
+    "lod": 1,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 780,
+    "meshes": 3,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.2499251812696457, -4.44237182535481e-17, -0.2304326742887497],
+        "max": [0.2680443823337555, 1.0609999895095825, 0.2161249965429306],
+        "size": [0.5179695636034012, 1.0609999895095825, 0.4465576708316803]
+    },
+    "movingParts": ["leg_0_-1", "leg_0_1"],
+    "bytes": 30508,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/engineer-lod1.glb"
+}

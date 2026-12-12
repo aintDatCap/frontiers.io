@@ -1,0 +1,22 @@
+{
+    "key": "submarine-lod2",
+    "id": "submarine",
+    "category": "naval",
+    "lod": 2,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 512,
+    "meshes": 1,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.25200000405311584, -0.10999999940395355, -1.125],
+        "max": [0.25200000405311584, 0.49300000071525574, 1.125],
+        "size": [0.5040000081062317, 0.6030000001192093, 2.25]
+    },
+    "movingParts": [],
+    "bytes": 32932,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/submarine-lod2.glb"
+}

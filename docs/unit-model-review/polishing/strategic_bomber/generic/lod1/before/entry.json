@@ -1,43 +1,22 @@
 {
-  "key": "strategic_bomber-lod1",
-  "id": "strategic_bomber",
-  "category": "air",
-  "lod": 1,
-  "preset": "generic",
-  "palette": "generic",
-  "triangles": 600,
-  "meshes": 5,
-  "materials": 1,
-  "bounds": {
-    "min": [
-      -1.9500000476837158,
-      0.15311691164970398,
-      -1.3250000476837158
-    ],
-    "max": [
-      1.9500000476837158,
-      0.576291024684906,
-      1.3250000476837158
-    ],
-    "size": [
-      3.9000000953674316,
-      0.423174113035202,
-      2.6500000953674316
-    ]
-  },
-  "movingParts": [
-    "prop_0",
-    "prop_1",
-    "prop_2",
-    "prop_3"
-  ],
-  "bytes": 69708,
-  "pivot": [
-    0,
-    0,
-    0
-  ],
-  "seed": 1,
-  "version": 1,
-  "path": "/models/units/strategic_bomber-lod1.glb"
+    "key": "strategic_bomber-lod1",
+    "id": "strategic_bomber",
+    "category": "air",
+    "lod": 1,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 600,
+    "meshes": 5,
+    "materials": 1,
+    "bounds": {
+        "min": [-1.9500000476837158, 0.15311691164970398, -1.3250000476837158],
+        "max": [1.9500000476837158, 0.576291024684906, 1.3250000476837158],
+        "size": [3.9000000953674316, 0.423174113035202, 2.6500000953674316]
+    },
+    "movingParts": ["prop_0", "prop_1", "prop_2", "prop_3"],
+    "bytes": 69708,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/strategic_bomber-lod1.glb"
 }

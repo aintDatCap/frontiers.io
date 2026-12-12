@@ -1,0 +1,22 @@
+{
+    "key": "anti_air-lod1",
+    "id": "anti_air",
+    "category": "land",
+    "lod": 1,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 456,
+    "meshes": 1,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.4194999933242798, -0.0004999988013878465, -0.8650000095367432],
+        "max": [0.4194999933242798, 1.067691683769226, 0.5390526056289673],
+        "size": [0.8389999866485596, 1.068191682570614, 1.4040526151657104]
+    },
+    "movingParts": [],
+    "bytes": 21460,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/anti_air-lod1.glb"
+}

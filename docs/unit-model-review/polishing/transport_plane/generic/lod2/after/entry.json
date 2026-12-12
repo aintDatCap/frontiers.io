@@ -1,0 +1,22 @@
+{
+    "key": "transport_plane-lod2",
+    "id": "transport_plane",
+    "category": "air",
+    "lod": 2,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 900,
+    "meshes": 3,
+    "materials": 1,
+    "bounds": {
+        "min": [-1.5499999523162842, 0.02705361135303974, -1.2787280082702637],
+        "max": [1.5499999523162842, 0.6899999976158142, 1.2100000381469727],
+        "size": [3.0999999046325684, 0.6629463862627745, 2.4887280464172363]
+    },
+    "movingParts": ["prop_0", "prop_1"],
+    "bytes": 41356,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/transport_plane-lod2.glb"
+}

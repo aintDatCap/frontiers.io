@@ -1,41 +1,22 @@
 {
-  "key": "medium_armor-german-lod2",
-  "id": "medium_armor",
-  "category": "land",
-  "lod": 2,
-  "preset": "german",
-  "palette": "generic",
-  "triangles": 1864,
-  "meshes": 3,
-  "materials": 1,
-  "bounds": {
-    "min": [
-      -0.5649999976158142,
-      0.06599999964237213,
-      -0.925000011920929
-    ],
-    "max": [
-      0.5649999976158142,
-      1,
-      1.535499930381775
-    ],
-    "size": [
-      1.1299999952316284,
-      0.9340000003576279,
-      2.460499942302704
-    ]
-  },
-  "movingParts": [
-    "track_-1",
-    "track_1"
-  ],
-  "bytes": 204236,
-  "pivot": [
-    0,
-    0,
-    0
-  ],
-  "seed": 1,
-  "version": 1,
-  "path": "/models/units/medium_armor-german-lod2.glb"
+    "key": "medium_armor-german-lod2",
+    "id": "medium_armor",
+    "category": "land",
+    "lod": 2,
+    "preset": "german",
+    "palette": "generic",
+    "triangles": 1864,
+    "meshes": 3,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.5649999976158142, 0.06599999964237213, -0.925000011920929],
+        "max": [0.5649999976158142, 1, 1.535499930381775],
+        "size": [1.1299999952316284, 0.9340000003576279, 2.460499942302704]
+    },
+    "movingParts": ["track_-1", "track_1"],
+    "bytes": 204236,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/medium_armor-german-lod2.glb"
 }

@@ -1,0 +1,22 @@
+{
+    "key": "motorized-lod1",
+    "id": "motorized",
+    "category": "land",
+    "lod": 1,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 320,
+    "meshes": 1,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.47999998927116394, 0.03545517846941948, -0.9800000190734863],
+        "max": [0.47999998927116394, 0.8525000214576721, 0.8199999928474426],
+        "size": [0.9599999785423279, 0.8170448429882526, 1.800000011920929]
+    },
+    "movingParts": [],
+    "bytes": 19852,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/motorized-lod1.glb"
+}

@@ -1,5 +1,7 @@
 # Military Miniatures — implementation and QA
 
+> Historical implementation baseline. The subsequent complete catalog polishing pass, updated measurements and individual before/after evidence are in [polishing/README.md](polishing/README.md) and [polishing/REVIEW_MATRIX.md](polishing/REVIEW_MATRIX.md).
+
 ## Run
 
 From the repository root:

@@ -1,0 +1,22 @@
+{
+    "key": "transport_ship-lod1",
+    "id": "transport_ship",
+    "category": "naval",
+    "lod": 1,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 464,
+    "meshes": 1,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.32499998807907104, -0.08049999922513962, -1.274999976158142],
+        "max": [0.32499998807907104, 0.6971220374107361, 1.274999976158142],
+        "size": [0.6499999761581421, 0.7776220366358757, 2.549999952316284]
+    },
+    "movingParts": [],
+    "bytes": 26620,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/transport_ship-lod1.glb"
+}

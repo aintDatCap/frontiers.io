@@ -1,40 +1,22 @@
 {
-  "key": "cas-lod1",
-  "id": "cas",
-  "category": "air",
-  "lod": 1,
-  "preset": "generic",
-  "palette": "generic",
-  "triangles": 220,
-  "meshes": 2,
-  "materials": 1,
-  "bounds": {
-    "min": [
-      -1.2200000286102295,
-      0.21347887814044952,
-      -0.949999988079071
-    ],
-    "max": [
-      1.2200000286102295,
-      0.5699999928474426,
-      1.0640000104904175
-    ],
-    "size": [
-      2.440000057220459,
-      0.3565211147069931,
-      2.0139999985694885
-    ]
-  },
-  "movingParts": [
-    "prop_0"
-  ],
-  "bytes": 25880,
-  "pivot": [
-    0,
-    0,
-    0
-  ],
-  "seed": 1,
-  "version": 1,
-  "path": "/models/units/cas-lod1.glb"
+    "key": "cas-lod1",
+    "id": "cas",
+    "category": "air",
+    "lod": 1,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 220,
+    "meshes": 2,
+    "materials": 1,
+    "bounds": {
+        "min": [-1.2200000286102295, 0.21347887814044952, -0.949999988079071],
+        "max": [1.2200000286102295, 0.5699999928474426, 1.0640000104904175],
+        "size": [2.440000057220459, 0.3565211147069931, 2.0139999985694885]
+    },
+    "movingParts": ["prop_0"],
+    "bytes": 25880,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/cas-lod1.glb"
 }

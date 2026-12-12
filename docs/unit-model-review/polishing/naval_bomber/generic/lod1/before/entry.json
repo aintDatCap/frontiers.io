@@ -1,41 +1,22 @@
 {
-  "key": "naval_bomber-lod1",
-  "id": "naval_bomber",
-  "category": "air",
-  "lod": 1,
-  "preset": "generic",
-  "palette": "generic",
-  "triangles": 392,
-  "meshes": 3,
-  "materials": 1,
-  "bounds": {
-    "min": [
-      -1.659999966621399,
-      0.17040707170963287,
-      -1.100000023841858
-    ],
-    "max": [
-      1.659999966621399,
-      0.5699999928474426,
-      1.100000023841858
-    ],
-    "size": [
-      3.319999933242798,
-      0.39959292113780975,
-      2.200000047683716
-    ]
-  },
-  "movingParts": [
-    "prop_0",
-    "prop_1"
-  ],
-  "bytes": 45384,
-  "pivot": [
-    0,
-    0,
-    0
-  ],
-  "seed": 1,
-  "version": 1,
-  "path": "/models/units/naval_bomber-lod1.glb"
+    "key": "naval_bomber-lod1",
+    "id": "naval_bomber",
+    "category": "air",
+    "lod": 1,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 392,
+    "meshes": 3,
+    "materials": 1,
+    "bounds": {
+        "min": [-1.659999966621399, 0.17040707170963287, -1.100000023841858],
+        "max": [1.659999966621399, 0.5699999928474426, 1.100000023841858],
+        "size": [3.319999933242798, 0.39959292113780975, 2.200000047683716]
+    },
+    "movingParts": ["prop_0", "prop_1"],
+    "bytes": 45384,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/naval_bomber-lod1.glb"
 }

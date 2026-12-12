@@ -1,38 +1,22 @@
 {
-  "key": "hq-lod1",
-  "id": "hq",
-  "category": "hq",
-  "lod": 1,
-  "preset": "generic",
-  "palette": "generic",
-  "triangles": 432,
-  "meshes": 1,
-  "materials": 1,
-  "bounds": {
-    "min": [
-      -0.47999998927116394,
-      0.03545517846941948,
-      -0.9800000190734863
-    ],
-    "max": [
-      0.47999998927116394,
-      1.280751347541809,
-      0.8199999928474426
-    ],
-    "size": [
-      0.9599999785423279,
-      1.2452961690723896,
-      1.800000011920929
-    ]
-  },
-  "movingParts": [],
-  "bytes": 47860,
-  "pivot": [
-    0,
-    0,
-    0
-  ],
-  "seed": 1,
-  "version": 1,
-  "path": "/models/units/hq-lod1.glb"
+    "key": "hq-lod1",
+    "id": "hq",
+    "category": "hq",
+    "lod": 1,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 432,
+    "meshes": 1,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.47999998927116394, 0.03545517846941948, -0.9800000190734863],
+        "max": [0.47999998927116394, 1.280751347541809, 0.8199999928474426],
+        "size": [0.9599999785423279, 1.2452961690723896, 1.800000011920929]
+    },
+    "movingParts": [],
+    "bytes": 47860,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/hq-lod1.glb"
 }

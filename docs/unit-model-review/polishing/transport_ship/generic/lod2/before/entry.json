@@ -1,38 +1,22 @@
 {
-  "key": "transport_ship-lod2",
-  "id": "transport_ship",
-  "category": "naval",
-  "lod": 2,
-  "preset": "generic",
-  "palette": "generic",
-  "triangles": 688,
-  "meshes": 1,
-  "materials": 1,
-  "bounds": {
-    "min": [
-      -0.32499998807907104,
-      -0.0551999993622303,
-      -1.274999976158142
-    ],
-    "max": [
-      0.32499998807907104,
-      0.8899999856948853,
-      1.274999976158142
-    ],
-    "size": [
-      0.6499999761581421,
-      0.9451999850571156,
-      2.549999952316284
-    ]
-  },
-  "movingParts": [],
-  "bytes": 75520,
-  "pivot": [
-    0,
-    0,
-    0
-  ],
-  "seed": 1,
-  "version": 1,
-  "path": "/models/units/transport_ship-lod2.glb"
+    "key": "transport_ship-lod2",
+    "id": "transport_ship",
+    "category": "naval",
+    "lod": 2,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 688,
+    "meshes": 1,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.32499998807907104, -0.0551999993622303, -1.274999976158142],
+        "max": [0.32499998807907104, 0.8899999856948853, 1.274999976158142],
+        "size": [0.6499999761581421, 0.9451999850571156, 2.549999952316284]
+    },
+    "movingParts": [],
+    "bytes": 75520,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/transport_ship-lod2.glb"
 }

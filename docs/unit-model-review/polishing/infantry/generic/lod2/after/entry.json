@@ -1,0 +1,22 @@
+{
+    "key": "infantry-lod2",
+    "id": "infantry",
+    "category": "land",
+    "lod": 2,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 4360,
+    "meshes": 5,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.5398881435394287, -8.524511787898697e-17, -0.23936092853546143],
+        "max": [0.5582264065742493, 1.0609999895095825, 0.40366461873054504],
+        "size": [1.098114550113678, 1.0609999895095825, 0.6430255472660065]
+    },
+    "movingParts": ["leg_0_-1", "leg_0_1", "leg_1_-1", "leg_1_1"],
+    "bytes": 141540,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/infantry-lod2.glb"
+}

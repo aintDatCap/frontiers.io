@@ -1,43 +1,22 @@
 {
-  "key": "infantry-lod1",
-  "id": "infantry",
-  "category": "land",
-  "lod": 1,
-  "preset": "generic",
-  "palette": "generic",
-  "triangles": 984,
-  "meshes": 5,
-  "materials": 1,
-  "bounds": {
-    "min": [
-      -0.49919459223747253,
-      0.007000000216066837,
-      -0.22500000894069672
-    ],
-    "max": [
-      0.570487916469574,
-      1.090000033378601,
-      0.39185288548469543
-    ],
-    "size": [
-      1.0696825087070465,
-      1.0830000331625342,
-      0.6168528944253922
-    ]
-  },
-  "movingParts": [
-    "leg_0_-1",
-    "leg_0_1",
-    "leg_1_-1",
-    "leg_1_1"
-  ],
-  "bytes": 111248,
-  "pivot": [
-    0,
-    0,
-    0
-  ],
-  "seed": 1,
-  "version": 1,
-  "path": "/models/units/infantry-lod1.glb"
+    "key": "infantry-lod1",
+    "id": "infantry",
+    "category": "land",
+    "lod": 1,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 984,
+    "meshes": 5,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.49919459223747253, 0.007000000216066837, -0.22500000894069672],
+        "max": [0.570487916469574, 1.090000033378601, 0.39185288548469543],
+        "size": [1.0696825087070465, 1.0830000331625342, 0.6168528944253922]
+    },
+    "movingParts": ["leg_0_-1", "leg_0_1", "leg_1_-1", "leg_1_1"],
+    "bytes": 111248,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/infantry-lod1.glb"
 }

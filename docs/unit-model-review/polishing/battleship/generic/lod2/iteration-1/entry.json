@@ -1,0 +1,22 @@
+{
+    "key": "battleship-lod2",
+    "id": "battleship",
+    "category": "naval",
+    "lod": 2,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 1976,
+    "meshes": 1,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.375, -0.057500001043081284, -1.5312113761901855],
+        "max": [0.375, 1.0099999904632568, 1.5617114305496216],
+        "size": [0.75, 1.0674999915063381, 3.092922806739807]
+    },
+    "movingParts": [],
+    "bytes": 92196,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/battleship-lod2.glb"
+}

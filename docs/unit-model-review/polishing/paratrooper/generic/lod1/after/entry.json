@@ -1,0 +1,22 @@
+{
+    "key": "paratrooper-lod1",
+    "id": "paratrooper",
+    "category": "land",
+    "lod": 1,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 728,
+    "meshes": 3,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.24988813698291779, -4.44237182535481e-17, -0.2714134156703949],
+        "max": [0.2702285945415497, 1.0609999895095825, 0.2161249965429306],
+        "size": [0.5201167315244675, 1.0609999895095825, 0.4875384122133255]
+    },
+    "movingParts": ["leg_0_-1", "leg_0_1"],
+    "bytes": 27536,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/paratrooper-lod1.glb"
+}

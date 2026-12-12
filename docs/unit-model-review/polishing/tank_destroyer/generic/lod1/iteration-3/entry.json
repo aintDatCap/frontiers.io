@@ -1,0 +1,22 @@
+{
+    "key": "tank_destroyer-lod1",
+    "id": "tank_destroyer",
+    "category": "land",
+    "lod": 1,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 640,
+    "meshes": 1,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.5299999713897705, 0, -0.875],
+        "max": [0.5299999713897705, 0.7609999775886536, 1.3479212522506714],
+        "size": [1.059999942779541, 0.7609999775886536, 2.2229212522506714]
+    },
+    "movingParts": [],
+    "bytes": 39536,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/tank_destroyer-lod1.glb"
+}

@@ -1,0 +1,22 @@
+{
+    "key": "destroyer-lod1",
+    "id": "destroyer",
+    "category": "naval",
+    "lod": 1,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 552,
+    "meshes": 1,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.1850000023841858, -0.05249999836087227, -1.1399999856948853],
+        "max": [0.1850000023841858, 0.8180000185966492, 1.1399999856948853],
+        "size": [0.3700000047683716, 0.8705000169575214, 2.2799999713897705]
+    },
+    "movingParts": [],
+    "bytes": 30820,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/destroyer-lod1.glb"
+}

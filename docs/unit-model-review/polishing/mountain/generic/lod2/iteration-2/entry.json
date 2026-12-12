@@ -1,0 +1,22 @@
+{
+    "key": "mountain-lod2",
+    "id": "mountain",
+    "category": "land",
+    "lod": 2,
+    "preset": "generic",
+    "palette": "generic",
+    "triangles": 2656,
+    "meshes": 3,
+    "materials": 1,
+    "bounds": {
+        "min": [-0.24988813698291779, -4.7517545798063835e-17, -0.3269999921321869],
+        "max": [0.2708398699760437, 1.0470000505447388, 0.22366462647914886],
+        "size": [0.5207280069589615, 1.0470000505447388, 0.5506646186113358]
+    },
+    "movingParts": ["leg_0_-1", "leg_0_1"],
+    "bytes": 87876,
+    "pivot": [0, 0, 0],
+    "seed": 1,
+    "version": 1,
+    "path": "/models/units/mountain-lod2.glb"
+}
