@@ -1,5 +1,7 @@
 # Military Miniatures — implementation and QA
 
+> Visual QA media are local, ignored artifacts, not versioned files. Existing captures may be retained locally; links to them require the corresponding local captures. Use the reproduction commands to regenerate available views; historical baselines require the original model version.
+
 > Historical implementation baseline. The subsequent complete catalog polishing pass, updated measurements and individual before/after evidence are in [polishing/README.md](polishing/README.md) and [polishing/REVIEW_MATRIX.md](polishing/REVIEW_MATRIX.md).
 
 ## Run

@@ -1,5 +1,7 @@
 # Miniature animation review
 
+> Visual QA media are local, ignored artifacts, not versioned files. Existing captures may be retained locally; links to them require the corresponding local captures. Use the reproduction commands to regenerate available views; historical baselines require the original model version.
+
 Movement and combat use the same pose functions in the studio and live map. Each of the 70 assets has a movement and combat contact sheet and looping GIF, sampled at 16 uniformly spaced phases (the duplicate end frame is omitted). The preview is in-place: map units represent province stacks, not physically travelling soldiers.
 
 ## Examples

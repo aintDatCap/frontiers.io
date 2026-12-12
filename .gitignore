@@ -8,3 +8,12 @@ __pycache__/
 
 test-results/
 playwright-report/
+
+# Local visual QA captures, never runtime assets. Keep reports and measurements tracked.
+/docs/unit-model-review/**/*.png
+/docs/unit-model-review/**/*.jpg
+/docs/unit-model-review/**/*.jpeg
+/docs/unit-model-review/**/*.gif
+/docs/unit-model-review/**/*.webp
+/docs/unit-model-review/**/*.mp4
+/docs/unit-model-review/**/*.webm

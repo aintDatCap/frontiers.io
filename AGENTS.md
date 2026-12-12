@@ -16,3 +16,5 @@ Independent browser grand strategy inspired by HOI3, set in 1936–1948. TypeScr
 ## Workflow
 
 Keep changes focused and commit independently. Run `npm run format:check`, `npm test`, `npm run build`, and `.venv/bin/python -m unittest discover -s tests -p '*_test.py'` for importer changes. Run `PLAYWRIGHT_CHANNEL=chrome npm run test:browser` for map changes (or use installed Playwright Chromium). Run `uvx ruff format --check scripts tests` for Python. See `docs/MAP.md` for map generation, geographic assumptions and attribution. Preserve simulation invariants, save compatibility where possible, and symmetric adjacency. Do not silently claim HOI3 parity or historical precision. Keep generated data reproducible; do not hand-edit `public/map.json`. Avoid unnecessary dependencies and unbounded per-frame work.
+
+Generated visual QA evidence (screenshots, GIFs, videos, contact sheets) belongs in ignored `test-results/` or ignored media paths under `docs/unit-model-review/`. Never commit these captures or force-add them. Version the reproducible scripts, concise written reports, metadata and benchmark results; keep actual runtime assets under `public/` tracked.

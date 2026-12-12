@@ -1,5 +1,7 @@
 # Miniature polishing — catalog review
 
+> Visual QA media are local, ignored artifacts, not versioned files. Existing captures may be retained locally; links to them require the corresponding local captures. Use the reproduction commands to regenerate available views; historical baselines require the original model version.
+
 Baseline: `058cdf5`. The branch `feature/miniature-polishing` was fast-forward merged into master at `d8c5a12`; subsequent geometry work was committed directly on master (`a876c34`, `2685111`).
 
 ## Evidence
