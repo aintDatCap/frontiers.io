@@ -1,3 +1,4 @@
+import type { ManpowerState } from './manpower';
 export type Resource =
   'energy' | 'metal' | 'rares' | 'oil' | 'fuel' | 'supplies' | 'money' | 'manpower';
 export type Terrain =
@@ -19,6 +20,8 @@ export interface Province {
   fort: number;
   resources: Partial<Record<Resource, number>>;
   supply: number;
+  population?: number; // 1936 baseline
+  coreTag?: string;
 }
 export interface ProductionJob {
   id: number;
@@ -27,6 +30,8 @@ export interface ProductionJob {
   cost: number;
   days: number;
   province: number;
+  reservedPersonnel?: number;
+  reserve?: boolean;
 }
 export interface ResearchJob {
   id: string;
@@ -60,6 +65,7 @@ export interface Nation {
   };
   leadershipBudget: { research: number; officers: number; diplomacy: number; espionage: number };
   ai: boolean;
+  manpower?: ManpowerState;
 }
 export interface Unit {
   id: number;
@@ -69,6 +75,8 @@ export interface Unit {
   kind: 'land' | 'air' | 'naval' | 'hq';
   brigades: string[];
   strength: number;
+  reserve?: boolean;
+  reinforcementPriority?: number;
   organization: number;
   supply: number;
   fuel: number;

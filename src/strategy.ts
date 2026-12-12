@@ -1,3 +1,4 @@
+import { reinforcePersonnel, targetPersonnel, personnel, setPersonnel } from './manpower';
 import { leadershipShare } from './types';
 import { atWar, note, type World, type Resource } from './types';
 
@@ -150,8 +151,9 @@ export function mobilize(w: World, tag: string): boolean {
   const n = w.nations[tag];
   if (!n) return false;
   const s = ensureStrategy(w);
-  if (s.mobilized[tag]) return false;
+  if (n.laws.mobilization === 'mobilized') return false;
   s.mobilized[tag] = true;
+  n.laws.mobilization = 'mobilized';
   note(w, tag + ' mobilized');
   return true;
 }
@@ -167,6 +169,7 @@ export function dailyStrategy(w: World): void {
   if (s.lastDay === day) return;
   s.lastDay = day;
   for (const n of Object.values(w.nations)) {
+    s.mobilized[n.tag] = n.laws.mobilization === 'mobilized';
     s.diplomaticPoints[n.tag] = Math.min(
       100,
       points(s, n.tag) + Math.max(0, n.leadership * leadershipShare(n, 'diplomacy')),
@@ -223,10 +226,15 @@ export function dailyStrategy(w: World): void {
         skill: 1 + Math.floor(weatherRoll(u.id, 0) * 3),
         traits: [],
       };
-    if (s.mobilized[u.tag] && u.kind === 'land') {
-      const gain = Math.max(0, Math.min(1, 100 - u.strength, n.resources.manpower));
-      u.strength += gain;
-      n.resources.manpower -= gain;
+    if (u.strength <= 0) continue;
+    if (n.laws.mobilization === 'mobilized' && u.kind === 'land') reinforcePersonnel(n, u, 1);
+    else if (u.reserve && personnel(u) > targetPersonnel(n, u)) {
+      const released = Math.min(
+        personnel(u) - targetPersonnel(n, u),
+        Math.max(1, Math.floor(personnel(u) * 0.02)),
+      );
+      setPersonnel(u, personnel(u) - released);
+      n.resources.manpower += released;
     }
   }
   const month = new Date(Date.UTC(1936, 0, 1) + day * 86400000).getUTCMonth();

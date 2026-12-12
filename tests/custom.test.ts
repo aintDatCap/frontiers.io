@@ -52,7 +52,7 @@ function world() {
   for (const key of Object.keys(
     w.nations.GER.resources,
   ) as (keyof typeof w.nations.GER.resources)[])
-    w.nations.GER.resources[key] = 10000;
+    w.nations.GER.resources[key] = key === 'manpower' ? 100000 : 10000;
   return w;
 }
 test('custom setup is deterministic, budgeted, and charges actual stock', () => {

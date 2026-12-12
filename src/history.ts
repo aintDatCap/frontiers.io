@@ -113,7 +113,7 @@ export function balanceFallback(w: World): void {
       fuel: target * 22 + 50,
       supplies: target * 22 + 80,
       money: target * 6 + 50,
-      manpower: target * 4 + 50,
+      manpower: 0,
     };
     for (const k of Object.keys(stocks) as Resource[]) n.resources[k] = stocks[k];
   }
@@ -207,7 +207,10 @@ export function applyScenarioHistory(w: World, year: number, month: number, day:
     if (!exists(to)) return;
     for (const p of w.provinces)
       if (p.terrain !== 'sea' && p.owner === from && test(p)) {
-        if (annex) p.owner = to;
+        if (annex) {
+          p.owner = to;
+          if (from === 'AUS' && to === 'GER') p.coreTag = to;
+        }
         p.controller = to;
       }
   };

@@ -1,6 +1,7 @@
+import { applyPersonnelDamage, cancelProduction, targetPersonnel, personnel } from './manpower';
 import { leadershipShare } from './types';
 import type { World, Nation, Province, Unit } from './types';
-import { queueProduction, queueResearch, TECHS, BUILD_ITEMS } from './economy';
+import { queueProduction, queueResearch, TECHS, BUILD_ITEMS, buildPersonnel } from './economy';
 
 const key = (a: string, b: string) => [a, b].sort().join(':');
 const clamp = (x: number, min = 0, max = 100) => Math.max(min, Math.min(max, x));
@@ -179,11 +180,13 @@ export function dailyPolitics(w: World) {
       append(owned, p.owner, p);
     }
     owned.delete(n.tag);
+    for (const u of w.units) if (u.tag === n.tag) applyPersonnelDamage(w, u, 100, 'surrender');
     w.units = w.units.filter((u) => u.tag !== n.tag);
     for (const k of wars) if (k.split(':').includes(n.tag)) wars.delete(k);
     w.wars = [...wars];
     n.faction = '';
-    n.production = [];
+    for (const j of [...n.production]) cancelProduction(n, j.id);
+    n.resources.manpower = 0;
     n.research = [];
     w.log.push(n.tag + ' surrendered to ' + victor);
   }
@@ -238,21 +241,38 @@ export function dailyAI(w: World) {
     }
   for (const neighbors of incoming.values()) neighbors.sort((a, b) => a - b);
   const idle = new Map<string, Unit[]>();
+  const formations = new Map<string, Unit[]>();
+  for (const u of w.units) append(formations, u.tag, u);
   for (const u of w.units)
     if (u.kind === 'land' && !u.order.length && u.organization >= 20 && u.strength > 0)
       append(idle, u.tag, u);
   for (const n of activeNations) {
     if (!n.ai) continue;
+    const foes = enemies(wars, n.tag);
+    if (foes.size) {
+      n.laws.mobilization = 'mobilized';
+      if (['volunteer', 'one-year'].includes(n.laws.conscription)) n.laws.conscription = 'two-year';
+    }
     const lands = home.get(n.tag) ?? [];
     const capital = lands.find((p) => p.id === n.capital) ?? lands[0];
     if (n.research.length === 0) {
       for (const tech of TECHS) if (queueResearch(w, n.tag, tech.id)) break;
     }
     if (n.production.length === 0 && capital) {
-      for (const item of BUILD_ITEMS) if (queueProduction(w, n.tag, item.id, capital.id)) break;
+      const shortage = (formations.get(n.tag) ?? []).reduce(
+        (s, u) => s + Math.max(0, targetPersonnel(n, u) - personnel(u)),
+        0,
+      );
+      for (const item of BUILD_ITEMS) {
+        const reserve = item.kind === 'land' && n.laws.mobilization !== 'mobilized';
+        if (
+          buildPersonnel(item, reserve) <= Math.max(0, n.resources.manpower - shortage) &&
+          queueProduction(w, n.tag, item.id, capital.id, reserve)
+        )
+          break;
+      }
     }
-    const units = idle.get(n.tag) ?? [],
-      foes = enemies(wars, n.tag);
+    const units = idle.get(n.tag) ?? [];
     if (units.length && foes.size) {
       const { next, distance } = frontierRoutes(
         n,
@@ -263,6 +283,7 @@ export function dailyAI(w: World) {
         w.nations,
       );
       for (const u of units) {
+        if (u.strength < 50 || (n.resources.manpower === 0 && u.strength < 75)) continue;
         const p = provinces.get(u.province);
         if (!p) continue;
         let step = next.get(p.id);

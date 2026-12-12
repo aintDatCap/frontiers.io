@@ -1,3 +1,5 @@
+import { initializeManpower } from './manpower';
+import { seedPopulation } from './population';
 import { dailyTheaters } from './theaters';
 import { ensureGovernment, dailyGovernment } from './government';
 import type { World, Province, Nation, Unit, Resource } from './types';
@@ -99,7 +101,7 @@ function stock(ic: number): Record<Resource, number> {
     fuel: ic * 20 + 100,
     supplies: ic * 25 + 100,
     money: ic * 5 + 100,
-    manpower: ic * 4 + 100,
+    manpower: 0,
   };
 }
 export function newWorld(data: MapData, player: string, scenario = '1936'): World {
@@ -239,6 +241,7 @@ export function newWorld(data: MapData, player: string, scenario = '1936'): Worl
   };
   for (const n of Object.values(nations)) n.ai = n.tag !== w.player;
   balanceFallback(w);
+  seedPopulation(w);
   applyScenarioHistory(w, s.year, s.month, s.day);
   if (s.year >= 1939 && (provinces.length <= 1000 || data.source === 'local-hoi3')) {
     for (const [a, b] of [
@@ -257,6 +260,14 @@ export function newWorld(data: MapData, player: string, scenario = '1936'): Worl
     declareWar(w, 'USA', 'GER');
     declareWar(w, 'USA', 'JAP');
   }
+  for (const tag of new Set(w.wars.flatMap((war) => war.split(':')))) {
+    const n = w.nations[tag];
+    if (n) {
+      n.laws.mobilization = 'mobilized';
+      n.laws.conscription = 'two-year';
+    }
+  }
+  initializeManpower(w);
   note(w, s.name + ' — campaign opened');
   ensureOperations(w);
   const st = ensureStrategy(w);
@@ -311,11 +322,13 @@ function historicalEvents(w: World) {
       w.log.push(d + ' · ' + event);
 }
 export function save(w: World) {
-  return JSON.stringify({ format: 'frontiers.io', version: 1, world: w });
+  return JSON.stringify({ format: 'frontiers.io', version: 2, world: w });
 }
 export function load(s: string): World {
   const data = JSON.parse(s);
-  if (!['frontiers.io', 'iron-atlas'].includes(data?.format) || data?.version !== 1)
+  if (!['frontiers.io', 'iron-atlas'].includes(data?.format) || ![1, 2].includes(data?.version))
     throw Error('Unsupported save format');
-  return checkWorld(data.world);
+  const w = checkWorld(data.world, data.version === 2);
+  if (data.version === 1) initializeManpower(w, true);
+  return w;
 }

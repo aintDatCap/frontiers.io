@@ -1,3 +1,11 @@
+import {
+  establishment,
+  reservePersonnel,
+  reinforcePersonnel,
+  dailyRecruitment,
+  CONSCRIPTION,
+  reinforcementPriority,
+} from './manpower';
 import { governmentModifiers, occupationModifiers } from './government';
 import type { World, Nation, Resource, Unit, Province } from './types';
 
@@ -60,7 +68,6 @@ export const BUILD_ITEMS: BuildItem[] = [
     cost: 5,
     days: 60,
     kind: 'land',
-    manpower: 3,
     brigades: ['infantry', 'infantry', 'infantry'],
   },
   {
@@ -69,7 +76,6 @@ export const BUILD_ITEMS: BuildItem[] = [
     cost: 12,
     days: 100,
     kind: 'land',
-    manpower: 2,
     brigades: ['armor', 'motorized'],
   },
   {
@@ -78,7 +84,6 @@ export const BUILD_ITEMS: BuildItem[] = [
     cost: 3,
     days: 40,
     kind: 'land',
-    manpower: 2,
     brigades: ['militia', 'militia'],
   },
   {
@@ -87,7 +92,6 @@ export const BUILD_ITEMS: BuildItem[] = [
     cost: 8,
     days: 80,
     kind: 'land',
-    manpower: 3,
     brigades: ['motorized', 'motorized', 'artillery'],
   },
   {
@@ -96,7 +100,6 @@ export const BUILD_ITEMS: BuildItem[] = [
     cost: 7,
     days: 75,
     kind: 'land',
-    manpower: 3,
     brigades: ['infantry', 'infantry', 'artillery'],
   },
   {
@@ -105,7 +108,6 @@ export const BUILD_ITEMS: BuildItem[] = [
     cost: 6,
     days: 70,
     kind: 'land',
-    manpower: 3,
     brigades: ['mountain', 'mountain', 'engineer'],
   },
   {
@@ -114,7 +116,6 @@ export const BUILD_ITEMS: BuildItem[] = [
     cost: 8,
     days: 80,
     kind: 'land',
-    manpower: 3,
     brigades: ['marine', 'marine', 'engineer'],
   },
   {
@@ -123,7 +124,6 @@ export const BUILD_ITEMS: BuildItem[] = [
     cost: 9,
     days: 90,
     kind: 'land',
-    manpower: 2,
     brigades: ['paratrooper', 'paratrooper'],
   },
   {
@@ -132,7 +132,6 @@ export const BUILD_ITEMS: BuildItem[] = [
     cost: 11,
     days: 95,
     kind: 'land',
-    manpower: 3,
     brigades: ['mechanized', 'mechanized', 'tank_destroyer'],
   },
   {
@@ -141,7 +140,6 @@ export const BUILD_ITEMS: BuildItem[] = [
     cost: 16,
     days: 135,
     kind: 'land',
-    manpower: 3,
     brigades: ['heavy_armor', 'motorized', 'engineer'],
   },
   {
@@ -150,7 +148,6 @@ export const BUILD_ITEMS: BuildItem[] = [
     cost: 3,
     days: 40,
     kind: 'land',
-    manpower: 2,
     brigades: ['garrison', 'garrison'],
   },
   {
@@ -159,17 +156,15 @@ export const BUILD_ITEMS: BuildItem[] = [
     cost: 4,
     days: 50,
     kind: 'land',
-    manpower: 2,
     brigades: ['cavalry', 'cavalry'],
   },
-  { id: 'hq', name: 'Headquarters', cost: 4, days: 30, kind: 'hq', manpower: 1, brigades: ['hq'] },
+  { id: 'hq', name: 'Headquarters', cost: 4, days: 30, kind: 'hq', brigades: ['hq'] },
   {
     id: 'fighter',
     name: 'Fighter wing',
     cost: 10,
     days: 90,
     kind: 'air',
-    manpower: 1,
     brigades: ['fighter'],
   },
   {
@@ -178,7 +173,6 @@ export const BUILD_ITEMS: BuildItem[] = [
     cost: 14,
     days: 120,
     kind: 'air',
-    manpower: 1,
     brigades: ['bomber'],
   },
   {
@@ -187,7 +181,6 @@ export const BUILD_ITEMS: BuildItem[] = [
     cost: 11,
     days: 100,
     kind: 'air',
-    manpower: 1,
     brigades: ['transport_plane'],
   },
   {
@@ -196,7 +189,6 @@ export const BUILD_ITEMS: BuildItem[] = [
     cost: 9,
     days: 85,
     kind: 'air',
-    manpower: 1,
     brigades: ['cas'],
   },
   {
@@ -205,7 +197,6 @@ export const BUILD_ITEMS: BuildItem[] = [
     cost: 18,
     days: 150,
     kind: 'air',
-    manpower: 1,
     brigades: ['strategic_bomber'],
   },
   {
@@ -214,7 +205,6 @@ export const BUILD_ITEMS: BuildItem[] = [
     cost: 12,
     days: 105,
     kind: 'air',
-    manpower: 1,
     brigades: ['naval_bomber'],
   },
   {
@@ -223,7 +213,6 @@ export const BUILD_ITEMS: BuildItem[] = [
     cost: 6,
     days: 85,
     kind: 'naval',
-    manpower: 1,
     brigades: ['transport_ship'],
   },
   {
@@ -232,7 +221,6 @@ export const BUILD_ITEMS: BuildItem[] = [
     cost: 24,
     days: 300,
     kind: 'naval',
-    manpower: 3,
     brigades: ['carrier', 'destroyer'],
   },
   {
@@ -241,7 +229,6 @@ export const BUILD_ITEMS: BuildItem[] = [
     cost: 8,
     days: 120,
     kind: 'naval',
-    manpower: 1,
     brigades: ['destroyer'],
   },
   {
@@ -250,7 +237,6 @@ export const BUILD_ITEMS: BuildItem[] = [
     cost: 6,
     days: 100,
     kind: 'naval',
-    manpower: 1,
     brigades: ['submarine'],
   },
   {
@@ -259,7 +245,6 @@ export const BUILD_ITEMS: BuildItem[] = [
     cost: 13,
     days: 180,
     kind: 'naval',
-    manpower: 2,
     brigades: ['cruiser', 'destroyer'],
   },
   {
@@ -268,7 +253,6 @@ export const BUILD_ITEMS: BuildItem[] = [
     cost: 22,
     days: 280,
     kind: 'naval',
-    manpower: 3,
     brigades: ['battleship', 'destroyer'],
   },
   { id: 'ic', name: 'Factory', cost: 5, days: 180, building: 'ic' },
@@ -277,6 +261,7 @@ export const BUILD_ITEMS: BuildItem[] = [
   { id: 'airbase', name: 'Air base', cost: 4, days: 90, building: 'airbase' },
   { id: 'fort', name: 'Fortification', cost: 4, days: 90, building: 'fort' },
 ];
+for (const b of BUILD_ITEMS) if (b.kind && b.brigades) b.manpower = establishment(b.brigades);
 const clamp = (x: number, min: number, max: number) => Math.max(min, Math.min(max, x));
 const positive = (x: number) => (Number.isFinite(x) ? Math.max(0, x) : 0);
 const stockLimit = Number.MAX_SAFE_INTEGER;
@@ -316,12 +301,21 @@ function eligible(p: Province | undefined, tag: string, b: BuildItem): boolean {
       p[b.building] < (b.building === 'infrastructure' ? 100 : 10))
   );
 }
-export function queueProduction(w: World, tag: string, item: string, province: number): boolean {
+export const buildPersonnel = (item: BuildItem, reserve = false) =>
+  Math.round((item.manpower ?? 0) * (reserve && item.kind === 'land' ? 0.6 : 1));
+export function queueProduction(
+  w: World,
+  tag: string,
+  item: string,
+  province: number,
+  reserve = false,
+): boolean {
   const n = w.nations[tag],
     b = BUILD_ITEMS.find((x) => x.id === item);
   if (
     !n ||
     !b ||
+    (reserve && (b.kind !== 'land' || n.laws.mobilization === 'mobilized')) ||
     !eligible(
       w.provinces.find((p) => p.id === province),
       tag,
@@ -333,14 +327,17 @@ export function queueProduction(w: World, tag: string, item: string, province: n
   const discount =
     1 -
     Math.min(0.35, practical(n, b) * 0.015 + (b.building ? 0.025 * level(n, 'construction') : 0));
-  n.production.push({
+  const job = {
     id,
     item,
     province,
     progress: 0,
     cost: b.cost,
     days: Math.max(1, Math.ceil(b.days * discount)),
-  });
+    ...(reserve ? { reserve: true } : {}),
+  };
+  if (!reservePersonnel(n, job, buildPersonnel(b, reserve))) return false;
+  n.production.push(job);
   return true;
 }
 export function queueResearch(w: World, tag: string, id: string): boolean {
@@ -368,12 +365,11 @@ function allocations<K extends string>(
     keys.map((k) => [k, sum ? positive(total) * (positive(budget[k]) / max / sum) : 0]),
   ) as Record<K, number>;
 }
-function complete(w: World, n: Nation, b: BuildItem, p: Province): void {
+function complete(w: World, n: Nation, b: BuildItem, p: Province, reserve: boolean): void {
   if (b.building)
     p[b.building] =
       b.building === 'infrastructure' ? Math.min(100, p.infrastructure + 10) : p[b.building] + 1;
   else if (b.kind) {
-    n.resources.manpower -= b.manpower ?? 0;
     const id = w.nextUnitId++;
     w.units.push({
       id,
@@ -382,7 +378,8 @@ function complete(w: World, n: Nation, b: BuildItem, p: Province): void {
       province: p.id,
       kind: b.kind,
       brigades: [...(b.brigades ?? [])],
-      strength: 100,
+      strength: reserve ? 60 : 100,
+      ...(reserve ? { reserve: true } : {}),
       organization: 30,
       supply: 100,
       fuel: 100,
@@ -398,6 +395,7 @@ function complete(w: World, n: Nation, b: BuildItem, p: Province): void {
 }
 export function dailyEconomy(w: World): void {
   const provinces = new Map(w.provinces.map((p) => [p.id, p]));
+  const byId = new Map(w.units.map((u) => [u.id, u]));
   const controlled = new Map<string, Province[]>(),
     formations = new Map<string, Unit[]>();
   for (const p of w.provinces)
@@ -423,11 +421,8 @@ export function dailyEconomy(w: World): void {
     for (const key of Object.keys(r) as Resource[]) r[key] = stock(r[key]);
     for (const p of owned)
       for (const key of Object.keys(p.resources) as Resource[])
-        r[key] = stock(
-          r[key] +
-            positive(p.resources[key] ?? 0) *
-              (key === 'manpower' ? occ.get(p.id)!.manpower : occ.get(p.id)!.resources),
-        );
+        if (key !== 'manpower')
+          r[key] = stock(r[key] + positive(p.resources[key] ?? 0) * occ.get(p.id)!.resources);
     const wartime = w.wars.some((pair) => pair.split(':').includes(n.tag));
     const mobilization: Record<string, number> = {
       civilian: 0.8,
@@ -446,6 +441,7 @@ export function dailyEconomy(w: World): void {
       law *
       market *
       gov.industry *
+      (1 - Math.max(0, (CONSCRIPTION[n.laws.conscription] ?? 0.015) - 0.025) * 2) *
       (1 + 0.05 * level(n, 'industry')) *
       clamp(1 - positive(n.dissent) / 100, 0, 1);
     n.ic = Math.min(potential, r.energy / 2, r.metal, r.rares * 2);
@@ -463,6 +459,7 @@ export function dailyEconomy(w: World): void {
       'two-year': 1.3,
       'three-year': 1.6,
       service: 2,
+      emergency: 3,
     };
     const draft = conscription[n.laws.conscription] ?? 1;
     const mobilized = n.laws.mobilization === 'mobilized';
@@ -478,12 +475,9 @@ export function dailyEconomy(w: World): void {
     r.money += a.consumer * 0.2 * market;
     r.supplies +=
       a.supply * 4 * gov.supply * (1 + 0.05 * level(n, 'supply') + 0.03 * level(n, 'logistics'));
-    r.manpower +=
-      owned.reduce((s, p) => s + positive(p.vp) * 0.005 * occ.get(p.id)!.manpower, 0) *
-      draft *
-      (mobilized ? 1.15 : 1) *
-      (1 + 0.1 * level(n, 'agriculture') + 0.05 * level(n, 'medicine'));
-    let production = a.production;
+    dailyRecruitment(w, n, owned, units, (p) => occ.get(p.id)!.manpower);
+    let production =
+      a.production * (1 - Math.max(0, (CONSCRIPTION[n.laws.conscription] ?? 0.015) - 0.05));
     n.production = n.production.filter((j) => {
       const b = BUILD_ITEMS.find((x) => x.id === j.item);
       const p = provinces.get(j.province);
@@ -497,24 +491,25 @@ export function dailyEconomy(w: World): void {
         j.days <= 0
       )
         return true;
+      if (!reservePersonnel(n, j, buildPersonnel(b, j.reserve))) return true;
       j.progress = clamp(positive(j.progress), 0, j.days);
       const spent = Math.min(production, j.cost, Math.max(0, (j.days - j.progress) * j.cost));
       production = Math.max(0, production - spent);
       j.progress = Math.min(j.days, j.progress + spent / j.cost);
-      if (j.progress + 1e-8 < j.days || r.manpower < (b.manpower ?? 0)) return true;
-      complete(w, n, b, p);
+      if (j.progress + 1e-8 < j.days) return true;
+      complete(w, n, b, p, !!j.reserve);
       return false;
     });
     const ratio = officerRatio(n, units);
     let reinforce = a.reinforcement,
       upgrade = a.upgrade;
-    for (const u of units) {
+    for (const u of [...units].sort(
+      (a, b) => reinforcementPriority(b, byId) - reinforcementPriority(a, byId) || a.id - b.id,
+    )) {
       if (u.strength <= 0) continue;
       const efficiency = 2 * (1 + 0.05 * level(n, 'medicine'));
-      const repair = Math.min(positive(100 - u.strength), reinforce * efficiency, r.manpower * 100);
-      u.strength += repair;
+      const repair = reinforcePersonnel(n, u, reinforce * efficiency);
       reinforce = Math.max(0, reinforce - repair / efficiency);
-      r.manpower = Math.max(0, r.manpower - repair / 100);
       const tech =
         u.kind === 'air'
           ? 'air'

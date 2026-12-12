@@ -1,3 +1,9 @@
+import {
+  applyPersonnelDamage,
+  commandRoot,
+  recordCombatAttribution,
+  type DamageAttribution,
+} from './manpower';
 import { hasMilitaryAccess } from './campaign';
 import type { World, Unit, Province } from './types';
 import { ensureStrategy, type StrategyState } from './strategy';
@@ -620,7 +626,7 @@ function retreat(
     at.set(dest.id, group);
     w.log.push(u.name + ' retreated to ' + dest.name);
   } else {
-    u.strength = 0;
+    applyPersonnelDamage(w, u, 100, 'surrender');
     w.log.push(u.name + ' surrendered');
   }
 }
@@ -678,6 +684,7 @@ export function hourlyMilitary(w: World): void {
     }
     return s;
   };
+  const attribution = new Map<number, Map<string, DamageAttribution>>();
   const damage = new Map<number, number>(),
     pinned = new Set<number>(),
     defending = new Set<number>(),
@@ -731,6 +738,14 @@ export function hourlyMilitary(w: World): void {
             const armor = profile(v).armor;
             const hit = power * (armor > 0 && s.piercing < armor ? 0.55 : 1);
             damage.set(v.id, (damage.get(v.id) ?? 0) + hit);
+            if (hit > 0) {
+              const sources = attribution.get(v.id) ?? new Map<string, DamageAttribution>();
+              const key = u.tag + ':' + target;
+              const existing = sources.get(key);
+              if (existing) existing.weight += hit;
+              else sources.set(key, { opponent: u.tag, province: target, weight: hit });
+              attribution.set(v.id, sources);
+            }
           }
         }
       }
@@ -758,7 +773,10 @@ export function hourlyMilitary(w: World): void {
   // Phase 3: apply accumulated damage simultaneously, then deterministic retreats.
   for (const u of ordered) {
     const hit = damage.get(u.id) ?? 0;
-    u.strength = clamp(u.strength - hit * 0.3);
+    if (hit > 0) {
+      const count = applyPersonnelDamage(w, u, hit * 0.3, 'combat', commandRoot(u, units));
+      recordCombatAttribution(w, u, count, [...(attribution.get(u.id)?.values() ?? [])]);
+    }
     u.organization = clamp(u.organization - hit * 1.5);
   }
   for (const u of ordered) {
@@ -853,6 +871,7 @@ export function hourlyMilitary(w: World): void {
   w.units = w.units.filter((u) => u.strength > 0);
 }
 export function dailySupply(w: World): void {
+  const byId = new Map(w.units.map((u) => [u.id, u]));
   const ps = map(w),
     reach = new Map<string, Set<number>>(),
     seaReach = new Map<string, Set<number>>();
@@ -965,7 +984,7 @@ export function dailySupply(w: World): void {
     }
     if (u.supply === 0) {
       u.organization = clamp(u.organization - 5);
-      u.strength = clamp(u.strength - 1);
+      applyPersonnelDamage(w, u, 1, 'attrition', commandRoot(u, byId));
     }
   }
 }

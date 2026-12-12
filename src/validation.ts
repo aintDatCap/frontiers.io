@@ -1,3 +1,4 @@
+import { BUILD_ITEMS, buildPersonnel } from './economy';
 import type { World, Province, Unit, Nation } from './types';
 import type { MapData } from './game';
 const obj = (x: unknown): x is Record<string, unknown> =>
@@ -39,7 +40,70 @@ export function mapIdentity(data: Pick<MapData, 'provinces'>): string {
   }
   return data.provinces.length + '-' + h.toString(16);
 }
-export function checkWorld(x: unknown): World {
+const countRecord = (x: unknown, keys: string[]) => obj(x) && keys.every((k) => int(x[k]));
+function validManpower(x: unknown): boolean {
+  if (
+    !obj(x) ||
+    !countRecord(x.losses, ['killed', 'wounded', 'captured', 'missing', 'attrition']) ||
+    !countRecord(x.byKind, ['land', 'air', 'naval', 'hq']) ||
+    !int(x.recovered) ||
+    !num(x.carry, 0, 1) ||
+    !num(x.lastRecruitment, -Number.MAX_SAFE_INTEGER) ||
+    !Number.isSafeInteger(x.lastRecruitment) ||
+    !num(x.lastDay, -1) ||
+    !Number.isSafeInteger(x.lastDay) ||
+    !Array.isArray(x.recovering) ||
+    x.recovering.length > 366 ||
+    !Array.isArray(x.history) ||
+    x.history.length > 180
+  )
+    return false;
+  for (const key of ['killedCarry', 'missingCarry', 'recoveryCarry'])
+    if (x[key] !== undefined && !num(x[key], 0, key === 'missingCarry' ? 2 : 1)) return false;
+  if (!x.recovering.every((r) => obj(r) && int(r.day) && int(r.count))) return false;
+  if (
+    !x.history.every(
+      (h) =>
+        obj(h) &&
+        int(h.day) &&
+        int(h.available) &&
+        int(h.deployed) &&
+        int(h.training) &&
+        int(h.casualties),
+    )
+  )
+    return false;
+  for (const key of ['byOpponent', 'byTheater']) {
+    const value = x[key];
+    if (
+      value !== undefined &&
+      (!obj(value) ||
+        Object.keys(value).length > 200000 ||
+        !Object.values(value).every((v) => int(v)))
+    )
+      return false;
+  }
+  if (
+    x.battles !== undefined &&
+    (!Array.isArray(x.battles) ||
+      x.battles.length > 256 ||
+      !x.battles.every(
+        (b) =>
+          obj(b) &&
+          int(b.province) &&
+          typeof b.kind === 'string' &&
+          ['land', 'air', 'naval', 'hq'].includes(b.kind) &&
+          int(b.startHour) &&
+          int(b.lastHour) &&
+          b.lastHour >= b.startHour &&
+          int(b.count),
+      ))
+  )
+    return false;
+  if (!obj(x.losses) || !int(x.losses.wounded)) return false;
+  return x.recovered + x.recovering.reduce((sum, r) => sum + r.count, 0) <= x.losses.wounded;
+}
+export function checkWorld(x: unknown, personnelVersion = false): World {
   if (
     !obj(x) ||
     !int(x.hour) ||
@@ -97,6 +161,8 @@ export function checkWorld(x: unknown): World {
       !Array.isArray(n.production)
     )
       return fail('nation ' + tag);
+    if (personnelVersion && (!int(n.resources.manpower) || !validManpower(n.manpower)))
+      return fail('manpower ' + tag);
     for (const j of n.research)
       if (!obj(j) || !str(j.id) || !num(j.progress)) return fail('research job');
     for (const j of n.production)
@@ -107,7 +173,20 @@ export function checkWorld(x: unknown): World {
         !num(j.progress) ||
         !num(j.cost, 0.00001) ||
         !num(j.days, 0.00001) ||
-        !int(j.province)
+        !int(j.province) ||
+        (j.reserve !== undefined &&
+          (typeof j.reserve !== 'boolean' ||
+            (j.reserve && BUILD_ITEMS.find((b) => b.id === j.item)?.kind !== 'land'))) ||
+        (personnelVersion &&
+          j.reservedPersonnel !== undefined &&
+          (!int(j.reservedPersonnel) ||
+            j.reservedPersonnel !==
+              (BUILD_ITEMS.find((b) => b.id === j.item)
+                ? buildPersonnel(
+                    BUILD_ITEMS.find((b) => b.id === j.item)!,
+                    j.reserve,
+                  )
+                : 0)))
       )
         return fail('production job');
   }
@@ -131,7 +210,9 @@ export function checkWorld(x: unknown): World {
       !num(p.airbase) ||
       !num(p.fort) ||
       !numericRecord(p.resources) ||
-      !num(p.supply, 0, 100)
+      !num(p.supply, 0, 100) ||
+      (personnelVersion &&
+        (!int(p.population) || !str(p.coreTag, 12) || (p.terrain === 'sea' && p.population !== 0)))
     )
       return fail('province ' + String(p?.id));
     ids.add(p.id);
@@ -152,6 +233,9 @@ export function checkWorld(x: unknown): World {
       !['land', 'air', 'naval', 'hq'].includes(u.kind) ||
       !strings(u.brigades) ||
       !num(u.strength, 0, 100) ||
+      (u.reserve !== undefined && typeof u.reserve !== 'boolean') ||
+      (u.reinforcementPriority !== undefined &&
+        (!int(u.reinforcementPriority) || u.reinforcementPriority > 2)) ||
       !num(u.organization, 0, 100) ||
       !num(u.supply, 0, 100) ||
       !num(u.fuel, 0, 100) ||

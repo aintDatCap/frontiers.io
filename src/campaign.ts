@@ -1,3 +1,4 @@
+import { cancelProduction } from './manpower';
 import {
   atWar,
   dateOf,
@@ -345,6 +346,8 @@ export function takeDecision(w: World, tag: string, id: string): boolean {
           u.order = [];
           u.progress = 0;
         }
+      for (const j of [...a.production]) cancelProduction(a, j.id);
+      for (const p of lands) if (p.coreTag === 'AUS') p.coreTag = tag;
       for (const r of Object.keys(a.resources) as (keyof Nation['resources'])[]) {
         n.resources[r] += a.resources[r];
         a.resources[r] = 0;

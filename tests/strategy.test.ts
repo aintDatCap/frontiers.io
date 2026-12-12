@@ -198,14 +198,14 @@ test('mobilization consumes manpower only to reinforce land units, and is idempo
   land.strength = 98;
   air.strength = 90;
   enemy.strength = 90;
-  a.resources.manpower = 1.5;
+  a.resources.manpower = 45;
   assert.equal(mobilize(w, 'ZZZ'), false);
   assert.equal(mobilize(w, 'AAA'), true);
   assert.equal(mobilize(w, 'AAA'), false);
   nextDay(w);
   assert.deepEqual(
     [land.strength, air.strength, enemy.strength, a.resources.manpower],
-    [99, 90, 90, 0.5],
+    [99, 90, 90, 15],
   );
   nextDay(w);
   assert.deepEqual([land.strength, a.resources.manpower], [99.5, 0]);

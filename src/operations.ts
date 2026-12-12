@@ -1,3 +1,10 @@
+import {
+  applyPersonnelDamage,
+  recordCombatAttribution,
+  establishment,
+  personnel,
+  setPersonnel,
+} from './manpower';
 import { atWar, note, type World, type Unit, type Province } from './types';
 import { BRIGADES } from './military';
 import { ensureStrategy } from './strategy';
@@ -303,10 +310,13 @@ export function changeBrigades(w: World, unitId: number, brigades: string[]): bo
     return false;
   const n = w.nations[u.tag];
   if (!n) return false;
-  const added = Math.max(0, brigades.length - u.brigades.length);
-  if (n.resources.manpower < added) return false;
+  const before = personnel(u);
+  const target = Math.round((establishment(brigades) * u.strength) / 100);
+  const added = target - before;
+  if (n.resources.manpower < Math.max(0, added)) return false;
   n.resources.manpower -= added;
   u.brigades = [...brigades];
+  setPersonnel(u, target);
   u.organization = clamp(u.organization - 20);
   return true;
 }
@@ -460,7 +470,10 @@ export function hourlyOperations(w: World): void {
         const victim = carrier ?? u,
           defense = strength(v);
         victim.organization = clamp(victim.organization - defense * 0.3);
-        victim.strength = clamp(victim.strength - defense * 0.04);
+        const losses = applyPersonnelDamage(w, victim, defense * 0.04, 'combat');
+        recordCombatAttribution(w, victim, losses, [
+          { opponent: v.tag, province: p.id, weight: 1 },
+        ]);
         power *= 1 / (1 + defense * 0.5);
       }
     }
