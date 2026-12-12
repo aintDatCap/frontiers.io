@@ -1,3 +1,4 @@
+import { queueIndustryProject } from './industrial-projects';
 import { cancelProduction } from './manpower';
 import {
   atWar,
@@ -292,8 +293,16 @@ export function takeDecision(w: World, tag: string, id: string): boolean {
   switch (id) {
     case 'industrial-program': {
       const p = homeProvince(w, n);
-      if (!p || !pay(n, 50, 50)) return false;
-      p.ic++;
+      if (
+        !p ||
+        !queueIndustryProject(w, tag, {
+          kind: 'expand',
+          province: p.id,
+          sector: 'civilian',
+          amount: 1,
+        })
+      )
+        return false;
       break;
     }
     case 'mobilize-reserves':
@@ -315,8 +324,16 @@ export function takeDecision(w: World, tag: string, id: string): boolean {
       break;
     case 'rearmament': {
       const p = homeProvince(w, n);
-      if (!p || !pay(n, 40, 30, 10)) return false;
-      p.ic++;
+      if (
+        !p ||
+        !queueIndustryProject(w, tag, {
+          kind: 'expand',
+          province: p.id,
+          sector: 'armament',
+          amount: 1,
+        })
+      )
+        return false;
       n.laws.economy = 'full';
       n.neutrality = clamp(n.neutrality - 10);
       raiseThreat(s, tag, 8);
@@ -339,6 +356,17 @@ export function takeDecision(w: World, tag: string, id: string): boolean {
       for (const p of lands) {
         p.owner = tag;
         p.controller = tag;
+      }
+      if (a.industry && n.industry) {
+        for (const [id, m] of Object.entries(a.industry.models)) n.industry.models[id] ??= m;
+        for (const j of [...a.production]) cancelProduction(a, j.id);
+        for (const field of ['inventory', 'damaged'] as const)
+          for (const [id, count] of Object.entries(a.industry[field])) {
+            n.industry[field][id] = (n.industry[field][id] ?? 0) + count;
+            delete a.industry[field][id];
+          }
+        a.industry.lines = [];
+        a.industry.projects = [];
       }
       for (const u of w.units)
         if (u.tag === 'AUS') {
@@ -611,11 +639,6 @@ export function dailyCampaign(w: World): void {
     raiseThreat(s, n.tag, -0.02);
     const policy = s.policies[n.tag];
     if (policy === 'civilian') n.dissent = clamp(n.dissent - 0.03);
-    if (policy === 'industry' || policy === 'logistics') {
-      const amount = Math.max(0, Math.min(n.resources.energy, Math.max(0, n.ic) * 0.02));
-      n.resources.energy -= amount;
-      n.resources[policy === 'industry' ? 'metal' : 'supplies'] += amount * 0.5;
-    }
     if (policy === 'mobilization' && enemies(w, n.tag).length) n.unity = clamp(n.unity + 0.01);
   }
   for (const d of DECISIONS)

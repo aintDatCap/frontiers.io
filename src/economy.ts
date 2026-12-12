@@ -1,13 +1,49 @@
+import { establishment } from './personnel-establishment';
 import {
-  establishment,
   reservePersonnel,
   reinforcePersonnel,
   dailyRecruitment,
-  CONSCRIPTION,
+  deployedPersonnel,
+  trainingPersonnel,
+  targetPersonnel,
+  personnel,
   reinforcementPriority,
+  manpowerState,
+  unavailableLosses,
 } from './manpower';
 import { governmentModifiers, occupationModifiers } from './government';
-import type { World, Nation, Resource, Unit, Province } from './types';
+import type { World, Nation, Unit, Province, ProductionJob } from './types';
+import { leadershipShare, note } from './types';
+import { populationAt } from './population';
+import {
+  allocateWork,
+  beginIndustryDay,
+  createSite,
+  finishIndustryDay,
+  industry,
+  initializeIndustry,
+  physicalIC,
+  queueIndustryProject,
+  runCivilianEconomy,
+  runEnergyAndFuel,
+  runIndustryProjects,
+} from './industrial-core';
+import {
+  acquireJobEquipment,
+  dailyEquipment,
+  dailyProductionLines,
+  equipCompletedUnit,
+  initializeEquipment,
+} from './equipment';
+import {
+  dailyResearch,
+  initializeResearch,
+  queueScientificProject,
+  researchCatalog,
+} from './research-system';
+import { settleIndustryTrade } from './strategy';
+import { advanceNavalJob, navalJobEligible } from './naval-equipment';
+import { ensureCampaign } from './campaign';
 
 type Tech = {
   id: string;
@@ -279,8 +315,6 @@ const practicalKey = (b: BuildItem) =>
 type PracticalNation = Nation & { practical?: Record<string, number> };
 const practical = (n: Nation, b: BuildItem) =>
   Math.min(20, positive((n as PracticalNation).practical?.[practicalKey(b)] ?? 0));
-const requirementMet = (n: Nation, t: Tech) =>
-  Object.entries(t.requires ?? {}).every(([k, v]) => level(n, k) >= v);
 export function officerRatio(n: Nation, units: readonly Unit[]): number {
   const demand = units.reduce(
     (s, u) => s + (u.tag === n.tag && u.strength > 0 ? Math.max(1, u.brigades.length) * 2 : 0),
@@ -323,6 +357,14 @@ export function queueProduction(
     )
   )
     return false;
+  if (b.kind === 'naval' && !navalJobEligible(w, n, province, b.brigades ?? [])) return false;
+  if (b.building === 'ic' && n.industry)
+    return queueIndustryProject(w, tag, {
+      kind: 'expand',
+      province,
+      sector: 'civilian',
+      amount: 1,
+    });
   const id = 1 + n.production.reduce((max, j) => Math.max(max, j.id), 0);
   const discount =
     1 -
@@ -342,58 +384,51 @@ export function queueProduction(
 }
 export function queueResearch(w: World, tag: string, id: string): boolean {
   const n = w.nations[tag];
-  const t = TECHS.find((t) => t.id === id);
-  if (
-    !n ||
-    !t ||
-    !requirementMet(n, t) ||
-    level(n, id) >= 100 ||
-    n.research.some((j) => j.id === id)
-  )
+  if (!n || !researchCatalog().some((t) => t.id === id) || n.research.some((j) => j.id === id))
     return false;
-  n.research.push({ id, progress: 0 });
+  if (!queueScientificProject(w, tag, id)) return false;
   return true;
 }
-function allocations<K extends string>(
-  total: number,
-  budget: Record<K, number>,
-): Record<K, number> {
-  const keys = Object.keys(budget) as K[];
-  const max = keys.reduce((m, k) => Math.max(m, positive(budget[k])), 0);
-  const sum = max ? keys.reduce((s, k) => s + positive(budget[k]) / max, 0) : 0;
-  return Object.fromEntries(
-    keys.map((k) => [k, sum ? positive(total) * (positive(budget[k]) / max / sum) : 0]),
-  ) as Record<K, number>;
-}
-function complete(w: World, n: Nation, b: BuildItem, p: Province, reserve: boolean): void {
-  if (b.building)
+function complete(w: World, n: Nation, b: BuildItem, p: Province, j: ProductionJob): void {
+  if (b.building === 'ic') {
+    const site = (p.industry ??= createSite(p, p.id === n.capital));
+    site.installed.civilian += 1;
+    p.ic = physicalIC(site);
+  } else if (b.building) {
     p[b.building] =
       b.building === 'infrastructure' ? Math.min(100, p.infrastructure + 10) : p[b.building] + 1;
-  else if (b.kind) {
+  } else if (b.kind) {
     const id = w.nextUnitId++;
-    w.units.push({
+    const u: Unit = {
       id,
       name: b.name + ' ' + id,
       tag: n.tag,
       province: p.id,
       kind: b.kind,
       brigades: [...(b.brigades ?? [])],
-      strength: reserve ? 60 : 100,
-      ...(reserve ? { reserve: true } : {}),
+      strength: j.reserve ? 60 : 100,
+      ...(j.reserve ? { reserve: true } : {}),
       organization: 30,
-      supply: 100,
-      fuel: 100,
+      supply: 0,
+      fuel: 0,
       order: [],
       progress: 0,
       parent: null,
       experience: 0,
-    });
+    };
+    equipCompletedUnit(u, j);
+    w.units.push(u);
   }
   const knowledge = ((n as PracticalNation).practical ??= {});
   knowledge[practicalKey(b)] = Math.min(20, practical(n, b) + 1);
-  w.log.push(n.tag + ': completed ' + b.name);
+  note(w, n.tag + ': completed ' + b.name);
 }
 export function dailyEconomy(w: World): void {
+  initializeIndustry(w);
+  if (Object.values(w.nations).every((n) => industry(n).lastDay === Math.floor(w.hour / 24)))
+    return;
+  if (Object.values(w.nations).some((n) => !n.industry?.models.rifle_1936)) initializeEquipment(w);
+  initializeResearch(w);
   const provinces = new Map(w.provinces.map((p) => [p.id, p]));
   const byId = new Map(w.units.map((u) => [u.id, u]));
   const controlled = new Map<string, Province[]>(),
@@ -409,78 +444,53 @@ export function dailyEconomy(w: World): void {
     a.push(u);
     formations.set(u.tag, a);
   }
-  for (const n of Object.values(w.nations)) {
+  const governments = new Map(
+    Object.values(w.nations).map((n) => {
+      const g = governmentModifiers(w, n.tag),
+        policy = ensureCampaign(w).policies[n.tag];
+      return [
+        n.tag,
+        {
+          ...g,
+          industry: g.industry * (policy === 'industry' ? 1.05 : 1),
+          supply: g.supply * (policy === 'logistics' ? 1.08 : 1),
+        },
+      ] as const;
+    }),
+  );
+  const occupation = new Map(
+    w.provinces.filter((p) => p.terrain !== 'sea').map((p) => [p.id, occupationModifiers(w, p)]),
+  );
+  const power = beginIndustryDay(w, {
+    population: (p) => populationAt(w, p),
+    unavailablePeople: (n) =>
+      deployedPersonnel(formations.get(n.tag) ?? []) +
+      trainingPersonnel(n) +
+      unavailableLosses(manpowerState(n)),
+    occupation: (p) => occupation.get(p.id)!,
+    government: (n) => governments.get(n.tag)!,
+  });
+  settleIndustryTrade(w);
+  for (const n of Object.values(w.nations).sort((a, b) => a.tag.localeCompare(b.tag))) {
     const knowledge = (n as PracticalNation).practical;
     if (knowledge)
       for (const k of Object.keys(knowledge)) knowledge[k] = Math.max(0, knowledge[k] * 0.9995);
-    const owned = controlled.get(n.tag) ?? [];
-    const gov = governmentModifiers(w, n.tag);
-    const occ = new Map(owned.map((p) => [p.id, occupationModifiers(w, p)]));
-    const units = formations.get(n.tag) ?? [];
-    const r = n.resources;
-    for (const key of Object.keys(r) as Resource[]) r[key] = stock(r[key]);
-    for (const p of owned)
-      for (const key of Object.keys(p.resources) as Resource[])
-        if (key !== 'manpower')
-          r[key] = stock(r[key] + positive(p.resources[key] ?? 0) * occ.get(p.id)!.resources);
-    const wartime = w.wars.some((pair) => pair.split(':').includes(n.tag));
-    const mobilization: Record<string, number> = {
-      civilian: 0.8,
-      basic: 1,
-      full: 1.2,
-      war: 1.35,
-      total: 1.5,
-    };
-    const law = mobilization[n.laws.economy] ?? 1;
-    const trade = n.laws.trade;
-    // Restricted access reduces industrial efficiency and civilian export income;
-    // explicit bilateral deals are handled separately by strategy.ts.
-    const market = trade === 'closed' ? 0.85 : trade === 'restricted' ? 0.95 : 1;
-    const potential =
-      owned.reduce((s, p) => stock(s + positive(p.ic) * occ.get(p.id)!.industry), 0) *
-      law *
-      market *
-      gov.industry *
-      (1 - Math.max(0, (CONSCRIPTION[n.laws.conscription] ?? 0.015) - 0.025) * 2) *
-      (1 + 0.05 * level(n, 'industry')) *
-      clamp(1 - positive(n.dissent) / 100, 0, 1);
-    n.ic = Math.min(potential, r.energy / 2, r.metal, r.rares * 2);
-    n.ic = positive(n.ic);
-    r.energy -= 2 * n.ic;
-    r.metal -= n.ic;
-    r.rares -= 0.5 * n.ic;
-    const oil = Math.min(positive(r.oil), n.ic * 0.1);
-    r.oil -= oil;
-    r.fuel += oil * (1 + 0.05 * level(n, 'refining'));
-    const a = allocations(n.ic, n.budget);
-    const conscription: Record<string, number> = {
-      volunteer: 0.6,
-      'one-year': 1,
-      'two-year': 1.3,
-      'three-year': 1.6,
-      service: 2,
-      emergency: 3,
-    };
-    const draft = conscription[n.laws.conscription] ?? 1;
-    const mobilized = n.laws.mobilization === 'mobilized';
-    const goods =
-      n.ic * (wartime ? 0.12 : 0.25) * (1 + Math.max(0, draft - 1) * 0.15) +
-      (mobilized ? n.ic * 0.025 : 0) +
-      units.length * 0.05;
-    n.dissent = clamp(
-      positive(n.dissent) + (goods * gov.consumerDemand - a.consumer) * 0.1,
+    const units = formations.get(n.tag) ?? [],
+      owned = controlled.get(n.tag) ?? [],
+      gov = governments.get(n.tag)!;
+    const supplyDemand = units.reduce(
+      (a, u) => a + (u.strength > 0 ? Math.max(1, u.brigades.length) : 0),
       0,
-      100,
     );
-    r.money += a.consumer * 0.2 * market;
-    r.supplies +=
-      a.supply * 4 * gov.supply * (1 + 0.05 * level(n, 'supply') + 0.03 * level(n, 'logistics'));
-    dailyRecruitment(w, n, owned, units, (p) => occ.get(p.id)!.manpower);
-    let production =
-      a.production * (1 - Math.max(0, (CONSCRIPTION[n.laws.conscription] ?? 0.015) - 0.05));
+    runEnergyAndFuel(n, power.get(n.tag)!, supplyDemand);
+    runCivilianEconomy(n, supplyDemand, gov);
+    dailyRecruitment(w, n, owned, units, (p) => occupation.get(p.id)!.manpower);
+    dailyEquipment(w, n, units);
+    runIndustryProjects(w, n, provinces);
+    dailyProductionLines(w, n);
     n.production = n.production.filter((j) => {
-      const b = BUILD_ITEMS.find((x) => x.id === j.item);
-      const p = provinces.get(j.province);
+      const b = BUILD_ITEMS.find((x) => x.id === j.item),
+        p = provinces.get(j.province);
       if (
         !b ||
         !p ||
@@ -492,67 +502,69 @@ export function dailyEconomy(w: World): void {
       )
         return true;
       if (!reservePersonnel(n, j, buildPersonnel(b, j.reserve))) return true;
+      const equipped =
+        !b.kind ||
+        (b.kind === 'naval'
+          ? advanceNavalJob(w, n, j, b.brigades ?? [])
+          : acquireJobEquipment(w, n, j, b.brigades ?? []));
       j.progress = clamp(positive(j.progress), 0, j.days);
-      const spent = Math.min(production, j.cost, Math.max(0, (j.days - j.progress) * j.cost));
-      production = Math.max(0, production - spent);
-      j.progress = Math.min(j.days, j.progress + spent / j.cost);
-      if (j.progress + 1e-8 < j.days) return true;
-      complete(w, n, b, p, !!j.reserve);
+      if (j.progress < j.days) {
+        const spent = allocateWork(
+          n,
+          'civilian',
+          Math.min(
+            j.cost *
+              (b.building
+                ? industry(n).civilianPolicy.investment
+                : industry(n).civilianPolicy.training),
+            (j.days - j.progress) * j.cost,
+          ),
+          b.building
+            ? { metal: 0.5, coal: 0.08, energy: 0.55, money: 0.5 }
+            : { supplies: 0.25, money: 0.12, energy: 0.1 },
+          b.building ? 'construction' : 'training',
+        );
+        j.progress = Math.min(j.days, j.progress + spent / j.cost);
+      }
+      if (!equipped || j.progress + 1e-8 < j.days) return true;
+      complete(w, n, b, p, j);
       return false;
     });
     const ratio = officerRatio(n, units);
-    let reinforce = a.reinforcement,
-      upgrade = a.upgrade;
+    let reinforce = (industry(n).effective.civilian * Math.max(0, n.budget.reinforcement)) / 100;
     for (const u of [...units].sort(
       (a, b) => reinforcementPriority(b, byId) - reinforcementPriority(a, byId) || a.id - b.id,
     )) {
       if (u.strength <= 0) continue;
-      const efficiency = 2 * (1 + 0.05 * level(n, 'medicine'));
-      const repair = reinforcePersonnel(n, u, reinforce * efficiency);
-      reinforce = Math.max(0, reinforce - repair / efficiency);
-      const tech =
-        u.kind === 'air'
-          ? 'air'
-          : u.kind === 'naval'
-            ? 'naval'
-            : u.brigades.includes('armor')
-              ? 'armor'
-              : 'infantry';
-      const support =
-        (u.brigades.includes('artillery') ? level(n, 'artillery') : 0) +
-        (u.brigades.includes('motorized') ? level(n, 'mechanization') : 0);
-      const gain = Math.min(
-        upgrade * 0.1,
-        positive(Math.min(100, level(n, tech) * 5 + support * 3) - u.experience),
+      const missing = Math.max(0, targetPersonnel(n, u) - personnel(u));
+      const amount = Math.min(
+        missing,
+        n.resources.manpower,
+        Math.floor(reinforce * 100),
+        Math.ceil(establishment(u.brigades) * 0.02),
       );
-      u.experience += gain;
-      upgrade = Math.max(0, upgrade - gain * 10);
-      // Officer shortages limit sustainable organization, without deleting units.
+      if (amount > 0 && u.supply > 0) {
+        const work = allocateWork(
+          n,
+          null,
+          amount,
+          { supplies: 0.005, money: 0.002 },
+          'personnel reinforcement',
+        );
+        const restored = reinforcePersonnel(
+          n,
+          u,
+          (Math.floor(work) * 100) / establishment(u.brigades),
+        );
+        reinforce = Math.max(0, reinforce - (restored * establishment(u.brigades)) / 10000);
+      }
       if (u.kind === 'land' || u.kind === 'hq')
         u.organization = Math.min(u.organization, 30 + 70 * Math.min(1, ratio));
     }
-    const l = allocations(
-      positive(n.leadership) * (1 + 0.05 * level(n, 'education')),
-      n.leadershipBudget,
-    );
-    n.officers = stock(
-      positive(n.officers) + l.officers * (1 + 0.1 * level(n, 'officer_training')),
-    );
-    let research = l.research * gov.research;
-    n.research = n.research.filter((j) => {
-      const t = TECHS.find((x) => x.id === j.id);
-      if (!t || !requirementMet(n, t)) return true;
-      if (level(n, j.id) >= 100) return false;
-      const duration = t.days * (1 + 0.15 * level(n, j.id));
-      j.progress = clamp(positive(j.progress), 0, duration);
-      const spend = Math.min(research, t.cost, positive(duration - j.progress) * t.cost);
-      research = Math.max(0, research - spend);
-      j.progress += spend / t.cost;
-      if (j.progress + 1e-8 < duration) return true;
-      n.tech[j.id] = level(n, j.id) + 1;
-      w.log.push(n.tag + ': researched ' + t.name);
-      return false;
-    });
-    for (const key of Object.keys(r) as Resource[]) r[key] = stock(r[key]);
+    const l =
+      positive(n.leadership) * (1 + 0.05 * level(n, 'education')) * leadershipShare(n, 'officers');
+    n.officers = stock(positive(n.officers) + l * (1 + 0.1 * level(n, 'officer_training')));
+    dailyResearch(w, n);
+    finishIndustryDay(n);
   }
 }

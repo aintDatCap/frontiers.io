@@ -7,7 +7,8 @@ import {
 } from './manpower';
 import { atWar, note, type World, type Unit, type Province } from './types';
 import { BRIGADES } from './military';
-import { ensureStrategy } from './strategy';
+import { equipmentReadiness, equipmentStats, reconcileUnitEquipment } from './equipment';
+import { enemyConvoyRoutes, raidConvoys } from './strategy';
 
 export const MISSIONS = [
   { id: 'air_superiority', name: 'Air superiority', kind: 'air' },
@@ -70,8 +71,14 @@ const airRange = (w: World, u: Unit) =>
     ),
     1600,
   ) *
-  (1 + 0.05 * Math.min(10, Math.max(0, w.nations[u.tag]?.tech.air ?? 0)));
-const ready = (u: Unit) => u.strength > 0 && u.organization > 0 && u.supply > 0 && u.fuel > 0;
+  (1 + 0.05 * Math.min(10, Math.max(0, w.nations[u.tag]?.tech.air ?? 0))) *
+  equipmentStats(u, w.nations[u.tag]).range;
+const ready = (w: World, u: Unit) =>
+  u.strength > 0 &&
+  u.organization > 0 &&
+  u.supply > 0 &&
+  u.fuel > 0 &&
+  equipmentReadiness(u, w.nations[u.tag]) > 0;
 const airBase = (w: World, u: Unit, p: Province) =>
   p.airbase > 0 && friendly(w, u, p) && p.terrain !== 'sea';
 const navalMission = (m: Mission) => m === 'naval_patrol' || m === 'convoy_raid';
@@ -82,7 +89,8 @@ const transportCount = (u: Unit) =>
       ? b === 'transport' || b === 'transport_plane'
       : b === 'transport_ship' || b === 'transport',
   ).length;
-const capacity = (u: Unit) => Math.floor((transportCount(u) * 3 * u.strength) / 100);
+const capacity = (w: World, u: Unit) =>
+  Math.floor((transportCount(u) * 3 * u.strength * equipmentReadiness(u, w.nations[u.tag])) / 100);
 const reserved = (w: World, id: number, except: number) =>
   Object.values(ensureOperations(w).missions).some((o) => o.unitId !== except && o.carrier === id);
 const eligibleCarrier = (w: World, u: Unit, v: Unit, p: Province, m: Mission) =>
@@ -90,11 +98,11 @@ const eligibleCarrier = (w: World, u: Unit, v: Unit, p: Province, m: Mission) =>
   v.tag === u.tag &&
   v.province === u.province &&
   v.kind === (m === 'airborne_assault' ? 'air' : 'naval') &&
-  ready(v) &&
+  ready(w, v) &&
   !v.order.length &&
   !ensureOperations(w).missions[v.id] &&
   !reserved(w, v.id, u.id) &&
-  capacity(v) >= Math.max(1, u.brigades.length) &&
+  capacity(w, v) >= Math.max(1, u.brigades.length) &&
   (m !== 'airborne_assault' ||
     missionDistance(
       w.provinces.find((q) => q.id === u.province)!,
@@ -152,16 +160,12 @@ const airMission = (m: Mission) =>
 const airCombat = (u: Unit) => u.brigades.includes('fighter');
 const bombing = (u: Unit) =>
   u.brigades.some((b) => ['bomber', 'cas', 'strategic_bomber', 'naval_bomber'].includes(b));
-const strength = (u: Unit) =>
-  (((u.strength / 100) * u.organization) / 100) * Math.max(1, u.brigades.length);
-const enemyConvoys = (w: World, u: Unit, sea: number) =>
-  ensureStrategy(w).convoys.filter(
-    (c) =>
-      atWar(w, u.tag, c.tag) &&
-      c.route.includes(sea) &&
-      w.provinces.some((p) => p.id === c.origin && p.controller === c.tag && p.port > 0) &&
-      w.provinces.some((p) => p.id === c.dest && p.controller === c.tag && p.port > 0),
-  );
+const strength = (w: World, u: Unit) =>
+  (((u.strength / 100) * u.organization) / 100) *
+  Math.max(1, u.brigades.length) *
+  equipmentReadiness(u, w.nations[u.tag]) *
+  equipmentStats(u, w.nations[u.tag]).attack;
+const enemyConvoys = (w: World, u: Unit, sea: number) => enemyConvoyRoutes(w, u.tag, sea);
 function valid(w: World, u: Unit, p: Province, m: Mission): boolean {
   const origin = w.provinces.find((q) => q.id === u.province);
   if (!origin || u.strength <= 0 || u.organization <= 0) return false;
@@ -227,7 +231,7 @@ export function orderMission(w: World, unitId: number, target: number, mission: 
     u = w.units.find((x) => x.id === unitId),
     p = w.provinces.find((x) => x.id === target);
   if (!m || !u || !p || !valid(w, u, p, m.id) || reserved(w, unitId, unitId)) return false;
-  if (m.id !== 'strategic_redeployment' && !ready(u)) return false;
+  if (m.id !== 'strategic_redeployment' && !ready(w, u)) return false;
   let route: number[] | undefined, carrier: Unit | undefined;
   if (assault(m.id)) {
     carrier = [...w.units]
@@ -316,6 +320,7 @@ export function changeBrigades(w: World, unitId: number, brigades: string[]): bo
   if (n.resources.manpower < Math.max(0, added)) return false;
   n.resources.manpower -= added;
   u.brigades = [...brigades];
+  reconcileUnitEquipment(n, u);
   setPersonnel(u, target);
   u.organization = clamp(u.organization - 20);
   return true;
@@ -359,7 +364,7 @@ export function hourlyOperations(w: World): void {
     .map((o) => ({ o, u: w.units.find((u) => u.id === o.unitId) }))
     .filter(({ o, u }) => {
       const p = w.provinces.find((p) => p.id === o.target);
-      return !!u && !!p && ready(u) && valid(w, u, p, o.mission);
+      return !!u && !!p && ready(w, u) && valid(w, u, p, o.mission);
     });
   for (const op of Object.values(s.missions).sort((a, b) => a.unitId - b.unitId)) {
     const u = w.units.find((x) => x.id === op.unitId),
@@ -398,7 +403,7 @@ export function hourlyOperations(w: World): void {
     }
     if (navalMission(op.mission)) {
       if (
-        !ready(u) ||
+        !ready(w, u) ||
         !navalReach(w, u, p) ||
         (op.mission === 'convoy_raid' && !enemyConvoys(w, u, p.id).length)
       ) {
@@ -412,7 +417,7 @@ export function hourlyOperations(w: World): void {
         continue;
       }
     }
-    if (!ready(u)) {
+    if (!ready(w, u)) {
       done();
       continue;
     }
@@ -439,21 +444,21 @@ export function hourlyOperations(w: World): void {
           .filter(
             (v) =>
               v.kind === 'naval' &&
-              ready(v) &&
+              ready(w, v) &&
               atWar(w, u.tag, v.tag) &&
               route.includes(v.province),
           )
-          .reduce((sum, v) => sum + strength(v), 0);
+          .reduce((sum, v) => sum + strength(w, v), 0);
         const escort = w.units
           .filter(
             (v) =>
               v.kind === 'naval' &&
               v.id !== carrier!.id &&
               v.tag === u.tag &&
-              ready(v) &&
+              ready(w, v) &&
               route.includes(v.province),
           )
-          .reduce((sum, v) => sum + strength(v), 0);
+          .reduce((sum, v) => sum + strength(w, v), 0);
         if (hostile > escort) {
           done();
           continue;
@@ -462,13 +467,13 @@ export function hourlyOperations(w: World): void {
       carrier.fuel = clamp(carrier.fuel - 0.5);
       carrier.supply = clamp(carrier.supply - 0.2);
     }
-    let power = strength(u);
+    let power = strength(w, u);
     if (airMission(op.mission) || op.mission === 'airborne_assault') {
       for (const { o, u: v } of interceptors) {
-        if (!v || v.id === u.id || o.target !== p.id || !atWar(w, u.tag, v.tag) || !ready(v))
+        if (!v || v.id === u.id || o.target !== p.id || !atWar(w, u.tag, v.tag) || !ready(w, v))
           continue;
         const victim = carrier ?? u,
-          defense = strength(v);
+          defense = strength(w, v);
         victim.organization = clamp(victim.organization - defense * 0.3);
         const losses = applyPersonnelDamage(w, victim, defense * 0.04, 'combat');
         recordCombatAttribution(w, victim, losses, [
@@ -511,30 +516,15 @@ export function hourlyOperations(w: World): void {
         for (const v of enemies.filter((v) => v.kind === 'naval'))
           v.organization = clamp(v.organization - power * 0.1);
         break;
-      case 'convoy_raid': {
-        // Interdict only cargo actually delivered by an active enemy convoy.
-        // This models loss after delivery; no unrelated coastal stockpile damage.
-        const convoys = enemyConvoys(w, u, p.id);
-        for (const c of convoys) {
-          const dest = w.provinces.find((q) => q.id === c.dest)!;
-          const escort = w.units
-            .filter((v) => v.tag === c.tag && v.kind === 'naval' && v.province === p.id && ready(v))
-            .reduce((sum, v) => sum + strength(v), 0);
-          const loss = Math.max(
-            0,
-            Math.min(c.delivered, dest.supply, (power * 0.2) / (1 + escort)),
-          );
-          c.delivered -= loss;
-          dest.supply -= loss;
-        }
+      case 'convoy_raid':
+        raidConvoys(w, u.tag, p.id, power);
         break;
-      }
       case 'airborne_assault':
       case 'amphibious_landing':
         if (
           op.remaining === 1 &&
           carrier &&
-          ready(carrier) &&
+          ready(w, carrier) &&
           !enemies.some((v) => v.kind === 'land' || v.kind === 'hq')
         ) {
           u.province = p.id;

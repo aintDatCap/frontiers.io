@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newWorld, tick, save, load } from '../src/game.ts';
 import { dailyEconomy, queueProduction, queueResearch } from '../src/economy.ts';
+import { INPUTS, allocateWork } from '../src/industrial-core';
+import { phaseRequirements } from '../src/research-system';
 import { issueOrder, hourlyMilitary, dailySupply } from '../src/military.ts';
 import { declareWar, peace, dailyPolitics } from '../src/diplomacy.ts';
 import { atWar, type Province } from '../src/types.ts';
@@ -77,23 +79,58 @@ test('fleet crosses sea between friendly ports, not inland', () => {
   assert.equal(u.province, 4);
   assert.deepEqual(u.order, []);
 });
-test('industrial inputs and oil conversion balance; scarcity limits IC', () => {
+test('industrial inputs and oil conversion balance; scarcity limits actual work, not unrelated sectors', () => {
   const w = world(),
     n = w.nations.GER,
-    r = n.resources;
-  r.energy = 10;
-  const before = { ...r };
+    r = n.resources,
+    i = n.industry!;
+  for (const p of w.provinces)
+    if (p.controller === 'GER' && p.industry) {
+      p.industry.hydro = 0;
+      p.industry.deposits.coal.developed = 0;
+    }
+  r.coal = 0;
   dailyEconomy(w);
-  assert.equal(n.ic, 5);
   assert.equal(r.energy, 0);
-  assert.equal(r.metal, before.metal - 5);
-  assert.equal(r.rares, before.rares - 2.5);
-  assert.equal(r.oil + r.fuel, before.oil + before.fuel);
+  assert.equal(i.flows.energy.produced, 0);
+  assert.equal(
+    i.lines.reduce((a, l) => a + l.output, 0),
+    0,
+  );
+  assert.equal(i.used.armament, 0);
+  assert.equal(i.flows.fuel.produced, 0);
+  r.coal = 1000;
+  w.hour += 24;
   dailyEconomy(w);
-  assert.equal(n.ic, 0);
+  assert.ok(i.flows.energy.produced > 0);
+  assert.ok(i.used.armament > 0);
+  assert.ok(i.flows.fuel.produced <= i.flows.oil.used);
   for (const nation of Object.values(w.nations))
-    for (const value of Object.values(nation.resources))
-      assert.ok(Number.isFinite(value) && value >= 0);
+    for (const key of INPUTS) {
+      const f = nation.industry!.flows[key];
+      assert.ok(Number.isFinite(nation.resources[key]) && nation.resources[key] >= 0);
+      assert.ok(
+        Math.abs(
+          f.opening +
+            f.extraction +
+            f.imports -
+            f.exports +
+            f.produced -
+            f.used -
+            f.overflow -
+            f.closing,
+        ) < 1e-6,
+      );
+    }
+  r.energy = 10;
+  r.aluminum = 0;
+  r.metal = 10;
+  i.used.aircraft = 0;
+  i.used.armament = 0;
+  assert.equal(allocateWork(n, 'aircraft', 2, { aluminum: 1, metal: 1, energy: 1 }, 'aircraft'), 0);
+  assert.equal(r.metal, 10);
+  assert.equal(allocateWork(n, 'armament', 2, { metal: 1, energy: 1 }, 'rifles'), 2);
+  assert.equal(r.metal, 8);
 });
 test('supply allocation cannot spend more than stock', () => {
   const w = world(),
@@ -141,13 +178,28 @@ test('production and research validate requests and complete jobs', () => {
   assert.ok(queueResearch(w, 'GER', 'armor'));
   assert.equal(queueResearch(w, 'GER', 'armor'), false);
   assert.equal(queueResearch(w, 'GER', 'missing'), false);
-  // Near-complete jobs isolate completion from long-term resource exhaustion.
-  n.production[0].progress = n.production[0].days - 1;
-  n.research[0].progress = 119;
+  // Training cannot deploy a formation until its real equipment is available.
+  n.production[0].progress = n.production[0].days;
+  n.industry!.inventory = {};
+  n.industry!.lines.forEach((l) => (l.paused = true));
+  dailyEconomy(w);
+  assert.equal(n.production.length, 1);
+  assert.equal(w.units.length, count);
+  // Supply an explicit fixture stock, and isolate the final research milestone.
+  n.industry!.inventory.rifle_1936 = 7200;
+  n.industry!.inventory.support_1936 = 240;
+  const project = n.researchSystem!.projects.find(
+    (p) => p.kind === 'technology' && p.technology === 'armor',
+  )!;
+  project.phase = 'industrialization';
+  project.progress = phaseRequirements(project).work - 0.001;
+  w.hour += 24;
   dailyEconomy(w);
   assert.equal(n.production.length, 0);
   assert.equal(n.research.length, 0);
   assert.equal(n.tech.armor, 1);
+  assert.deepEqual(w.units.at(-1)!.equipment, { rifle_1936: 7200, support_1936: 240 });
+  assert.equal(n.industry!.inventory.rifle_1936 ?? 0, 0);
   assert.equal(w.units.length, count + 1);
   assert.ok(w.units.some((u) => u.id === id && u.tag === 'GER' && u.kind === 'land'));
   assert.equal(w.nextUnitId, id + 1);

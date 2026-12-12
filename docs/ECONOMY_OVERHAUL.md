@@ -1,6 +1,6 @@
 # Economic, industrial and research overhaul
 
-**Status:** approved direction for implementation; not yet implemented. Design specification for frontiers.io (1936–1948). This document consolidates the discussions about production, public/private R&D and primary resources, and defines the acceptance contract for the implementation and subsequent independent review. Read [MANPOWER.md](MANPOWER.md), [MAP.md](MAP.md), [PARITY.md](PARITY.md) and the root AGENTS.md first.
+**Status:** approved design specification; implementation evidence, formulas and remaining verification scope are recorded in [ECONOMY_IMPLEMENTATION.md](ECONOMY_IMPLEMENTATION.md). Design specification for frontiers.io (1936–1948). This document consolidates the discussions about production, public/private R&D and primary resources, and defines the acceptance contract for the implementation and subsequent independent review. Read [MANPOWER.md](MANPOWER.md), [MAP.md](MAP.md), [PARITY.md](PARITY.md) and the root AGENTS.md first.
 
 ## 1. Design goals and scope
 

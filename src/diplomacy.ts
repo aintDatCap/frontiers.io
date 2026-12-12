@@ -2,6 +2,7 @@ import { applyPersonnelDamage, cancelProduction, targetPersonnel, personnel } fr
 import { leadershipShare } from './types';
 import type { World, Nation, Province, Unit } from './types';
 import { queueProduction, queueResearch, TECHS, BUILD_ITEMS, buildPersonnel } from './economy';
+import { dailyIndustrialAI } from './industrial-ai';
 
 const key = (a: string, b: string) => [a, b].sort().join(':');
 const clamp = (x: number, min = 0, max = 100) => Math.max(min, Math.min(max, x));
@@ -247,18 +248,20 @@ export function dailyAI(w: World) {
     if (u.kind === 'land' && !u.order.length && u.organization >= 20 && u.strength > 0)
       append(idle, u.tag, u);
   for (const n of activeNations) {
-    if (!n.ai) continue;
     const foes = enemies(wars, n.tag);
-    if (foes.size) {
+    if (n.ai && n.tag !== w.player && foes.size) {
       n.laws.mobilization = 'mobilized';
       if (['volunteer', 'one-year'].includes(n.laws.conscription)) n.laws.conscription = 'two-year';
     }
     const lands = home.get(n.tag) ?? [];
+    if (n.industry) dailyIndustrialAI(w, n, lands, formations.get(n.tag) ?? [], foes.size > 0);
+    if (!n.ai || n.tag === w.player) continue;
     const capital = lands.find((p) => p.id === n.capital) ?? lands[0];
-    if (n.research.length === 0) {
+    // Modern economies manage research and equipment through their own actions.
+    if (!n.industry && n.research.length === 0) {
       for (const tech of TECHS) if (queueResearch(w, n.tag, tech.id)) break;
     }
-    if (n.production.length === 0 && capital) {
+    if (!n.industry && n.production.length === 0 && capital) {
       const shortage = (formations.get(n.tag) ?? []).reduce(
         (s, u) => s + Math.max(0, targetPersonnel(n, u) - personnel(u)),
         0,

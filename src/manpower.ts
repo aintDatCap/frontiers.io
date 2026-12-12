@@ -1,43 +1,12 @@
 import { occupationModifiers } from './government';
+import { applyEquipmentDamage, refundJobEquipment, refundUnitEquipment } from './equipment';
 import type { OperationsState } from './operations';
 import type { CampaignState } from './campaign';
 import type { Nation, Province, Unit, World, ProductionJob } from './types';
 import { seedPopulation, populationAt } from './population';
 
-// Gameplay personnel establishments, not historical tables of organization.
-export const BRIGADE_PERSONNEL: Readonly<Record<string, number>> = {
-  infantry: 3000,
-  armor: 2000,
-  motorized: 3000,
-  artillery: 1000,
-  militia: 3000,
-  mountain: 3000,
-  engineer: 1000,
-  anti_tank: 1000,
-  cavalry: 3000,
-  paratrooper: 2500,
-  marine: 3000,
-  mechanized: 2500,
-  light_armor: 1800,
-  heavy_armor: 2000,
-  garrison: 2500,
-  anti_air: 1000,
-  rocket_artillery: 1000,
-  tank_destroyer: 1000,
-  transport_plane: 800,
-  cas: 900,
-  strategic_bomber: 1800,
-  naval_bomber: 1000,
-  carrier: 2600,
-  transport_ship: 800,
-  fighter: 1000,
-  bomber: 1400,
-  destroyer: 1000,
-  cruiser: 1500,
-  battleship: 2200,
-  submarine: 300,
-  hq: 1000,
-};
+import { establishment } from './personnel-establishment';
+export { establishment, BRIGADE_PERSONNEL } from './personnel-establishment';
 export const CONSCRIPTION: Readonly<Record<string, number>> = {
   volunteer: 0.005,
   'one-year': 0.015,
@@ -103,11 +72,6 @@ export const blankManpower = (): ManpowerState => ({
   history: [],
 });
 export const manpowerState = (n: Nation) => (n.manpower ??= blankManpower());
-export const establishment = (brigades: readonly string[]) =>
-  Math.max(
-    1,
-    brigades.reduce((sum, id) => sum + (BRIGADE_PERSONNEL[id] ?? 1000), 0),
-  );
 export const personnel = (u: Unit) =>
   Math.round((establishment(u.brigades) * Math.max(0, Math.min(100, u.strength))) / 100);
 export const setPersonnel = (u: Unit, count: number) => {
@@ -203,6 +167,7 @@ export function reservePersonnel(n: Nation, job: ProductionJob, amount: number):
 export function cancelProduction(n: Nation, id: number): boolean {
   const job = n.production.find((j) => j.id === id);
   if (!job) return false;
+  refundJobEquipment(n, job);
   n.resources.manpower += job.reservedPersonnel ?? 0;
   n.production = n.production.filter((j) => j.id !== id);
   return true;
@@ -297,9 +262,13 @@ export function applyPersonnelDamage(
   percent: number,
   cause: LossCause,
   theater?: number,
+  captor?: string,
 ): number {
-  if (percent <= 0) return 0;
+  if (!Number.isFinite(percent) || percent <= 0) return 0;
   const before = personnel(u);
+  const terminal =
+    Math.round((establishment(u.brigades) * Math.max(0, u.strength - percent)) / 100) === 0;
+  applyEquipmentDamage(w, u, terminal ? Math.max(percent, u.strength) : percent, cause, captor);
   u.strength = Math.max(0, u.strength - percent);
   if (personnel(u) === 0) u.strength = 0;
   const count = before - personnel(u),
@@ -400,6 +369,7 @@ export function disbandUnit(w: World, id: number): boolean {
     return false;
   const campaign = (w as World & { campaign?: CampaignState }).campaign;
   if (campaign?.observation) delete campaign.observation.units[id];
+  refundUnitEquipment(n, u);
   n.resources.manpower += personnel(u);
   w.units = w.units.filter((v) => v.id !== id);
   for (const v of w.units) if (v.parent === id) v.parent = null;

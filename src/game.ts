@@ -5,9 +5,12 @@ import { ensureGovernment, dailyGovernment } from './government';
 import type { World, Province, Nation, Unit, Resource } from './types';
 import { note, atWar, dateOf } from './types';
 import { dailyEconomy } from './economy';
+import { initializeIndustry, finishIndustryDay } from './industrial-core';
+import { initializeEquipment } from './equipment';
+import { initializeResearch } from './research-system';
 import { dailySupply, hourlyMilitary } from './military';
 import { dailyPolitics, dailyAI, declareWar } from './diplomacy';
-import { dailyStrategy, ensureStrategy } from './strategy';
+import { dailyStrategy, ensureStrategy, initializeConvoyFleet } from './strategy';
 import { hourlyOperations, ensureOperations } from './operations';
 import { ensureCampaign, dailyCampaign } from './campaign';
 import { balanceFallback, applyScenarioHistory } from './history';
@@ -83,10 +86,14 @@ export function availableScenarios(data: MapData) {
   ];
 }
 export const resources: Resource[] = [
-  'energy',
-  'metal',
-  'rares',
+  'coal',
   'oil',
+  'metal',
+  'aluminum',
+  'copper',
+  'rubber',
+  'rares',
+  'energy',
   'fuel',
   'supplies',
   'money',
@@ -94,9 +101,13 @@ export const resources: Resource[] = [
 ];
 function stock(ic: number): Record<Resource, number> {
   return {
-    energy: ic * 90 + 500,
+    energy: 0,
+    coal: (ic * 90 + 500) / 2,
     metal: ic * 45 + 300,
-    rares: ic * 25 + 200,
+    rares: (ic * 25 + 200) * 0.35,
+    aluminum: (ic * 25 + 200) * 0.25,
+    copper: (ic * 25 + 200) * 0.25,
+    rubber: (ic * 25 + 200) * 0.15,
     oil: ic * 10 + 100,
     fuel: ic * 20 + 100,
     supplies: ic * 25 + 100,
@@ -268,12 +279,16 @@ export function newWorld(data: MapData, player: string, scenario = '1936'): Worl
     }
   }
   initializeManpower(w);
+  initializeIndustry(w);
+  initializeEquipment(w);
+  initializeResearch(w);
   note(w, s.name + ' — campaign opened');
   ensureOperations(w);
   const st = ensureStrategy(w);
   for (const n of Object.values(w.nations)) st.diplomaticPoints[n.tag] = 5;
   dailySupply(w);
   dailyStrategy(w);
+  for (const n of Object.values(w.nations)) finishIndustryDay(n, false);
   ensureCampaign(w);
   ensureGovernment(w);
   return w;
@@ -287,13 +302,14 @@ export function tick(w: World, hours = 1) {
     if (w.hour % 24 === 0) {
       dailyGovernment(w);
       dailyEconomy(w);
-      dailySupply(w);
       dailyStrategy(w);
+      dailySupply(w);
       dailyPolitics(w);
       historicalEvents(w);
       dailyCampaign(w);
       dailyTheaters(w);
       dailyAI(w);
+      for (const n of Object.values(w.nations)) finishIndustryDay(n, false);
       w.log = w.log.slice(-250);
     }
   }
@@ -322,13 +338,26 @@ function historicalEvents(w: World) {
       w.log.push(d + ' · ' + event);
 }
 export function save(w: World) {
-  return JSON.stringify({ format: 'frontiers.io', version: 2, world: w });
+  return JSON.stringify({ format: 'frontiers.io', version: 3, world: w });
 }
 export function load(s: string): World {
   const data = JSON.parse(s);
-  if (!['frontiers.io', 'iron-atlas'].includes(data?.format) || ![1, 2].includes(data?.version))
+  if (!['frontiers.io', 'iron-atlas'].includes(data?.format) || ![1, 2, 3].includes(data?.version))
     throw Error('Unsupported save format');
-  const w = checkWorld(data.world, data.version === 2);
+  const w = checkWorld(data.world, data.version >= 2, data.version >= 3);
   if (data.version === 1) initializeManpower(w, true);
+  if (data.version < 3) {
+    initializeIndustry(w);
+    initializeEquipment(w);
+    initializeResearch(w);
+    const st = ensureStrategy(w);
+    for (const t of st.trades)
+      if (t.resource === 'energy') {
+        t.resource = 'coal';
+        t.amount /= 2;
+        t.price *= 2;
+      }
+    initializeConvoyFleet(w);
+  }
   return w;
 }

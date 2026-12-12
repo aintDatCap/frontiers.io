@@ -1,5 +1,7 @@
 import type { World, Resource, Unit } from './types';
-import { TECHS, BUILD_ITEMS } from './economy';
+import { BUILD_ITEMS } from './economy';
+import { researchCatalog } from './research-system';
+import { equipmentRequirements, EQUIPMENT_CATALOG } from './equipment';
 
 // Original CGM-inspired budgets; independent categories, no point conversion.
 export const CUSTOM_BUDGETS = Object.freeze({ diplomacy: 20, technology: 20, deployment: 30 });
@@ -7,7 +9,7 @@ export const CUSTOM_DIPLOMACY_OPTIONS = [
   { id: 'neutrality', label: 'Reduce neutrality by 5', points: 5, change: 5 },
   { id: 'relations', label: 'Improve bilateral relations by 20', points: 4, change: 20 },
 ] as const;
-export const CUSTOM_TECH_OPTIONS = TECHS.map((t) => ({
+export const CUSTOM_TECH_OPTIONS = researchCatalog().map((t) => ({
   ...t,
   points: Math.ceil((t.days * t.cost) / 30),
 }));
@@ -18,14 +20,29 @@ export const CUSTOM_DEPLOYMENT_OPTIONS = BUILD_ITEMS.filter((b) => b.kind && b.b
       b.kind === 'air' ||
       b.kind === 'naval' ||
       b.brigades!.some((x) => x === 'armor' || x === 'motorized');
+    const gear = Object.fromEntries(
+      Object.entries(equipmentRequirements(b.brigades!)).map(([family, count]) => [
+        family + '_1936',
+        count,
+      ]),
+    );
+    const inputs: Partial<Record<Resource, number>> = {};
+    for (const [id, count] of Object.entries(gear)) {
+      const m = EQUIPMENT_CATALOG[id];
+      if (!m) throw Error('Missing starting equipment ' + id);
+      for (const [key, rate] of Object.entries(m.recipe)) {
+        const k = (key === 'energy' ? 'coal' : key) as Resource;
+        inputs[k] = (inputs[k] ?? 0) + rate * count * m.work * (key === 'energy' ? 0.45 : 1);
+      }
+    }
     return {
       ...b,
+      gear,
       points: Math.ceil(work / 100),
       resources: {
         manpower: b.manpower ?? 0,
-        energy: Math.ceil(work / 20),
-        metal: Math.ceil(work / 40),
-        rares: Math.ceil(work / 100),
+        ...inputs,
+        money: Math.ceil(work / 20),
         supplies: Math.ceil(work / 30),
         fuel: fueled ? Math.ceil(work / 40) : 0,
       },
@@ -175,9 +192,10 @@ function prepare(w: World, setup: CustomSetup) {
             kind: option.kind!,
             brigades: [...option.brigades!],
             strength: 100,
+            equipment: { ...option.gear },
             organization: 80,
-            supply: 100,
-            fuel: 100,
+            supply: 0,
+            fuel: 0,
             order: [],
             progress: 0,
             parent: null,

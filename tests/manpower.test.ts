@@ -80,6 +80,8 @@ test('reserve division production, mobilization and demobilization conserve peop
   assert.ok(queueProduction(w, 'GER', 'infantry', 0, true));
   assert.equal(trainingPersonnel(n), 5400);
   n.production[0].progress = n.production[0].days;
+  // Explicit equipment fixture isolates the demographic transaction.
+  n.production[0].equipment = { rifle_1936: 7200, support_1936: 240 };
   // Prevent recruitment and unrelated reinforcements during completion.
   manpowerState(n).lastDay = Math.floor(w.hour / 24);
   n.budget.reinforcement = 0;

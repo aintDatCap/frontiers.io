@@ -855,3 +855,123 @@ input:focus {
   color: #c5d5d4;
   pointer-events: auto;
 }
+
+.stock.shortage {
+  color: #f0ad9d;
+  background: #522d2b;
+}
+.industry-card {
+  margin: 8px 0;
+  padding: 9px;
+  background: #18272e;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+.industry-card > small {
+  display: block;
+  color: #b6c1bd;
+  margin-top: 4px;
+}
+.industry-card summary {
+  cursor: pointer;
+  padding: 5px 0;
+}
+.industry-card summary > span {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #b6c1bd;
+}
+.industry-card .line {
+  gap: 6px;
+  align-items: baseline;
+}
+.industry-card .line > b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.industry-card button {
+  margin: 4px 3px 0 0;
+  white-space: normal;
+}
+.industry-card input,
+.industry-card select {
+  min-width: 0;
+  width: 100%;
+}
+.industry-card button:focus-visible,
+.industry-card summary:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+.industry-card button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.industry-card[hidden] {
+  display: none !important;
+}
+.economy-alerts button {
+  width: 100%;
+  text-align: left;
+  border-color: #9c7668;
+  color: #efc3b4;
+  min-height: 34px;
+}
+.industry-forecast {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+  margin-top: 8px;
+}
+.industry-card button,
+.industry-card select,
+.industry-card input {
+  min-height: 32px;
+}
+.industry-card .danger-btn {
+  border-color: #9d5d55;
+}
+button:focus-visible,
+summary:focus-visible,
+select:focus-visible,
+input:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+@media (max-width: 650px) {
+  .workspace:has(.right .industry-card) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 60%);
+  }
+  .industry-card button {
+    min-height: 40px;
+  }
+  .industry-card .line {
+    flex-wrap: wrap;
+  }
+  .industry-card .line > b {
+    text-align: left;
+  }
+  .two-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.industry-card fieldset {
+  min-width: 0;
+  padding: 8px;
+  border: 1px solid var(--line);
+}
+.industry-card fieldset label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.industry-card input[type='checkbox'] {
+  width: 18px;
+  min-height: 18px;
+  flex: 0 0 18px;
+}
