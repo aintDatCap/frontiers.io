@@ -17,7 +17,7 @@ export class Sculpt {
     private parts = new Map<string, T.BufferGeometry[]>();
     constructor(readonly detail: boolean) {}
     get segments() {
-        return this.detail ? 12 : 6;
+        return this.detail ? 10 : 6;
     }
     add(
         g: T.BufferGeometry,
@@ -42,11 +42,14 @@ export class Sculpt {
             ),
         );
         const p = geo.getAttribute('position'),
+            normals = geo.getAttribute('normal'),
             c = new T.Color(color),
             values = new Float32Array(p.count * 3);
         for (let i = 0; i < p.count; i++) {
-            const shade =
-                0.9 + 0.1 * Math.sin(p.getX(i) * 13 + p.getY(i) * 7 + p.getZ(i) * 11) ** 2;
+            // Restrained, deterministic painted highlights; no texture or per-instance material.
+            const up = Math.max(0, Math.min(1, normals.getY(i) * 0.5 + 0.5));
+            const variation = Math.sin(p.getX(i) * 13 + p.getY(i) * 7 + p.getZ(i) * 11) ** 2;
+            const shade = 0.85 + 0.16 * up + 0.035 * variation;
             values.set([c.r * shade, c.g * shade, c.b * shade], i * 3);
         }
         geo.setAttribute('color', new T.BufferAttribute(values, 3));
@@ -110,6 +113,7 @@ export class Sculpt {
         c: number,
         part = 'body',
         flat = false,
+        axis: 'z' | 'y' = 'z',
     ) {
         const n = rings[0].points.length,
             positions = rings.flatMap((r) => r.points.flatMap(([x, y]) => [x, y, r.z])),
@@ -120,10 +124,24 @@ export class Sculpt {
                     b = j * n + ((i + 1) % n);
                 indices.push(a, b, b + n, a, b + n, a + n);
             }
-        for (let i = 1; i < n - 1; i++) {
-            indices.push(0, i + 1, i);
-            const k = (rings.length - 1) * n;
-            indices.push(k, k + i, k + i + 1);
+        // Ear clipping also handles concave profiles, unlike a fan from vertex zero.
+        // Duplicate cap vertices so end-face normals cannot distort the side shading.
+        for (const [ringIndex, direction] of [
+            [0, -1],
+            [rings.length - 1, 1],
+        ]) {
+            const ring = rings[ringIndex];
+            const base = positions.length / 3;
+            positions.push(...ring.points.flatMap(([x, y]) => [x, y, ring.z]));
+            const contour = ring.points.map(([x, y]) => new T.Vector2(x, y));
+            for (const [a, b, d] of T.ShapeUtils.triangulateShape(contour, [])) {
+                const cross = contour[b]
+                    .clone()
+                    .sub(contour[a])
+                    .cross(contour[d].clone().sub(contour[a]));
+                if (cross * direction > 0) indices.push(base + a, base + b, base + d);
+                else indices.push(base + a, base + d, base + b);
+            }
         }
         const g = new T.BufferGeometry();
         g.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
@@ -133,8 +151,119 @@ export class Sculpt {
             const f = g.toNonIndexed();
             g.dispose();
             f.computeVertexNormals();
-            this.add(f, c, 0, 0, 0, 0, 0, 0, part);
-        } else this.add(g, c, 0, 0, 0, 0, 0, 0, part);
+            this.add(f, c, 0, 0, 0, axis === 'y' ? -Math.PI / 2 : 0, 0, 0, part);
+        } else this.add(g, c, 0, 0, 0, axis === 'y' ? -Math.PI / 2 : 0, 0, 0, part);
+    }
+    // Elliptical sections from bottom to top: height, center X/Z, radii X/Z.
+    vertical(sections: [number, number, number, number, number][], c: number, part = 'body') {
+        this.loft(
+            sections.map(([y, x, z, rx, rz]) => ({
+                z: y,
+                points: Array.from({ length: this.segments }, (_, i): [number, number] => {
+                    const a = (i * 2 * Math.PI) / this.segments;
+                    return [x + Math.cos(a) * rx, -z + Math.sin(a) * rz];
+                }),
+            })),
+            c,
+            part,
+            false,
+            'y',
+        );
+    }
+    // Small chamfer on a rectangular volume; unlike armor(), keeps a nearly full-height end face.
+    block(
+        w: number,
+        h: number,
+        l: number,
+        c: number,
+        x: number,
+        y: number,
+        z: number,
+        bevel = 0.035,
+        part = 'body',
+    ) {
+        if (!this.detail && Math.min(w, h, l) < 0.085) {
+            this.box(w, h, l, c, x, y, z, 0, 0, 0, part);
+            return;
+        }
+        const b = Math.min(bevel, w * 0.2, h * 0.24, l * 0.2);
+        const ring = (edge: boolean): [number, number][] => {
+            const a = w / 2 - (edge ? b * 0.5 : 0),
+                v = h / 2 - (edge ? b * 0.5 : 0),
+                d = b * (edge ? 0.5 : 1);
+            return [
+                [-a + d, -v],
+                [a - d, -v],
+                [a, -v + d],
+                [a, v - d],
+                [a - d, v],
+                [-a + d, v],
+                [-a, v - d],
+                [-a, -v + d],
+            ].map(([px, py]) => [x + px, y + py]);
+        };
+        this.loft(
+            this.detail
+                ? [
+                      { z: z - l / 2, points: ring(true) },
+                      { z: z - l / 2 + b, points: ring(false) },
+                      { z: z + l / 2 - b, points: ring(false) },
+                      { z: z + l / 2, points: ring(true) },
+                  ]
+                : [
+                      { z: z - l / 2, points: ring(false) },
+                      { z: z + l / 2, points: ring(false) },
+                  ],
+            c,
+            part,
+            true,
+        );
+    }
+    // Continuous swept volume for bent limbs, with no overlapping cylinder end caps.
+    limb(sections: [number, number, number, number, number][], c: number, part = 'body') {
+        const centers = sections.map(([x, y, z]) => new T.Vector3(x, y, z));
+        const count = this.segments;
+        const positions: number[] = [],
+            indices: number[] = [];
+        for (let j = 0; j < sections.length; j++) {
+            const tangent = centers[Math.min(j + 1, centers.length - 1)]
+                .clone()
+                .sub(centers[Math.max(j - 1, 0)])
+                .normalize();
+            const axis =
+                Math.abs(tangent.x) < 0.85 ? new T.Vector3(1, 0, 0) : new T.Vector3(0, 0, 1);
+            const u = axis
+                .clone()
+                .sub(tangent.clone().multiplyScalar(axis.dot(tangent)))
+                .normalize();
+            const v = tangent.clone().cross(u);
+            for (let i = 0; i < count; i++) {
+                const a = (i * 2 * Math.PI) / count;
+                positions.push(
+                    ...centers[j]
+                        .clone()
+                        .addScaledVector(u, Math.cos(a) * sections[j][3])
+                        .addScaledVector(v, Math.sin(a) * sections[j][4])
+                        .toArray(),
+                );
+            }
+        }
+        for (let j = 0; j < sections.length - 1; j++)
+            for (let i = 0; i < count; i++) {
+                const a = j * count + i,
+                    b = j * count + ((i + 1) % count);
+                indices.push(a, b, b + count, a, b + count, a + count);
+            }
+        for (let i = 1; i < count - 1; i++) {
+            indices.push(0, i + 1, i);
+            const k = (sections.length - 1) * count;
+            indices.push(k, k + i, k + i + 1);
+        }
+        const g = new T.BufferGeometry();
+        g.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+        g.setIndex(indices);
+        g.computeVertexNormals();
+        this.add(g, c, 0, 0, 0, 0, 0, 0, part);
     }
     armor(w: number, h: number, l: number, y: number, z: number, c: number, bevel = 0.12) {
         const ring = (width: number, height: number) => {
@@ -178,6 +307,26 @@ export class Sculpt {
             // This preserves deliberately hard edges and reduces GLB/GPU vertex storage.
             const indexed = mergeVertices(geo, 1e-6);
             geo.dispose();
+            // Primitive poles and nearly coincident bevel points can create zero-area triangles.
+            const position = indexed.getAttribute('position');
+            const a = new T.Vector3(),
+                b = new T.Vector3(),
+                c = new T.Vector3();
+            const ab = new T.Vector3(),
+                ac = new T.Vector3(),
+                keep: number[] = [];
+            const index = indexed.index!;
+            for (let i = 0; i < index.count; i += 3) {
+                const ia = index.getX(i),
+                    ib = index.getX(i + 1),
+                    ic = index.getX(i + 2);
+                a.fromBufferAttribute(position, ia);
+                b.fromBufferAttribute(position, ib);
+                c.fromBufferAttribute(position, ic);
+                if (ab.subVectors(b, a).cross(ac.subVectors(c, a)).lengthSq() > 1e-16)
+                    keep.push(ia, ib, ic);
+            }
+            indexed.setIndex(keep);
             const mesh = new T.Mesh(indexed, material);
             mesh.name = name;
             group.add(mesh);
