@@ -20,6 +20,7 @@ import {
   type Texture,
 } from 'three';
 import type { MapMode } from './map';
+import { UnitModelLayer, type Miniature, type ModelView } from './unit-model-layer';
 import { createTerrainMaterial, politicalWeight } from './terrain-material';
 import { mapLod, smoothstep, terrainResolution, type MapLod } from './map-lod';
 import type { Province, World } from './types';
@@ -113,6 +114,8 @@ const naturalColors: Record<Province['terrain'], number> = {
 export class TerrainScene {
   readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
+  private readonly modelLayer: UnitModelLayer;
+  private modelChanged = false;
   private readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 3000);
   private readonly heights = new Float32Array((NX + 1) * (NY + 1));
   private readonly groundLods: Record<MapLod, Group> = {
@@ -143,6 +146,7 @@ export class TerrainScene {
     canvas: HTMLCanvasElement,
     world: World,
     raster: MapRaster,
+    invalidate: () => void = () => {},
   ) {
     const [assets, imagery] = await Promise.all([
       loadAssets(),
@@ -150,7 +154,7 @@ export class TerrainScene {
         ? Promise.resolve(undefined)
         : new TextureLoader().loadAsync('/terrain.webp').catch(() => undefined),
     ]);
-    return new TerrainScene(host, canvas, world, raster, assets, imagery);
+    return new TerrainScene(host, canvas, world, raster, assets, imagery, invalidate);
   }
 
   private constructor(
@@ -160,7 +164,9 @@ export class TerrainScene {
     raster: MapRaster,
     assets: TerrainAssets,
     imagery?: Texture,
+    invalidate: () => void = () => {},
   ) {
+    this.modelLayer = new UnitModelLayer(this.scene, invalidate, (x, y, zoom) => this.heightAt(x,y,zoom));
     this.renderer = new WebGLRenderer({
       antialias: true,
       alpha: false,
@@ -396,6 +402,12 @@ export class TerrainScene {
     this.materials.push(material);
   }
 
+  setModels(candidates: readonly Miniature[], view: ModelView) {
+    this.modelChanged = this.modelLayer.update(candidates, view) || this.modelChanged;
+  }
+
+  modelHit(x: number,y: number) { return this.modelLayer.hit(x,y); }
+
   setView(
     width: number,
     height: number,
@@ -409,7 +421,8 @@ export class TerrainScene {
     if (this.disposed || width <= 0 || height <= 0) return;
     const ratio = terrainResolution(zoom, moving, window.devicePixelRatio);
     const key = [width, height, zoom, ox, oy, tilt, mode, ratio, this.textureRevision].join(':');
-    if (key === this.viewKey) return;
+    if (key === this.viewKey && !this.modelChanged) return;
+    this.modelChanged = false;
     this.viewKey = key;
     if (ratio !== this.pixelRatio) {
       this.pixelRatio = ratio;
@@ -450,6 +463,7 @@ export class TerrainScene {
       triangles: this.renderer.info.render.triangles,
       drawCalls: this.renderer.info.render.calls,
       renders: this.renderCount,
+      models: this.modelLayer.diagnostics(),
     };
   }
 
@@ -461,6 +475,7 @@ export class TerrainScene {
   destroy() {
     if (this.disposed) return;
     this.disposed = true;
+    this.modelLayer.dispose();
     for (const geometry of this.geometries) geometry.dispose();
     for (const material of this.materials) material.dispose();
     this.texture.dispose();

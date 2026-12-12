@@ -8,6 +8,14 @@ import { TerrainScene, cameraTilt, projectSurfaceY, unprojectSurfaceY } from './
 import { MapBorders, MAX_MAP_ZOOM, simplifyBorder, type BorderPath } from './map-borders';
 import { mapLod, provinceOpacity, smoothstep } from './map-lod';
 import { MapDiagnostics } from './map-diagnostics';
+import { archetypeFor,paletteFor,presetFor,representative,unitLod } from './unit-models/registry';
+import type { Miniature } from './unit-model-layer';
+import { battleDetails } from './military';
+import type { OperationsState } from './operations';
+
+function storedModelPreference(key:string, fallback:boolean){try{const v=localStorage.getItem('frontiers.models.'+key);return v===null?fallback:v==='true';}catch{return fallback;}}
+function saveModelPreference(key:string,value:boolean){try{localStorage.setItem('frontiers.models.'+key,String(value));}catch{/* Storage is optional. */}}
+
 
 export type MapMode =
   | 'political'
@@ -42,6 +50,16 @@ export class WarMap {
   private frameTime = 0;
   private pixiRenders = 0;
   private diagnostics?: MapDiagnostics;
+  private miniatureEnabled=storedModelPreference('enabled',true);
+  private modelEffects=storedModelPreference('effects',!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  private modelCandidates: Miniature[]=[];
+  private modelAnimationUntil=0;
+  private modelWorldHour=-1;
+  private modelControls?:HTMLElement;
+  private modelHeadings=new Map<number,number>();
+  private portAnchors=new Map<number,readonly [number,number]|null>();
+  private counterHits:{x:number;y:number;radius:number;province:number;unit:number}[]=[];
+
   private visibleIds?: Set<number>;
   private cities: Province[] = [];
   private labelsCache = new Map<string, Text>();
@@ -133,13 +151,14 @@ export class WarMap {
     );
     this.app.stage.addChild(this.scene);
     try {
-      this.terrainScene = await TerrainScene.create(host, this.canvas, this.world, this.raster);
+      this.terrainScene = await TerrainScene.create(host, this.canvas, this.world, this.raster, () => this.requestFrame());
       this.base.visible = false;
     } catch (error) {
       // A second WebGL context is optional: preserve gameplay with the 2D map.
       console.warn('3D terrain unavailable; using flat map', error);
       host.querySelector('.terrain-canvas')?.remove();
     }
+    this.installModelControls(host);
     this.resizeObserver = new ResizeObserver(() => this.app.queueResize());
     this.resizeObserver.observe(host);
     this.app.renderer.on('resize', () => {
@@ -205,7 +224,10 @@ export class WarMap {
     el.addEventListener(
       'pointerup',
       (e) => {
-        const p = this.pick(e.offsetX, e.offsetY);
+        const hit = e.button===0 ? this.counterHits.find(h=>Math.hypot(e.offsetX-(h.x*this.zoom+this.ox),e.offsetY-(h.y*this.scaleY+this.oy))<=h.radius) : undefined;
+        const miniature = e.button===0&&!hit ? this.terrainScene?.modelHit(e.offsetX,e.offsetY) : undefined;
+        const target = hit ? {provinceId:hit.province,unitId:hit.unit} : miniature;
+        const p = target ? this.ps.get(target.provinceId) : this.pick(e.offsetX, e.offsetY);
         if (e.button === 2 && p) {
           this.onOrder(p);
           return;
@@ -225,7 +247,7 @@ export class WarMap {
           const own =
             stack.find((u) => u.tag === this.world.player && u.kind !== 'hq') ??
             stack.find((u) => u.tag === this.world.player);
-          this.onSelect(p, own ?? stack[0]);
+          this.onSelect(p, stack.find(u=>u.id===target?.unitId&&u.strength>0) ?? own ?? stack[0]);
         }
       },
       { signal },
@@ -296,6 +318,61 @@ export class WarMap {
     // Pixi's automatic ticker stays stopped. Draw once per invalidated frame.
     this.requestFrame();
   }
+  private installModelControls(host:HTMLElement){
+    const panel=document.createElement('div');panel.className='unit-model-controls';
+    Object.assign(panel.style,{position:'absolute',top:'48px',left:'10px',zIndex:'5',display:'flex',gap:'8px',alignItems:'center',padding:'5px 8px',background:'rgba(15,27,34,.88)',border:'1px solid #53676b',borderRadius:'4px',fontSize:'11px',color:'#dbe9df'});
+    const control=(name:string,id:string,value:boolean,change:(value:boolean)=>void)=>{
+      const label=document.createElement('label'),input=document.createElement('input');
+      input.type='checkbox';input.id=id;input.checked=value;input.style.verticalAlign='middle';
+      label.append(input,document.createTextNode(' '+name));panel.append(label);
+      input.addEventListener('change',()=>change(input.checked),{signal:this.listeners.signal});
+      return input;
+    };
+    const mini=control('Miniatures','unit-miniatures',this.miniatureEnabled,v=>{
+      this.miniatureEnabled=v;saveModelPreference('enabled',v);this.modelAnimationUntil=0;this.drawOverlay();
+    });
+    const effects=control('Effects','unit-effects',this.modelEffects,v=>{
+      this.modelEffects=v;saveModelPreference('effects',v);this.modelAnimationUntil=0;this.requestFrame();
+    });
+    if(!this.terrainScene){mini.disabled=true;effects.disabled=true;panel.title='3D terrain unavailable; NATO counters remain enabled';}
+    host.append(panel);this.modelControls=panel;
+  }
+  private portAnchor(p:Province):readonly [number,number]|undefined {
+    if(p.terrain==='sea')return [mapX(p.x),mapY(p.y)];
+    if(!p.port)return undefined;
+    if(this.portAnchors.has(p.id))return this.portAnchors.get(p.id)??undefined;
+    const x=mapX(p.x),y=mapY(p.y);
+    const neighbors=p.neighbors.map(id=>this.ps.get(id)).filter((q):q is Province=>q?.terrain==='sea').sort((a,b)=>Math.hypot(mapX(a.x)-x,mapY(a.y)-y)-Math.hypot(mapX(b.x)-x,mapY(b.y)-y));
+    for(const sea of neighbors){
+      let dx=mapX(sea.x)-x;if(Math.abs(dx)>W/2)dx-=Math.sign(dx)*W;
+      const dy=mapY(sea.y)-y;
+      const steps=Math.max(16,Math.min(200,Math.ceil(Math.hypot(dx,dy)*4)));
+      for(let i=1;i<=steps;i++){
+        const a=((x+dx*i/steps)%W+W)%W,b=y+dy*i/steps;
+        if(b<0||b>=H)continue;
+        const row=Math.min(this.raster.height-1,Math.floor(b/H*this.raster.height));
+        const cell=this.raster.ids[row*this.raster.width+rasterColumn(a,this.raster.width)];
+        if(this.ps.get(cell)?.terrain==='sea'&&(this.terrainScene?.heightAt(a,b,this.zoom)??0)<.05){
+          const result=[a,b] as const;this.portAnchors.set(p.id,result);return result;
+        }
+      }
+    }
+    this.portAnchors.set(p.id,null);return undefined;
+  }
+  private miniature(u:Unit,p:Province,combat:boolean,missionTarget:number|undefined,mission:boolean):Miniature|undefined {
+    const point=u.kind==='naval'?this.portAnchor(p):[mapX(p.x),mapY(p.y)] as const;
+    if(!point)return;
+    const [x,y]=point,target=this.ps.get(u.order[0]??missionTarget??-1);
+    let heading=this.modelHeadings.get(u.id)??((u.id*0.61803398875)%1)*Math.PI*2;
+    if(target){
+      let dx=mapX(target.x)-x;if(Math.abs(dx)>W/2)dx-=Math.sign(dx)*W;
+      const dy=mapY(target.y)-y;
+      if(Math.hypot(dx,dy)>.001)heading=Math.atan2(dx,dy);
+    }
+    this.modelHeadings.set(u.id,heading);
+    const moving=(u.progress>0&&u.order.length>0||mission)&&u.organization>0&&u.supply>0;
+    return {unitId:u.id,provinceId:p.id,id:archetypeFor(u),kind:u.kind,x,y,heading,palette:paletteFor(u.tag),preset:presetFor(u.tag),selected:u.id===this.unit,organization:u.organization,reserve:!!u.reserve,pose:combat?'combat':moving?'move':'idle'};
+  }
   private get tilt() {
     return this.terrainScene ? cameraTilt(this.zoom) : 0;
   }
@@ -317,7 +394,7 @@ export class WarMap {
     if (this.disposed) return;
     let moved = false;
     const oldLod = mapLod(this.zoom),
-      oldBorders = provinceOpacity(this.zoom) > 0;
+      oldBorders = provinceOpacity(this.zoom) > 0, oldUnits = unitLod(this.zoom);
     if (Math.abs(this.zoomTarget - this.zoom) > 0.001) {
       const difference = this.zoomTarget - this.zoom;
       const z =
@@ -342,7 +419,7 @@ export class WarMap {
     if (moved) {
       this.transform();
       this.refreshOverlay(
-        oldLod !== mapLod(this.zoom) ||
+        oldLod !== mapLod(this.zoom) || oldUnits!==unitLod(this.zoom) ||
           oldBorders !== provinceOpacity(this.zoom) > 0 ||
           (Math.abs(this.zoomTarget - this.zoom) < 0.001 && !this.keys.size),
       );
@@ -410,9 +487,11 @@ export class WarMap {
     this.transform();
     this.drawOverlay();
   }
-  private renderTerrain(moving = false) {
+  private renderTerrain(moving = false,now=0) {
     this.app.canvas.dataset.mapZoom = this.zoom.toFixed(3);
     this.app.canvas.dataset.mapOffsetX = this.ox.toFixed(3);
+    const phase=this.modelEffects&&this.miniatureEnabled&&this.zoom>=8&&(moving||now<this.modelAnimationUntil)?now/1000:this.world.hour*.2;
+    this.terrainScene?.setModels(this.modelCandidates,{width:this.app.screen.width,height:this.app.screen.height,zoom:this.zoom,ox:this.ox,oy:this.oy,tilt:this.tilt,enabled:this.miniatureEnabled,effects:this.modelEffects,phase});
     this.terrainScene?.setView(
       this.app.screen.width,
       this.app.screen.height,
@@ -458,7 +537,7 @@ export class WarMap {
     const start = performance.now();
     this.moveCamera(delta);
     const moving = this.isMoving();
-    this.renderTerrain(moving);
+    this.renderTerrain(moving,now);
     this.app.render();
     this.pixiRenders++;
     const terrain = this.terrainScene?.diagnostics();
@@ -468,6 +547,13 @@ export class WarMap {
     canvas.dataset.provincePaths = String(this.provincePaths);
     canvas.dataset.borderBuilds = String(this.borderBuilds);
     canvas.dataset.terrainTriangles = String(terrain?.triangles ?? 0);
+    canvas.dataset.unitModelLod=String(terrain?.models.lod??0);
+    canvas.dataset.unitModelInstances=String(terrain?.models.instances??0);
+    canvas.dataset.unitModelTriangles=String(terrain?.models.triangles??0);
+    canvas.dataset.unitModelDrawCalls=String(terrain?.models.drawCalls??0);
+    canvas.dataset.unitModelStacks=String(terrain?.models.stacks??0);
+    canvas.dataset.unitModelLoads=String(terrain?.models.cacheLoads??0);
+    canvas.dataset.unitModelFallbacks=String(terrain?.models.fallbacks??0);
     canvas.dataset.terrainRenders = String(terrain?.renders ?? 0);
     canvas.dataset.pixiRenders = String(this.pixiRenders);
     canvas.dataset.terrainResolution = String(terrain?.resolution ?? 1);
@@ -483,8 +569,9 @@ export class WarMap {
       borderBuilds: this.borderBuilds,
       provincePaths: this.provincePaths,
       pixiRenders: this.pixiRenders,
+      models:terrain?.models,
     });
-    if (moving) this.requestFrame();
+    if (moving || (this.miniatureEnabled&&this.modelEffects&&this.zoom>=8&&now<this.modelAnimationUntil)) this.requestFrame();
     else {
       this.frameTime = 0;
       // moveCamera/overlay may have queued a duplicate frame from inside this frame.
@@ -501,6 +588,7 @@ export class WarMap {
     this.listeners.abort();
     if (this.frameId) cancelAnimationFrame(this.frameId);
     this.diagnostics?.destroy();
+    this.modelControls?.remove();
     for (const label of this.labelsCache.values()) label.destroy();
     this.labelsCache.clear();
     this.resizeObserver?.disconnect();
@@ -775,6 +863,10 @@ export class WarMap {
       this.cities = this.world.provinces.filter((p) => p.vp > 0);
     }
     this.overlay.clear();
+    this.modelCandidates=[];this.counterHits=[];
+    const miniatures=!!this.terrainScene&&this.miniatureEnabled&&this.zoom>=8;
+    const engaged=miniatures?new Set(battleDetails(this.world).flatMap(b=>[...b.attackers,...b.defenders])):undefined;
+    const missions=miniatures?(this.world as World & {operations?:OperationsState}).operations?.missions:undefined;
     for (const counter of this.counters.values()) counter.graphic.visible = false;
     this.drawBorders();
     this.labelBoxes = [];
@@ -834,16 +926,19 @@ export class WarMap {
     }
     for (const list of groups.values()) {
       const u =
+        (miniatures?representative(list,this.unit,this.world.player):undefined) ??
         list.find((u) => u.id === this.unit) ??
         list.find((u) => u.tag === this.world.player && u.kind !== 'hq') ??
         list[0];
       const p = this.ps.get(u.province);
       if (!p) continue;
+      const candidate=miniatures?this.miniature(u,p,engaged?.has(u.id)??false,missions?.[u.id]?.target,!!missions?.[u.id]):undefined;
+      if(candidate)this.modelCandidates.push(candidate);
       const [x, y0] = this.xy(p),
-        y = y0 - 8 / this.scaleY,
+        y = y0 + (candidate ? (this.zoom>=20?25:17) : -8) / this.scaleY,
         k = 7 * size;
       const color = this.world.nations[u.tag]?.color ?? 0x999999;
-      const pixels = Math.max(5, Math.round(k * this.zoom));
+      const pixels = candidate ? 10 : Math.max(5, Math.round(k * this.zoom));
       const style = [color, u.kind, u.id === this.unit, pixels].join(':');
       let counter = this.counters.get(u.id);
       if (!counter) {
@@ -877,9 +972,14 @@ export class WarMap {
       g.visible = true;
       if (u.id === this.unit) this.unitsLayer.setChildIndex(g, this.unitsLayer.children.length - 1);
       g.position.set(x, y);
+      if(miniatures)this.counterHits.push({x,y,radius:Math.max(9,pixels),province:p.id,unit:u.id});
       g.scale.set(1 / this.zoom, 1 / this.scaleY);
       if (list.length > 1 && this.zoom >= 0.9)
         this.label(String(list.length), x + k * 0.6, y - k * 0.8, 6 * size, 0xffffff);
+    }
+    if(worldChanged&&this.modelWorldHour!==this.world.hour){
+      if(this.modelWorldHour>=0&&miniatures&&this.modelEffects&&this.modelCandidates.some(c=>c.pose!=='idle'))this.modelAnimationUntil=performance.now()+240;
+      this.modelWorldHour=this.world.hour;
     }
     const plans = ensurePlans(this.world);
     if (plans.visible)

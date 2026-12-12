@@ -1,3 +1,4 @@
+import type { ModelDiagnostics } from './unit-model-layer';
 import type { MapLod } from './map-lod';
 
 interface Sample {
@@ -12,6 +13,7 @@ interface Sample {
   borderBuilds: number;
   provincePaths: number;
   pixiRenders: number;
+  models?: ModelDiagnostics;
 }
 
 /** F3 panel: frame intervals during motion, actual Three.js submission counters.
@@ -69,11 +71,18 @@ export class MapDiagnostics {
         : 'Motion    idle (on demand)',
       'CPU/frame ' + sample.cpuMs.toFixed(2) + ' ms (submission)',
       'Triangles ' + sample.triangles.toLocaleString('en-US'),
-      'Draw calls ' + sample.drawCalls + ' (terrain)',
+      'Draw calls ' + sample.drawCalls + ' (Three total)',
       'Terrain DPR ' + sample.resolution.toFixed(2),
       'Province paths ' + sample.provincePaths,
       'Border rebuilds ' + sample.borderBuilds,
       'Pixi renders ' + sample.pixiRenders,
+      ...(sample.models ? [
+        'Models LOD ' + sample.models.lod + ' · stacks ' + sample.models.stacks,
+        'Model instances ' + sample.models.instances + ' · batches ' + sample.models.drawCalls,
+        'Model tris (budget) ' + sample.models.triangles.toLocaleString('en-US'),
+        'Cache ' + sample.models.cached + '/' + sample.models.cacheLoads + ' · errors ' + sample.models.errors,
+        'Fallbacks ' + sample.models.fallbacks + ' · overflow ' + sample.models.overflow,
+      ] : []),
     ].join('\n');
   }
   destroy() {
