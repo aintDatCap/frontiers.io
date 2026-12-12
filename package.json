@@ -1,0 +1,30 @@
+{
+  "name": "iron-atlas",
+  "version": "0.1.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs",
+    "test": "tests"
+  },
+  "scripts": {
+    "test": "tsx --test tests/*.test.ts",
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc && vite build",
+    "map": "node scripts/setup-map.mjs",
+    "preview": "vite preview --host 127.0.0.1"
+  },
+  "keywords": [],
+  "type": "module",
+  "dependencies": {
+    "pixi.js": "^8.23.0",
+    "topojson-client": "^3.1.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "world-atlas": "^2.0.2"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
+  },
+  "private": true
+}

@@ -1,0 +1,90 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {newWorld,tick,save,load} from '../src/game.ts';
+import {dailyEconomy,queueProduction,queueResearch} from '../src/economy.ts';
+import {issueOrder,hourlyMilitary,dailySupply} from '../src/military.ts';
+import {declareWar,peace,dailyPolitics} from '../src/diplomacy.ts';
+import {atWar,type Province} from '../src/types.ts';
+
+function province(id:number,owner:string,neighbors:number[],sea=false):Province {
+ return {id,name:'P'+id,owner,controller:owner,neighbors,terrain:sea?'sea':'plains',
+ x:id,y:0,ic:sea?0:100,vp:sea?0:10,infrastructure:100,
+ port:id===0||id===4?5:0,airbase:0,fort:0,resources:{},supply:0};
+}
+function world(){
+ return newWorld({provinces:[
+ province(0,'GER',[2,1,3]),province(1,'GER',[0,4]),province(2,'GER',[0,4]),
+ province(3,'',[0,4],true),province(4,'GER',[1,2,3,5]),province(5,'POL',[4]),
+ province(6,'GER',[])],names:{GER:'Germany',POL:'Poland'},capitals:{GER:0,POL:5}},'GER');
+}
+test('new worlds and hourly/daily ticks are deterministic',()=>{
+ const a=world(),b=world();assert.deepEqual(a,b);
+ tick(a,72);for(let i=0;i<72;i++)tick(b);
+ assert.equal(a.hour,72);assert.deepEqual(a,b);
+});
+test('land pathfinding uses stable shortest route; invalid orders preserve route',()=>{
+ const w=world(),u=w.units.find(u=>u.tag==='GER'&&u.kind==='land'&&u.province===0)!;
+ assert.ok(u);assert.equal(issueOrder(w,u.id,4),true);assert.deepEqual(u.order,[1,4]);
+ for(const target of [3,5,6,999])assert.equal(issueOrder(w,u.id,target),false);
+ assert.equal(issueOrder(w,-1,4),false);assert.deepEqual(u.order,[1,4]);
+ for(let i=0;i<40;i++)hourlyMilitary(w);
+ assert.equal(u.province,4);assert.deepEqual(u.order,[]);
+});
+test('fleet crosses sea between friendly ports, not inland',()=>{
+ const w=world(),u=w.units.find(u=>u.tag==='GER'&&u.kind==='naval')!;
+ assert.ok(u);assert.equal(issueOrder(w,u.id,1),false);
+ assert.equal(issueOrder(w,u.id,4),true);assert.deepEqual(u.order,[3,4]);
+ for(let i=0;i<20;i++)hourlyMilitary(w);
+ assert.equal(u.province,4);assert.deepEqual(u.order,[]);
+});
+test('industrial inputs and oil conversion balance; scarcity limits IC',()=>{
+ const w=world(),n=w.nations.GER,r=n.resources;
+ r.energy=10;const before={...r};dailyEconomy(w);
+ assert.equal(n.ic,5);assert.equal(r.energy,0);
+ assert.equal(r.metal,before.metal-5);assert.equal(r.rares,before.rares-2.5);
+ assert.equal(r.oil+r.fuel,before.oil+before.fuel);
+ dailyEconomy(w);assert.equal(n.ic,0);
+ for(const nation of Object.values(w.nations))for(const value of Object.values(nation.resources))
+  assert.ok(Number.isFinite(value)&&value>=0);
+});
+test('supply allocation cannot spend more than stock',()=>{
+ const w=world(),n=w.nations.GER;n.resources.supplies=1;n.resources.fuel=1;
+ dailySupply(w);assert.equal(n.resources.supplies,0);assert.equal(n.resources.fuel,0);
+ assert.ok(w.units.every(u=>u.supply>=0&&u.supply<=100&&u.fuel>=0&&u.fuel<=100));
+});
+test('war is symmetric, duplicate declarations rejected, peace restores occupation',()=>{
+ const w=world();assert.equal(declareWar(w,'GER','GER'),false);
+ assert.equal(declareWar(w,'GER','missing'),false);
+ assert.equal(declareWar(w,'GER','POL'),true);assert.ok(atWar(w,'POL','GER'));
+ assert.equal(declareWar(w,'POL','GER'),false);
+ w.provinces[5].controller='GER';assert.equal(peace(w,'POL','GER'),true);
+ assert.equal(w.provinces[5].controller,'POL');assert.equal(atWar(w,'GER','POL'),false);
+});
+test('capture of all enemy victory points triggers surrender',()=>{
+ const w=world();assert.ok(declareWar(w,'GER','POL'));
+ w.provinces[5].controller='GER';dailyPolitics(w);
+ assert.equal(w.provinces[5].owner,'GER');assert.equal(w.units.some(u=>u.tag==='POL'),false);
+ assert.equal(atWar(w,'GER','POL'),false);
+});
+test('production and research validate requests and complete jobs',()=>{
+ const w=world(),n=w.nations.GER,count=w.units.length,id=w.nextUnitId;
+ assert.equal(queueProduction(w,'GER','missing',0),false);
+ assert.equal(queueProduction(w,'GER','infantry',5),false);
+ assert.equal(queueProduction(w,'GER','destroyer',1),false);
+ assert.ok(queueProduction(w,'GER','infantry',0));
+ assert.ok(queueResearch(w,'GER','armor'));assert.equal(queueResearch(w,'GER','armor'),false);
+ assert.equal(queueResearch(w,'GER','missing'),false);
+ // Near-complete jobs isolate completion from long-term resource exhaustion.
+ n.production[0].progress=n.production[0].days-1;
+ n.research[0].progress=119;
+ dailyEconomy(w);
+ assert.equal(n.production.length,0);assert.equal(n.research.length,0);
+ assert.equal(n.tech.armor,1);assert.equal(w.units.length,count+1);
+ assert.ok(w.units.some(u=>u.id===id&&u.tag==='GER'&&u.kind==='land'));
+ assert.equal(w.nextUnitId,id+1);
+});
+test('save round trip preserves state and future simulation',()=>{
+ const w=world();tick(w,25);const restored=load(save(w));
+ assert.deepEqual(restored,w);tick(restored,48);tick(w,48);assert.deepEqual(restored,w);
+ assert.throws(()=>load('{}'));assert.throws(()=>load('not JSON'));
+});

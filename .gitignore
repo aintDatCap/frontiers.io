@@ -1,0 +1,7 @@
+node_modules/
+dist/
+public/local/
+*.local
+.venv/
+__pycache__/
+*.pyc

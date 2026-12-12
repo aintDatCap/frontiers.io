@@ -1,0 +1,309 @@
+import {hasMilitaryAccess} from './campaign';
+import type { World, Unit, Province } from './types';
+import { ensureStrategy, type StrategyState } from './strategy';
+import type { OperationsState } from './operations';
+
+// Original game balance values; not real-world combat estimates.
+export const BRIGADES = [
+  {id:'infantry',name:'Infantry',kind:'land',width:1,attack:3,defense:4,armor:0,piercing:2,group:'infantry'},
+  {id:'armor',name:'Armor',kind:'land',width:2,attack:6,defense:5,armor:7,piercing:7,group:'armor'},
+  {id:'motorized',name:'Motorized',kind:'land',width:1,attack:3.5,defense:3,armor:0,piercing:2,group:'infantry'},
+  {id:'artillery',name:'Artillery',kind:'land',width:0,attack:4.5,defense:2,armor:0,piercing:2,group:'artillery'},
+  {id:'militia',name:'Militia',kind:'land',width:1,attack:1.5,defense:2,armor:0,piercing:1,group:'infantry'},
+  {id:'mountain',name:'Mountain Infantry',kind:'land',width:1,attack:3,defense:4,armor:0,piercing:2,group:'infantry'},
+  {id:'engineer',name:'Engineer',kind:'land',width:0,attack:1,defense:3,armor:0,piercing:1,group:'support'},
+  {id:'anti_tank',name:'Anti-Tank',kind:'land',width:0,attack:2,defense:3,armor:0,piercing:8,group:'anti_tank'},
+  {id:'cavalry',name:'Cavalry',kind:'land',width:1,attack:2.5,defense:2.5,armor:0,piercing:1,group:'mobile'},
+  {id:'paratrooper',name:'Paratrooper',kind:'land',width:1,attack:3,defense:3,armor:0,piercing:2,group:'infantry'},
+  {id:'marine',name:'Marine',kind:'land',width:1,attack:3.5,defense:3.5,armor:0,piercing:2,group:'infantry'},
+  {id:'mechanized',name:'Mechanized Infantry',kind:'land',width:1,attack:5,defense:4,armor:2,piercing:4,group:'infantry'},
+  {id:'light_armor',name:'Light Armor',kind:'land',width:2,attack:4.5,defense:3,armor:4,piercing:4,group:'armor'},
+  {id:'heavy_armor',name:'Heavy Armor',kind:'land',width:2,attack:8,defense:7,armor:11,piercing:10,group:'armor'},
+  {id:'garrison',name:'Garrison',kind:'land',width:1,attack:1.5,defense:5,armor:0,piercing:1,group:'infantry'},
+  {id:'anti_air',name:'Anti-Air',kind:'land',width:0,attack:1,defense:2,armor:0,piercing:3,group:'support'},
+  {id:'rocket_artillery',name:'Rocket Artillery',kind:'land',width:0,attack:5,defense:2,armor:0,piercing:2,group:'artillery'},
+  {id:'tank_destroyer',name:'Tank Destroyer',kind:'land',width:0,attack:3,defense:4,armor:3,piercing:9,group:'anti_tank'},
+  {id:'transport_plane',name:'Transport Aircraft',kind:'air',width:0,attack:0,defense:1,armor:0,piercing:0,group:'air'},
+  {id:'cas',name:'Close Air Support',kind:'air',width:0,attack:5,defense:2,armor:0,piercing:0,group:'air'},
+  {id:'strategic_bomber',name:'Strategic Bomber',kind:'air',width:0,attack:7,defense:2,armor:0,piercing:0,group:'air'},
+  {id:'naval_bomber',name:'Naval Bomber',kind:'air',width:0,attack:5,defense:2,armor:0,piercing:0,group:'air'},
+  {id:'carrier',name:'Aircraft Carrier',kind:'naval',width:0,attack:7,defense:5,armor:0,piercing:0,group:'naval'},
+  {id:'transport_ship',name:'Transport Flotilla',kind:'naval',width:0,attack:0,defense:1,armor:0,piercing:0,group:'naval'},
+  {id:'fighter',name:'Fighter',kind:'air',width:0,attack:4,defense:4,armor:0,piercing:0,group:'air'},
+  {id:'bomber',name:'Bomber',kind:'air',width:0,attack:5,defense:2,armor:0,piercing:0,group:'air'},
+  {id:'destroyer',name:'Destroyer',kind:'naval',width:0,attack:3,defense:3,armor:0,piercing:0,group:'naval'},
+  {id:'cruiser',name:'Cruiser',kind:'naval',width:0,attack:5,defense:5,armor:0,piercing:0,group:'naval'},
+  {id:'battleship',name:'Battleship',kind:'naval',width:0,attack:8,defense:7,armor:0,piercing:0,group:'naval'},
+  {id:'submarine',name:'Submarine',kind:'naval',width:0,attack:4,defense:2,armor:0,piercing:0,group:'naval'},
+  {id:'hq',name:'Headquarters',kind:'hq',width:0,attack:.5,defense:1,armor:0,piercing:0,group:'support'},
+] as const;
+const brigades=new Map<string,(typeof BRIGADES)[number]>(BRIGADES.map(b=>[b.id,b]));
+const clamp = (n:number) => Math.max(0,Math.min(100,n));
+const hostile = (w:World,a:string,b:string) => a!==b && w.wars.includes([a,b].sort().join(':'));
+const friendly = (w:World,a:string,b:string) => a===b || (!!w.nations[b] && hasMilitaryAccess(w,a,b));
+const land = (u:Unit) => u.kind==='land'||u.kind==='hq';
+const domain = (u:Unit) => land(u)?'land':u.kind as 'air'|'naval';
+// Province objects are stable during a campaign; replacement of the array (load/new
+// world) creates a fresh index. Changes to controllers/infrastructure remain visible.
+const maps=new WeakMap<Province[],Map<number,Province>>();
+const map = (w:World) => {
+  let index=maps.get(w.provinces);
+  if(!index||index.size!==w.provinces.length){index=new Map(w.provinces.map(p=>[p.id,p]));maps.set(w.provinces,index);}
+  return index;
+};
+function allowed(w:World,u:Unit,p:Province,final:boolean):boolean {
+  if(land(u)) return p.terrain!=='sea' && (friendly(w,u.tag,p.controller)||hostile(w,u.tag,p.controller));
+  if(u.kind==='naval') return p.terrain==='sea'||(p.port>0 && friendly(w,u.tag,p.controller));
+  return !final || (p.airbase>0 && friendly(w,u.tag,p.controller));
+}
+export function issueOrder(w:World,unitId:number,target:number):boolean {
+  const u=w.units.find(x=>x.id===unitId), ps=map(w);
+  if(!u||!ps.has(target)||!ps.has(u.province)) return false;
+  if(target===u.province){u.order=[];u.progress=0;return true;}
+  if(!allowed(w,u,ps.get(target)!,true)) return false;
+  const prev=new Map<number,number>([[u.province,u.province]]), q=[u.province];
+  for(let i=0;i<q.length&&!prev.has(target);i++){
+    for(const n of [...ps.get(q[i])!.neighbors].sort((a,b)=>a-b)){
+      const p=ps.get(n);
+      if(!p||prev.has(n)||!allowed(w,u,p,n===target))continue;
+      prev.set(n,q[i]);q.push(n);
+    }
+  }
+  if(!prev.has(target))return false;
+  const route:number[]=[];
+  for(let n=target;n!==u.province;n=prev.get(n)!)route.push(n);
+  u.order=route.reverse();u.progress=0;return true;
+}
+const terrain:Record<Province['terrain'],number>={plains:1,forest:0.75,mountain:0.45,urban:0.65,desert:0.8,jungle:0.5,marsh:0.5,sea:1};
+const motorized=(u:Unit)=>u.brigades.some(b=>b.includes('armor')||b==='motorized'||b==='mechanized'||b==='tank_destroyer');
+const stop=(u:Unit)=>{u.order=[];u.progress=0;};
+const level=(w:World,u:Unit,key:string)=>Math.min(20,Math.max(0,w.nations[u.tag]?.tech[key]??0));
+function command(u:Unit,ps:Map<number,Province>,units:Map<number,Unit>):number{
+  const seen=new Set([u.id]);let parent=u.parent, bonus=1;
+  while(parent!==null&&seen.size<=5){
+    const h=units.get(parent);
+    if(!h||seen.has(h.id)||h.kind!=='hq'||h.tag!==u.tag||h.organization<=0||h.strength<=0)break;
+    seen.add(h.id);
+    const p=ps.get(u.province);
+    if(p&&(p.id===h.province||p.neighbors.includes(h.province)))bonus+=0.05;
+    parent=h.parent;
+  }
+  return bonus;
+}
+interface Stats {width:number;attack:number;defense:number;armor:number;piercing:number;combinedArms:number}
+function stats(w:World,u:Unit):Stats{
+  let width=0,attack=0,defense=0,armor=0,piercing=0;
+  const groups=new Set<string>();
+  for(const id of u.brigades){
+    const b=brigades.get(id);
+    if(!b){width+=land(u)?1:0;attack+=2;defense+=2;continue;}
+    const tech=b.kind==='air'?'air':b.kind==='naval'?'naval':b.group==='armor'?'armor':b.group==='artillery'?'artillery':b.group==='anti_tank'?'anti_tank':id==='motorized'||id==='mechanized'?'mechanization':'infantry';
+    const bonus=1+.05*level(w,u,tech);
+    width+=b.width;attack+=b.attack*bonus;defense+=b.defense*bonus;
+    armor=Math.max(armor,b.armor?b.armor+.35*level(w,u,'armor'):0);
+    piercing=Math.max(piercing,b.piercing?b.piercing+.25*level(w,u,tech):0);
+    groups.add(b.group);
+  }
+  return {width:land(u)?Math.max(1,width):0,attack:Math.max(.5,attack)/3,defense:Math.max(.5,defense)/3,armor,piercing,
+    combinedArms:groups.has('infantry')?Math.min(.2,Math.max(0,groups.size-1)*.05):0};
+}
+function effectiveness(w:World,u:Unit,s:Stats,p:Province,strategy:StrategyState,ps:Map<number,Province>,units:Map<number,Unit>,attacking:boolean):number{
+  const weather=strategy.weather[p.id]??'clear';
+  const weatherFactor=weather==='storm'?.65:weather==='snow'?.8:weather==='rain'?.9:1;
+  let terrainFactor=1;
+  if(land(u)&&attacking){
+    terrainFactor=terrain[p.terrain];
+    if(p.terrain==='mountain'&&u.brigades.includes('mountain'))terrainFactor=Math.max(.8,terrainFactor);
+    if((p.terrain==='marsh'||p.terrain==='jungle')&&u.brigades.includes('marine'))terrainFactor=Math.max(.8,terrainFactor);
+    if(u.brigades.includes('engineer'))terrainFactor=Math.min(1,terrainFactor+.12);
+  }
+  const skill=Math.min(10,Math.max(0,strategy.leaders[u.id]?.skill??0));
+  return (attacking?s.attack:s.defense)*clamp(u.strength)/100*clamp(u.organization)/100*
+    (.25+.75*clamp(u.supply)/100)*(motorized(u)||!land(u)?.25+.75*clamp(u.fuel)/100:1)*
+    command(u,ps,units)*(1+clamp(u.experience)/200)*(1+.04*skill+.025*level(w,u,'officer_training'))*
+    (1+s.combinedArms)*(1+.03*level(w,u,land(u)?'land_doctrine':u.kind==='air'?'air_doctrine':'naval_doctrine'))*weatherFactor*terrainFactor*(land(u)&&!attacking?1+Math.max(0,p.fort)*.1:1);
+}
+export interface BattleDetail {
+  target:number; kind:'land'|'air'|'naval'; attackers:number[]; defenders:number[];
+  directions:number; width:number; attackerWidth:number; defenderWidth:number;
+  attackerFront:number[]; defenderFront:number[]; attackerReserves:number[]; defenderReserves:number[];
+  reserveCount:number; attackerStacking:number; defenderStacking:number;
+}
+type BattleWorld=World & {battles?:BattleDetail[]};
+export function battleDetails(w:World):BattleDetail[]{return (w as BattleWorld).battles??[];}
+function front(us:Unit[],width:number,profiles:Map<number,Stats>){
+  let used=0;const active:Unit[]=[],reserve:Unit[]=[];
+  for(const u of us){
+    const size=profiles.get(u.id)!.width;
+    if(width===0||used+size<=width||!active.length){active.push(u);used+=size;}
+    else reserve.push(u);
+  }
+  return {active,reserve,used};
+}
+function stacking(count:number,limit:number){return Math.max(.25,1-Math.max(0,count-limit)*.05);}
+function indexUnits(us:Unit[]){
+  const at=new Map<number,Unit[]>();
+  for(const u of us){const group=at.get(u.province)??[];group.push(u);at.set(u.province,group);}
+  return at;
+}
+function retreat(w:World,u:Unit,p:Province,ps:Map<number,Province>,at:Map<number,Unit[]>):void{
+  const dest=[...p.neighbors].sort((a,b)=>a-b).map(n=>ps.get(n)).find(n=>n&&(u.kind==='naval'&&n.terrain==='sea'||friendly(w,u.tag,n.controller))&&allowed(w,u,n,true)&&!(at.get(n.id)??[]).some(v=>v.province===n.id&&hostile(w,u.tag,v.tag)&&v.strength>0&&domain(u)===domain(v)));
+  stop(u);
+  if(dest){u.province=dest.id;u.organization=10;const group=at.get(dest.id)??[];group.push(u);at.set(dest.id,group);w.log.push(u.name+' retreated to '+dest.name);}
+  else {u.strength=0;w.log.push(u.name+' surrendered');}
+}
+export function hourlyMilitary(w:World):void{
+  const ps=map(w),strategy=ensureStrategy(w);
+  const ordered=[...w.units].sort((a,b)=>a.id-b.id).filter(u=>u.strength>0);
+  const at=indexUnits(ordered),units=new Map(ordered.map(u=>[u.id,u]));
+  const ready=new Map<number,Unit[]>(), stationary:Unit[]=[];
+  // Phase 1: advance movement without changing province occupancy.
+  for(const u of ordered){
+    const p=ps.get(u.province);
+    if(!p)continue;
+    if(u.organization<=0){retreat(w,u,p,ps,at);continue;}
+    const target=u.order[0];
+    if(target===undefined){stationary.push(u);continue;}
+    const dest=ps.get(target);
+    if(!dest||!p.neighbors.includes(target)||!allowed(w,u,dest,u.order.length===1)){stop(u);continue;}
+    const speed=u.kind==='air'?35:u.kind==='naval'?15:8*terrain[dest.terrain]*(.3+.7*clamp(dest.infrastructure)/100);
+    u.progress=Math.min(100,u.progress+speed*(.25+.75*clamp(u.supply)/100)*(land(u)&&!motorized(u)?1:.25+.75*clamp(u.fuel)/100));
+    if(u.progress>=100){const group=ready.get(target)??[];group.push(u);ready.set(target,group);}
+  }
+  const profiles=new Map<number,Stats>();
+  const profile=(u:Unit)=>{let s=profiles.get(u.id);if(!s){s=stats(w,u);profiles.set(u.id,s);}return s;};
+  const damage=new Map<number,number>(),pinned=new Set<number>(),defending=new Set<number>(),engaged=new Set<number>();
+  const battles:BattleDetail[]=[];
+  // Phase 2: resolve every target against the same pre-damage state. A hostile
+  // third party waits rather than sharing a side with its enemy.
+  for(const [target,arrivals] of [...ready].sort((a,b)=>a[0]-b[0])){
+    const p=ps.get(target)!;
+    for(const kind of ['land','air','naval'] as const){
+      const candidates=arrivals.filter(u=>domain(u)===kind&&u.strength>0);
+      if(!candidates.length)continue;
+      const attackers:Unit[]=[];
+      for(const u of candidates)if(attackers.every(v=>!hostile(w,u.tag,v.tag)))attackers.push(u);
+      const defenders=(at.get(target)??[]).filter(v=>v.province===target&&v.strength>0&&v.organization>0&&domain(v)===kind&&attackers.some(u=>hostile(w,u.tag,v.tag))).sort((a,b)=>a.id-b.id);
+      if(!defenders.length)continue;
+      // Only units hostile to the opposing side contribute firepower.
+      const attacking=attackers.filter(u=>defenders.some(v=>hostile(w,u.tag,v.tag)));
+      for(const u of [...attacking,...defenders]){profile(u);engaged.add(u.id);}
+      for(const v of defenders){pinned.add(v.id);defending.add(v.id);}
+      const directions=new Set(attacking.map(u=>u.province)).size;
+      const width=kind==='land'?10+5*Math.max(0,directions-1):0;
+      const af=front(attacking,width,profiles),df=front(defenders,width,profiles);
+      const as=stacking(af.active.length,kind==='land'?4+3*(directions-1):6),ds=stacking(df.active.length,kind==='land'?4+3*(directions-1):6);
+      function fire(from:Unit[],to:Unit[],factor:number,attack:boolean){
+        for(const u of from){
+          const opponents=to.filter(v=>hostile(w,u.tag,v.tag));
+          if(!opponents.length)continue;
+          const s=profile(u),power=effectiveness(w,u,s,p,strategy,ps,units,attack)*factor/opponents.length;
+          for(const v of opponents){
+            const armor=profile(v).armor;
+            const hit=power*(armor>0&&s.piercing<armor?.55:1);
+            damage.set(v.id,(damage.get(v.id)??0)+hit);
+          }
+        }
+      }
+      fire(af.active,df.active,as,true);fire(df.active,af.active,ds,false);
+      battles.push({target,kind,attackers:attacking.map(u=>u.id),defenders:defenders.map(u=>u.id),directions,width,attackerWidth:af.used,defenderWidth:df.used,
+        attackerFront:af.active.map(u=>u.id),defenderFront:df.active.map(u=>u.id),attackerReserves:af.reserve.map(u=>u.id),defenderReserves:df.reserve.map(u=>u.id),
+        reserveCount:af.reserve.length+df.reserve.length,attackerStacking:as,defenderStacking:ds});
+    }
+  }
+  // Phase 3: apply accumulated damage simultaneously, then deterministic retreats.
+  for(const u of ordered){
+    const hit=damage.get(u.id)??0;
+    u.strength=clamp(u.strength-hit*.3);u.organization=clamp(u.organization-hit*1.5);
+  }
+  for(const u of ordered){
+    if(u.strength<=0){stop(u);continue;}
+    if(u.organization<=0&&engaged.has(u.id)){
+      const p=ps.get(u.province);
+      if(p&&defending.has(u.id))retreat(w,u,p,ps,at);
+      else {stop(u);u.organization=10;}
+    }
+  }
+  // Operations run immediately before this tick. Do not erase their damage
+  // by granting normal resting recovery to formations under an active mission.
+  const operations=(w as World & {operations?:OperationsState}).operations;
+  const pressure=new Map<number,Unit[]>();
+  for(const m of Object.values(operations?.missions??{})){
+    const source=units.get(m.unitId);
+    if(m.mission!=='bombing'||m.remaining<=0||!source||source.strength<=0||source.fuel<=0)continue;
+    const group=pressure.get(m.target)??[];group.push(source);pressure.set(m.target,group);
+  }
+  for(const u of stationary)if(u.strength>0&&!engaged.has(u.id)&&
+    !(land(u)&&(pressure.get(u.province)??[]).some(v=>hostile(w,u.tag,v.tag))))u.organization=clamp(u.organization+u.supply/100*.25);
+  // Phase 4: commit successful moves. Recheck occupancy and control because a
+  // previously empty destination can receive mutually hostile arrivals.
+  for(const [target,arrivals] of [...ready].sort((a,b)=>a[0]-b[0])){
+    const dest=ps.get(target)!;
+    for(const u of arrivals){
+      if(u.strength<=0||u.organization<=0||pinned.has(u.id)||u.order[0]!==target||u.progress<100)continue;
+      if(!allowed(w,u,dest,u.order.length===1)) {stop(u);continue;}
+      const group=at.get(target)??[];
+      if(group.some(v=>v.province===target&&v.strength>0&&hostile(w,u.tag,v.tag)&&domain(u)===domain(v)))continue;
+      u.province=target;u.order.shift();u.progress=0;group.push(u);at.set(target,group);
+      if(land(u)&&hostile(w,u.tag,dest.controller)){dest.controller=u.tag;w.log.push(u.tag+' captured '+dest.name);}
+    }
+  }
+  (w as BattleWorld).battles=battles.filter(b=>b.attackers.some(id=>{
+    const u=units.get(id);return !!u&&u.strength>0&&u.order[0]===b.target;
+  })&&b.defenders.some(id=>{const u=units.get(id);return !!u&&u.strength>0&&u.province===b.target;}));
+  w.units=w.units.filter(u=>u.strength>0);
+}
+export function dailySupply(w:World):void{
+  const ps=map(w),reach=new Map<string,Set<number>>(),seaReach=new Map<string,Set<number>>();
+  const strategy=ensureStrategy(w);
+  const convoys=new Map<string,StrategyState['convoys']>();
+  for(const c of strategy.convoys){const group=convoys.get(c.tag)??[];group.push(c);convoys.set(c.tag,group);}
+  for(const p of w.provinces)p.supply=0;
+  for(const n of Object.values(w.nations)){
+    const seen=new Set<number>(),q:number[]=[];
+    const seed=(p:Province|undefined)=>{
+      if(p&&p.terrain!=='sea'&&!seen.has(p.id)&&friendly(w,n.tag,p.controller)){seen.add(p.id);q.push(p.id);return true;}
+      return false;
+    };
+    seed(ps.get(n.capital));
+    let cursor=0;
+    const spread=()=>{for(;cursor<q.length;cursor++)for(const id of ps.get(q[cursor])!.neighbors)seed(ps.get(id));};
+    spread();
+    // Valid directed convoys extend the capital network, including chained routes.
+    // dailyStrategy runs after supply, so yesterday's delivered value is not a gate.
+    let changed=true;
+    while(changed){
+      changed=false;
+      for(const c of convoys.get(n.tag)??[]){
+        const a=ps.get(c.origin),b=ps.get(c.dest);
+        if(!a||!b||!seen.has(a.id)||seen.has(b.id)||a.controller!==n.tag||b.controller!==n.tag||a.port<=0||b.port<=0||c.route.length<3||c.route[0]!==a.id||c.route[c.route.length-1]!==b.id)continue;
+        if(!c.route.slice(1).every((id,i)=>ps.get(c.route[i])?.neighbors.includes(id)&&(id===b.id||ps.get(id)?.terrain==='sea')))continue;
+        if(seed(b)){changed=true;spread();}
+      }
+    }
+    reach.set(n.tag,seen);
+    for(const id of seen){const p=ps.get(id)!;p.supply=Math.max(p.supply,clamp(p.infrastructure));}
+    // Bounded sea transit range from every connected friendly port.
+    const seas=new Set<number>(),queue:{id:number;distance:number}[]=[];
+    const maxRange=12+Math.min(8,Math.max(0,n.tech.naval??0));
+    const addSea=(id:number,distance:number)=>{if(!seas.has(id)&&ps.get(id)?.terrain==='sea'){seas.add(id);queue.push({id,distance});}};
+    for(const id of seen){const p=ps.get(id)!;if(p.port>0)for(const neighbor of p.neighbors)addSea(neighbor,1);}
+    for(let i=0;i<queue.length;i++){const {id,distance}=queue[i];if(distance<maxRange)for(const neighbor of ps.get(id)!.neighbors)addSea(neighbor,distance+1);}
+    seaReach.set(n.tag,seas);
+  }
+  for(const u of [...w.units].sort((a,b)=>a.id-b.id)){
+    if(u.strength<=0)continue;
+    const n=w.nations[u.tag],p=ps.get(u.province);
+    const connected=!!(p&&(reach.get(u.tag)?.has(p.id)||(u.kind==='naval'&&seaReach.get(u.tag)?.has(p.id))));
+    const demand=Math.max(1,u.brigades.length);
+    const supplied=connected&&n?Math.min(demand,Math.max(0,n.resources.supplies)):0;
+    if(n)n.resources.supplies-=supplied;
+    u.supply=clamp(u.supply-15+30*supplied/demand);
+    if(!land(u)||motorized(u)){
+      const fuel=connected&&n?Math.min(demand,Math.max(0,n.resources.fuel)):0;
+      if(n)n.resources.fuel-=fuel;
+      u.fuel=clamp(u.fuel-10+20*fuel/demand);
+    }
+    if(u.supply===0){u.organization=clamp(u.organization-5);u.strength=clamp(u.strength-1);}
+  }
+}
