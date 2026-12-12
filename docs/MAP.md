@@ -12,13 +12,45 @@ La mappa indipendente usa i confini Natural Earth 1:50m distribuiti con world-at
 
 ## Rendering
 
-Three.js renderizza una mesh di 720 × 300 suddivisioni, con quote dal DEM 1.440 × 600, illuminate e amplificate per leggibilità. Un materiale GPU composito usa una texture Natural Earth I (7.200 × 3.000, WebP) con copertura vegetale e rilievo ombreggiato, combinandola con rilievo 3D e microtexture procedurali continue. Foreste, pianure, rocce e deserti sono materiali coerenti con il paesaggio; non ci sono più alberi e dune istanziati casualmente. I fiumi sono nastri tridimensionali basati sui centerline Natural Earth.
+Three.js renderizza tre livelli di geometria con quote dal DEM 1.440 × 600, illuminate e amplificate per leggibilità. Le mesh operative e tattiche sono suddivise in chunk di 60 × 60 unità cartografiche, con UV globali, normali coerenti e frustum culling automatico. Un materiale GPU composito usa una texture Natural Earth I (7.200 × 3.000, WebP) con copertura vegetale e rilievo ombreggiato, combinandola con rilievo 3D e microtexture procedurali continue. Foreste, pianure, rocce e deserti sono materiali coerenti con il paesaggio; non ci sono più alberi e dune istanziati casualmente. I fiumi sono nastri tridimensionali basati sui centerline Natural Earth.
 
-La vista politica applica un LOD continuo: colori nazionali dominanti fino a circa 1×, transizione graduale fino a 10×, poi terreno dominante; i dettagli di superficie aumentano tra 2× e 18×. La modalità Terrain mostra sempre il terreno; le altre modalità tematiche conservano la propria colorazione. Lo zoom massimo è 48×.
+La vista politica applica un LOD continuo: colori nazionali dominanti fino a circa 1×, transizione graduale fino a 10×, poi terreno dominante; i dettagli di superficie aumentano tra 4× e 18×. La modalità Terrain mostra sempre il terreno; le altre modalità tematiche conservano la propria colorazione. Lo zoom massimo è 48×.
 
-I contorni sono polilinee condivise estratte dalla raster ID, con giunzioni preservate, smussatura limitata a una frazione di cella e semplificazione geometrica. Sono indicizzati spazialmente per disegnare solo le linee visibili; i confini nazionali sono prioritari, quelli provinciali emergono gradualmente durante lo zoom. La selezione utilizza le stesse curve (per le mappe importate e ridimensionate mantiene il raster originale). Gli ID, le adiacenze e i salvataggi non cambiano. Le linee seguono il rilievo; lo spessore di linee, contatori e selezione è controllato in pixel a schermo. La camera ortografica passa gradualmente dalla vista verticale a 30° d'inclinazione.
+I contorni sono polilinee condivise estratte dalla raster ID, con giunzioni preservate, smussatura limitata a una frazione di cella e semplificazione geometrica. Sono indicizzati spazialmente per disegnare solo le linee visibili; i confini nazionali sono prioritari, quelli provinciali e marittimi sono assenti fino a 8×, poi emergono gradualmente fino a 14×. Anche il contorno della provincia selezionata rispetta la soglia (il marker rimane visibile). La selezione utilizza le stesse curve (per le mappe importate e ridimensionate mantiene il raster originale). Gli ID, le adiacenze e i salvataggi non cambiano. Le linee seguono il rilievo; lo spessore di linee, contatori e selezione è controllato in pixel a schermo. La camera ortografica rimane verticale fino a 4× e raggiunge gradualmente i 30° a 12×; proiezione e picking usano le quote del LOD effettivo.
 
 Controlli: trascinamento col tasto sinistro o centrale, WASD/frecce direzionali, rotella con ancoraggio al cursore, pulsanti +/−, World e Capital; clic sinistro per selezionare e destro per ordinare il movimento di un'unità. In caso di indisponibilità della seconda istanza WebGL, la mappa PixiJS rimane piatta e giocabile.
+
+## Budget grafico e diagnostica
+
+| Livello    | Zoom     | Triangoli del terreno globale   | Confini e dettagli                                                                                                                          |
+| ---------- | -------- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Strategico | Sotto 4× | 12.000                          | Confini nazionali e coste semplificati, shader a due texture senza rumore procedurale fino a 3,2×, contatori aggregati per nazione e cella. |
+| Operativo  | 4–12×    | 108.000 (solo i chunk visibili) | Rilievo medio, fiumi principali da 6×, confini provinciali da oltre 8×.                                                                     |
+| Tattico    | Da 12×   | 432.000 (solo i chunk visibili) | Rilievo completo, tutti i fiumi, shader dettagliato e contorni completi a 14×.                                                              |
+
+La cache strategica dei bordi è invalidata solo quando cambia il controllo territoriale. PixiJS riutilizza contatori ed etichette; il calcolo della visibilità militare non viene ripetuto a ogni movimento della camera. Il rendering è su richiesta: a camera ferma e con stato invariato, non viene disegnato alcun frame. La risoluzione del solo terreno scende temporaneamente durante i movimenti (DPR 0,75/0,85/1 a seconda del livello), tornando a quella nativa, limitata a 2, quando il movimento termina. La risoluzione di PixiJS e dell'interfaccia resta indipendente.
+
+Premere **F3** per vedere il livello LOD, zoom, FPS e intervallo medio tra frame durante il movimento, tempo CPU di preparazione/invio, triangoli e draw call Three.js, risoluzione, contorni provinciali, ricostruzioni dei bordi e frame PixiJS. Le misurazioni CPU non rappresentano il tempo di esecuzione GPU; a camera ferma il pannello segnala idle (on demand).
+
+### Benchmark riproducibile
+
+Con Chrome installato e un server del gioco già in esecuzione:
+
+```bash
+PLAYWRIGHT_CHANNEL=chrome node scripts/benchmark-map.mjs http://127.0.0.1:5173/
+```
+
+Lo script avvia Chrome headless con SwiftShader (rendering software), risoluzione 1.440 × 900 e DPR 1. Misura callback requestAnimationFrame e invocazioni di quattro funzioni WebGL2 durante 2,5 secondi di inattività a vista mondo e 2,5 secondi di panning alternato a circa 2,31×. Gli FPS a riposo rappresentano la cadenza del browser, non frame effettivamente disegnati. Le chiamate WebGL2 contate non sono una misura del tempo GPU.
+
+Confronto isolato sullo stesso snapshot di simulazione 5d4c23e, prima e dopo l'applicazione delle modifiche alla sola mappa (singola esecuzione per versione, build statici):
+
+| Metrica                      |   Prima |   Dopo |
+| ---------------------------- | ------: | -----: |
+| FPS durante panning          |     2,1 |   18,5 |
+| Chiamate WebGL2 a riposo     |       9 |      0 |
+| Triangoli globali strategici | 432.000 | 12.000 |
+
+È una prova sotto carico software, non una garanzia di FPS sulla GPU fisica. Il benchmark serve a individuare regressioni e confrontare configurazioni equivalenti.
 
 ## Riproducibilità
 
