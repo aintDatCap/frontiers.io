@@ -1,3 +1,4 @@
+import { decodeMapData } from './map-raster';
 import {
   ensureTheaters,
   configureTheater,
@@ -1269,7 +1270,7 @@ async function boot() {
   try {
     const res = await fetch('/map.json');
     if (!res.ok) throw Error('World map not available');
-    fallbackData = await res.json();
+    fallbackData = decodeMapData(await res.json());
     fallbackData.source = 'fallback';
     localData = await loadLocalMap();
     data = localData ?? fallbackData;

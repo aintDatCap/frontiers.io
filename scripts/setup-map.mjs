@@ -1,8 +1,9 @@
 import fs from 'node:fs';
+import { geography } from './province-geography.mjs';
 import { feature } from 'topojson-client';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
-const atlas = require('world-atlas/countries-110m.json');
+const atlas = require('world-atlas/countries-50m.json');
 const countries = feature(atlas, atlas.objects.countries).features;
 const aliases = {
   Germany: 'GER',
@@ -170,6 +171,59 @@ Object.assign(aliases, {
   'S. Sudan': 'ENG',
   eSwatini: 'ENG',
   Lesotho: 'ENG',
+  Åland: 'FIN',
+  'American Samoa': 'USA',
+  Anguilla: 'ENG',
+  'Antigua and Barb.': 'ENG',
+  Aruba: 'HOL',
+  Bahamas: 'ENG',
+  Bahrain: 'ENG',
+  Barbados: 'ENG',
+  'Br. Indian Ocean Ter.': 'ENG',
+  'British Virgin Is.': 'ENG',
+  'Cabo Verde': 'POR',
+  Cameroon: 'FRA',
+  'Cayman Is.': 'ENG',
+  Comoros: 'FRA',
+  Curaçao: 'HOL',
+  Dominica: 'ENG',
+  'Faeroe Is.': 'DEN',
+  'Fr. Polynesia': 'FRA',
+  'Fr. S. Antarctic Lands': 'FRA',
+  Grenada: 'ENG',
+  Guam: 'USA',
+  Guernsey: 'ENG',
+  'Heard I. and McDonald Is.': 'ENG',
+  'Hong Kong': 'ENG',
+  'Isle of Man': 'ENG',
+  Jersey: 'ENG',
+  Kiribati: 'ENG',
+  Malta: 'ENG',
+  'Marshall Is.': 'JAP',
+  Mauritius: 'ENG',
+  Micronesia: 'JAP',
+  'N. Cyprus': 'ENG',
+  'N. Mariana Is.': 'JAP',
+  Niue: 'NZL',
+  'Norfolk Island': 'AST',
+  Palau: 'JAP',
+  'S. Geo. and the Is.': 'ENG',
+  'Saint Helena': 'ENG',
+  'Saint Lucia': 'ENG',
+  Samoa: 'NZL',
+  'São Tomé and Principe': 'POR',
+  Seychelles: 'ENG',
+  'Siachen Glacier': 'ENG',
+  Singapore: 'ENG',
+  'Sint Maarten': 'HOL',
+  'St. Kitts and Nevis': 'ENG',
+  'St. Pierre and Miquelon': 'FRA',
+  'St. Vin. and Gren.': 'ENG',
+  Tonga: 'ENG',
+  'Turks and Caicos Is.': 'ENG',
+  'U.S. Virgin Is.': 'USA',
+  Vanuatu: 'ENG',
+  'Wallis and Futuna Is.': 'FRA',
 });
 const used = new Set(Object.values(aliases));
 const names = {};
@@ -184,7 +238,12 @@ for (const f of countries) {
       .slice(0, 3)
       .toUpperCase();
     let i = 1;
-    while (used.has(tag)) tag = name.slice(0, 2).toUpperCase() + i++;
+    while (used.has(tag))
+      tag =
+        name
+          .replace(/[^A-Z]/gi, '')
+          .slice(0, 2)
+          .toUpperCase() + i++;
     used.add(tag);
   }
   if (!names[tag] || !groups[tag]?.includes(name)) names[tag] = name;
@@ -219,37 +278,10 @@ Object.assign(names, {
   BEL: 'Belgium',
   DEN: 'Denmark',
   SAF: 'South Africa',
+  FIN: 'Finland',
+  NZL: 'New Zealand',
+  SPR: 'Spain',
 });
-function inRing(x, y, r) {
-  let inside = false;
-  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
-    const [a, b] = r[i],
-      [c, d] = r[j];
-    if (b > y !== d > y && x < ((c - a) * (y - b)) / (d - b) + a) inside = !inside;
-  }
-  return inside;
-}
-function locate(x, y) {
-  return shapes.find(
-    (s) =>
-      x >= s.b[0] &&
-      x <= s.b[2] &&
-      y >= s.b[1] &&
-      y <= s.b[3] &&
-      inRing(x, y, s.rings[0]) &&
-      !s.rings.slice(1).some((r) => inRing(x, y, r)),
-  );
-}
-const cols = 360,
-  rows = 150,
-  cells = [],
-  land = [],
-  ids = new Array(cols * rows).fill(-1);
-const xOf = (c) => -179.5 + c,
-  yOf = (r) => 83.5 - r;
-const samples = Array.from({ length: ids.length }, (_, i) =>
-  locate(xOf(i % cols), yOf(Math.floor(i / cols))),
-);
 function province(id, name, tag, terrain, x, y) {
   return {
     id,
@@ -270,99 +302,19 @@ function province(id, name, tag, terrain, x, y) {
     supply: 0,
   };
 }
-// Each land pixel has a province; sea pixels are connected components
-// within aligned 4x4 blocks. The last row block is clipped to the raster.
-for (let row = 0; row < rows; row++)
-  for (let col = 0; col < cols; col++) {
-    const index = row * cols + col;
-    if (ids[index] !== -1) continue;
-    const s = samples[index],
-      x = xOf(col),
-      y = yOf(row),
-      id = cells.length;
-    ids[index] = id;
-    if (s) {
-      let tag = s.tag;
-      // Broad historical approximations of some pre-war borders.
-      if (s.name === 'Russia' && x > 19 && x < 23 && y > 54 && y < 56) tag = 'GER';
-      if (s.name === 'Poland' && x > 19.3 && x < 22.9 && y > 53.4) tag = 'GER';
-      if (s.name === 'Belarus' && x < 27.7 && y > 51.4) tag = 'POL';
-      if (s.name === 'Ukraine' && x < 26.2 && y > 49.1) tag = 'POL';
-      if (s.name === 'Moldova') tag = 'ROM';
-      if (s.name === 'China' && x > 117 && y > 40.5 && x > 118 + (y - 40.5) * 0.24) tag = 'MAN';
-      if (s.name === 'Russia' && x > 141 && x < 145 && y > 45 && y < 50) tag = 'JAP';
-      const terrain =
-        Math.abs(y) > 60
-          ? 'forest'
-          : y > 15 && y < 33 && x > -18 && x < 60
-            ? 'desert'
-            : y > 25 && y < 38 && x > 65 && x < 92
-              ? 'mountain'
-              : Math.abs(y) < 13
-                ? 'jungle'
-                : index % 11 === 0
-                  ? 'forest'
-                  : index % 19 === 0
-                    ? 'mountain'
-                    : 'plains';
-      const p = province(id, s.name + ' ' + (row + 1) + '-' + (col + 1), tag, terrain, x, y);
-      cells.push(p);
-      land.push(p);
-    } else {
-      const top = Math.floor(row / 4) * 4,
-        left = Math.floor(col / 4) * 4;
-      const bottom = Math.min(rows, top + 4),
-        right = Math.min(cols, left + 4),
-        queue = [index];
-      for (let i = 0; i < queue.length; i++) {
-        const n = queue[i],
-          r = Math.floor(n / cols),
-          c = n % cols;
-        for (const [rr, cc] of [
-          [r - 1, c],
-          [r + 1, c],
-          [r, c - 1],
-          [r, c + 1],
-        ]) {
-          if (rr < top || rr >= bottom || cc < left || cc >= right) continue;
-          const k = rr * cols + cc;
-          if (ids[k] === -1 && !samples[k]) {
-            ids[k] = id;
-            queue.push(k);
-          }
-        }
-      }
-      const cx = queue.reduce((sum, n) => sum + xOf(n % cols), 0) / queue.length;
-      const cy = queue.reduce((sum, n) => sum + yOf(Math.floor(n / cols)), 0) / queue.length;
-      const distance = (n) => (xOf(n % cols) - cx) ** 2 + (yOf(Math.floor(n / cols)) - cy) ** 2;
-      const center = queue.reduce((a, b) => (distance(a) <= distance(b) ? a : b));
-      cells.push(
-        province(
-          id,
-          'Sea ' + (row + 1) + '-' + (col + 1),
-          'SEA',
-          'sea',
-          xOf(center % cols),
-          yOf(Math.floor(center / cols)),
-        ),
-      );
-    }
-  }
-// Derive symmetric adjacency directly from raster edges, wrapping longitude.
-const adjacency = cells.map(() => new Set());
-function connect(a, b) {
-  if (a !== b) {
-    adjacency[a].add(b);
-    adjacency[b].add(a);
-  }
+function historicalTag(s, x, y) {
+  let tag = s.tag;
+  if (s.name === 'Russia' && x > 19 && x < 23 && y > 54 && y < 56) tag = 'GER';
+  if (s.name === 'Poland' && x > 19.3 && x < 22.9 && y > 53.4) tag = 'GER';
+  if (s.name === 'Belarus' && x < 27.7 && y > 51.4) tag = 'POL';
+  if (s.name === 'Ukraine' && x < 26.2 && y > 49.1) tag = 'POL';
+  if (s.name === 'Moldova') tag = 'ROM';
+  if (s.name === 'China' && x > 117 && y > 40.5 && x > 118 + (y - 40.5) * 0.24) tag = 'MAN';
+  if (s.name === 'Russia' && x > 141 && x < 145 && y > 45 && y < 50) tag = 'JAP';
+  return tag;
 }
-for (let row = 0; row < rows; row++)
-  for (let col = 0; col < cols; col++) {
-    const a = ids[row * cols + col];
-    connect(a, ids[row * cols + ((col + 1) % cols)]);
-    if (row + 1 < rows) connect(a, ids[(row + 1) * cols + col]);
-  }
-for (const p of cells) p.neighbors = [...adjacency[p.id]].sort((a, b) => a - b);
+const { cells, land, raster } = geography(shapes, province, historicalTag);
+for (const p of land) p.name = (names[p.owner] ?? p.owner) + ' ' + p.name.split(' ')[1];
 const cities = [
   ['Berlin', 'GER', 13.4, 52.5, 20],
   ['Paris', 'FRA', 2.35, 48.86, 20],
@@ -464,7 +416,7 @@ for (const p of land) {
   if (!p.ic && p.id % 13 === 0) p.ic = 1;
   if (capitals[p.owner] === undefined) capitals[p.owner] = p.id;
 }
-const raster = { width: cols, height: rows, ids };
+
 fs.writeFileSync(
   process.argv[2] ?? 'public/map.json',
   JSON.stringify({ provinces: cells, names, capitals, raster, source: 'fallback' }),

@@ -1,3 +1,4 @@
+import { decodeMapData } from '../src/map-raster';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,8 +7,8 @@ import { checkMap } from '../src/validation';
 import { diplomacyAction, ensureCampaign, takeDecision } from '../src/campaign';
 import { issueOrder } from '../src/military';
 import { atWar } from '../src/types';
-const data: MapData = JSON.parse(
-  fs.readFileSync(new URL('../public/map.json', import.meta.url), 'utf8'),
+const data: MapData = decodeMapData(
+  JSON.parse(fs.readFileSync(new URL('../public/map.json', import.meta.url), 'utf8')),
 );
 
 test('world raster has valid cells, reciprocal edges and controlled capitals', () => {
