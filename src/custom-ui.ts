@@ -1,3 +1,4 @@
+import { formatManpower } from './manpower';
 import {
   createCustomSetup,
   validateCustomSetup,
@@ -39,9 +40,12 @@ export function customPage(w: World, d: CustomSetup) {
    .join(
      '',
    )}</select></label>${btn('Add relation', 'customRelationAdd')}${d.relations.map((t) => `<div class="line"><b>${esc(w.nations[t]?.name)}</b>${btn('Remove', 'customRelationRemove', t)}</div>`).join('')}<h3>Technology</h3>${CUSTOM_TECH_OPTIONS.map((t) => `<div class="line"><span>${esc(t.name)} · ${t.points} pts</span>${btn(d.technology.includes(t.id) ? 'Remove' : 'Add', 'customTech', t.id)}</div>`).join('')}</section>
- <section class="menu-panel"><h2>Deployment</h2><label class="field-label">Formation<select id="customFormation">${CUSTOM_DEPLOYMENT_OPTIONS.map((t) => `<option value="${t.id}">${esc(t.name)} · ${t.points} pts</option>`).join('')}</select></label><label class="field-label">Location<select id="customProvince">${sites.map((p) => `<option value="${p.id}">${esc(p.name)}${p.port ? ' · port' : ''}${p.airbase ? ' · air base' : ''}</option>`).join('')}</select></label>${btn('Add formation', 'customDeployAdd')}${d.deployments.map((x, i) => `<div class="line"><span>${esc(CUSTOM_DEPLOYMENT_OPTIONS.find((t) => t.id === x.item)?.name)} · ${esc(provs.find((p) => p.id === x.province)?.name)}</span>${btn('Remove', 'customDeployRemove', i)}</div>`).join('')}<h3>Resource cost</h3>${
+ <section class="menu-panel"><h2>Deployment</h2><label class="field-label">Formation<select id="customFormation">${CUSTOM_DEPLOYMENT_OPTIONS.map((t) => `<option value="${t.id}">${esc(t.name)} · ${t.points} pts · ${formatManpower(t.resources.manpower)} MP</option>`).join('')}</select></label><label class="field-label">Location<select id="customProvince">${sites.map((p) => `<option value="${p.id}">${esc(p.name)}${p.port ? ' · port' : ''}${p.airbase ? ' · air base' : ''}</option>`).join('')}</select></label>${btn('Add formation', 'customDeployAdd')}${d.deployments.map((x, i) => `<div class="line"><span>${esc(CUSTOM_DEPLOYMENT_OPTIONS.find((t) => t.id === x.item)?.name)} · ${esc(provs.find((p) => p.id === x.province)?.name)}</span>${btn('Remove', 'customDeployRemove', i)}</div>`).join('')}<h3>Resource cost</h3>${
    Object.entries(r.resources)
-     .map(([k, v]) => `<div class="line"><span>${esc(k)}</span><b>${v}</b></div>`)
+     .map(
+       ([k, v]) =>
+         `<div class="line"><span>${esc(k)}</span><b>${k === 'manpower' ? formatManpower(v) : v}</b></div>`,
+     )
      .join('') || '<p class="muted">No added formations.</p>'
  }
  ${r.errors.map((e) => `<p class="danger">${esc(e)}</p>`).join('')}<div class="menu-actions">${btn('Back', 'customBack')}${btn('Start customized game', 'customStart', '', 'primary')}</div></section></div></main></div>`;

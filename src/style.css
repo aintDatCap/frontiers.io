@@ -175,6 +175,27 @@ p {
   border-left: 1px solid #38474b;
   text-align: center;
 }
+button.stock {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  border-left: 1px solid #38474b;
+  border-radius: 0;
+  color: inherit;
+  flex-shrink: 0;
+}
+button.stock:hover,
+button.stock:focus-visible {
+  background: #39483e;
+}
+.stock .mp-delta {
+  font-size: 9px;
+  color: #b0c5a5;
+  margin-top: 1px;
+}
+.stock .mp-delta.danger {
+  color: #e6a398;
+}
 .stock small,
 .stock b {
   display: block;
