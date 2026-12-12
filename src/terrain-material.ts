@@ -1,10 +1,8 @@
 import { ShaderMaterial, type Texture } from 'three';
 import type { MapMode } from './map';
 
-export function smoothstep(low: number, high: number, value: number): number {
-  const t = Math.max(0, Math.min(1, (value - low) / (high - low)));
-  return t * t * (3 - 2 * t);
-}
+import { smoothstep } from './map-lod';
+export { smoothstep } from './map-lod';
 
 /** Strategic political colors fade continuously to a physical atlas.
  * Explicit thematic modes retain their meaning regardless of zoom. */
@@ -29,6 +27,7 @@ export function createTerrainMaterial(
       geographic: { value: geographic ? 1 : 0 },
       politicalMix: { value: 1 },
       detail: { value: 0 },
+      strategic: { value: 1 },
     },
     vertexShader: `
       varying vec2 vUv;
@@ -48,6 +47,7 @@ export function createTerrainMaterial(
       uniform float geographic;
       uniform float politicalMix;
       uniform float detail;
+      uniform float strategic;
       varying vec2 vUv;
       varying vec3 vSurface;
       varying vec3 vNormal;
@@ -70,16 +70,18 @@ export function createTerrainMaterial(
       }
       void main() {
         vec3 nation=texture2D(political,vUv).rgb;
+        // Cheap strategic path: two texture reads, no biome/noise/lighting work.
+        if(strategic>=0.999) {
+          vec3 physicalColor=texture2D(physical,vUv).rgb*vec3(0.82,0.82,0.77);
+          gl_FragColor=vec4(mix(physicalColor,nation,politicalMix),1.0);
+          return;
+        }
         vec4 mask=texture2D(biome,vUv);
         vec3 natural=texture2D(physical,vUv).rgb;
         vec2 p=vec2(vSurface.x,-vSurface.y);
         vec3 n=normalize(vNormal);
         float relief=clamp(dot(n,normalize(vec3(-0.45,0.65,0.85))),0.0,1.0);
         float slope=1.0-clamp(n.z,0.0,1.0);
-        float macro=filteredNoise(p*0.55);
-        float medium=filteredNoise(p*3.1);
-        float fine=filteredNoise(p*13.0);
-        float tiny=filteredNoise(p*31.0);
         vec4 regional=textureLod(biome,vUv,4.0);
         float forest=geographic>0.5 ? smoothstep(0.008,0.12,natural.g-natural.r) : regional.r;
         float desert=clamp(regional.g*0.88+smoothstep(0.025,0.11,natural.r-natural.g)*0.45,0.0,1.0);
@@ -98,11 +100,17 @@ export function createTerrainMaterial(
         float luma=dot(natural,vec3(0.299,0.587,0.114));
         earth*=clamp(0.64+luma*0.49,0.7,1.13);
         earth=mix(earth,natural*vec3(0.78,0.78,0.72),0.27);
-        float canopyNoise=(medium-0.5)*0.16+(fine-0.5)*0.34+(tiny-0.5)*0.16;
-        float ripple=sin(p.x*3.4+p.y*7.0+noise(p*0.55)*7.0);
-        ripple*=1.0-smoothstep(0.25,1.0,max(length(dFdx(p*7.0)),length(dFdy(p*7.0))));
-        float grain=(macro-0.5)*0.12+(medium-0.5)*0.14+(fine-0.5)*0.10+(tiny-0.5)*0.07;
-        earth*=1.0+detail*(grain+forest*canopyNoise+desert*ripple*0.075);
+        if(detail>0.001) {
+          float macro=filteredNoise(p*0.55);
+          float medium=filteredNoise(p*3.1);
+          float fine=filteredNoise(p*13.0);
+          float tiny=filteredNoise(p*31.0);
+          float canopyNoise=(medium-0.5)*0.16+(fine-0.5)*0.34+(tiny-0.5)*0.16;
+          float ripple=sin(p.x*3.4+p.y*7.0+noise(p*0.55)*7.0);
+          ripple*=1.0-smoothstep(0.25,1.0,max(length(dFdx(p*7.0)),length(dFdy(p*7.0))));
+          float grain=(macro-0.5)*0.12+(medium-0.5)*0.14+(fine-0.5)*0.10+(tiny-0.5)*0.07;
+          earth*=1.0+detail*(grain+forest*canopyNoise+desert*ripple*0.075);
+        }
         earth*=mix(0.90+0.12*relief,0.64+0.44*relief,detail);
         // Geographic source supplies actual shoreline; do not blur a categorical
         // province mask across the coastline at tactical zoom.
@@ -112,6 +120,7 @@ export function createTerrainMaterial(
         vec3 terrain=mix(ocean,earth,land);
         vec3 politicalColor=nation*mix(0.91,1.02,relief);
         vec3 color=mix(terrain,politicalColor,politicalMix);
+        if(strategic>0.0)color=mix(color,mix(texture2D(physical,vUv).rgb*vec3(0.82,0.82,0.77),nation,politicalMix),strategic);
         // Textures hold display-space colors; output them once, without a
         // second transfer or tone mapping pass.
         gl_FragColor=vec4(clamp(color,0.0,1.0),1.0);

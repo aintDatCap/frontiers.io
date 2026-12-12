@@ -5,8 +5,9 @@ import { ensureStrategy } from './strategy';
 import { ensurePlans, visibleProvinceIds } from './plans';
 import { MAP_WIDTH as W, MAP_HEIGHT as H, mapX, mapY, rasterColumn } from './map-raster';
 import { TerrainScene, cameraTilt, projectSurfaceY, unprojectSurfaceY } from './terrain-scene';
-import { MapBorders, MAX_MAP_ZOOM, type BorderPath } from './map-borders';
-import { smoothstep } from './terrain-material';
+import { MapBorders, MAX_MAP_ZOOM, simplifyBorder, type BorderPath } from './map-borders';
+import { mapLod, provinceOpacity, smoothstep } from './map-lod';
+import { MapDiagnostics } from './map-diagnostics';
 
 export type MapMode =
   | 'political'
@@ -32,9 +33,23 @@ export class WarMap {
   scene = new Container();
   overlay = new Graphics();
   private borderLayer = new Graphics();
+  private strategicBorders = new Graphics();
+  private strategicReady = false;
+  private borderViewKey = '';
+  private borderBuilds = 0;
+  private provincePaths = 0;
+  private frameId = 0;
+  private frameTime = 0;
+  private pixiRenders = 0;
+  private diagnostics?: MapDiagnostics;
+  private visibleIds?: Set<number>;
+  private cities: Province[] = [];
+  private labelsCache = new Map<string, Text>();
+  private labelOccurrences = new Map<string, number>();
   private borders!: MapBorders;
   labels = new Container();
-  unitsLayer = new Graphics();
+  unitsLayer = new Container();
+  private counters = new Map<number, { graphic: Graphics; style: string }>();
   base!: Sprite;
   texture!: Texture;
   canvas = document.createElement('canvas');
@@ -75,6 +90,7 @@ export class WarMap {
   async init(host: HTMLElement) {
     await this.app.init({
       resizeTo: host,
+      autoStart: false,
       background: 0x172b3a,
       backgroundAlpha: 0,
       antialias: true,
@@ -86,6 +102,7 @@ export class WarMap {
     this.app.canvas.classList.add('tactical-canvas');
     this.app.canvas.setAttribute('aria-label', 'Interactive world map');
     this.app.canvas.tabIndex = 0;
+    this.diagnostics = new MapDiagnostics(host);
     this.canvas.width = Math.min(4096, Math.max(1440, this.raster.width));
     this.canvas.height = Math.round((this.canvas.width * H) / W);
     this.ctx = this.canvas.getContext('2d')!;
@@ -106,7 +123,14 @@ export class WarMap {
     this.base = new Sprite(this.texture);
     this.base.width = W;
     this.base.height = H;
-    this.scene.addChild(this.base, this.borderLayer, this.labels, this.overlay, this.unitsLayer);
+    this.scene.addChild(
+      this.base,
+      this.strategicBorders,
+      this.borderLayer,
+      this.labels,
+      this.overlay,
+      this.unitsLayer,
+    );
     this.app.stage.addChild(this.scene);
     try {
       this.terrainScene = await TerrainScene.create(host, this.canvas, this.world, this.raster);
@@ -137,6 +161,7 @@ export class WarMap {
           el.focus({ preventScroll: true });
           el.setPointerCapture(e.pointerId);
           this.zoomTarget = this.zoom;
+          this.requestFrame();
           this.drag = {
             x: e.offsetX,
             y: e.offsetY,
@@ -211,6 +236,7 @@ export class WarMap {
         e.preventDefault();
         this.zoomAnchor = { x: e.offsetX, y: e.offsetY };
         this.zoomTarget = this.clampZoom(this.zoomTarget * Math.exp(-e.deltaY * 0.0015));
+        this.requestFrame();
       },
       { passive: false, signal },
     );
@@ -227,6 +253,14 @@ export class WarMap {
     window.addEventListener(
       'keydown',
       (e) => {
+        if (e.key === 'F3') {
+          e.preventDefault();
+          if (!e.repeat) {
+            this.diagnostics?.toggle();
+            this.requestFrame();
+          }
+          return;
+        }
         const key = e.key.toLowerCase();
         if (
           !navigationKeys.has(key) ||
@@ -238,6 +272,7 @@ export class WarMap {
           return;
         e.preventDefault();
         this.keys.add(key);
+        this.requestFrame();
       },
       { signal },
     );
@@ -258,9 +293,8 @@ export class WarMap {
       },
       { signal },
     );
-    // Use real elapsed time, not the ticker's FPS-clamped simulation delta.
-    // Keep camera speed consistent on slower GPUs, but cap tab-resume jumps.
-    this.app.ticker.add((ticker) => this.moveCamera(Math.min(200, ticker.elapsedMS)));
+    // Pixi's automatic ticker stays stopped. Draw once per invalidated frame.
+    this.requestFrame();
   }
   private get tilt() {
     return this.terrainScene ? cameraTilt(this.zoom) : 0;
@@ -276,12 +310,14 @@ export class WarMap {
     const now = performance.now();
     if (force || now - this.lastOverlay >= 85) {
       this.lastOverlay = now;
-      this.drawOverlay();
+      this.drawOverlay(false);
     }
   }
   private moveCamera(ms: number) {
     if (this.disposed) return;
     let moved = false;
+    const oldLod = mapLod(this.zoom),
+      oldBorders = provinceOpacity(this.zoom) > 0;
     if (Math.abs(this.zoomTarget - this.zoom) > 0.001) {
       const difference = this.zoomTarget - this.zoom;
       const z =
@@ -305,11 +341,15 @@ export class WarMap {
     }
     if (moved) {
       this.transform();
-      this.refreshOverlay(Math.abs(this.zoomTarget - this.zoom) < 0.001 && !this.keys.size);
+      this.refreshOverlay(
+        oldLod !== mapLod(this.zoom) ||
+          oldBorders !== provinceOpacity(this.zoom) > 0 ||
+          (Math.abs(this.zoomTarget - this.zoom) < 0.001 && !this.keys.size),
+      );
     }
   }
   private projectedY(x: number, y: number) {
-    return projectSurfaceY(y, this.terrainScene?.heightAt(x, y) ?? 0, this.tilt);
+    return projectSurfaceY(y, this.terrainScene?.heightAt(x, y, this.zoom) ?? 0, this.tilt);
   }
   private groundPoint(x: number, y: number) {
     const gx = (x - this.ox) / this.zoom,
@@ -317,7 +357,9 @@ export class WarMap {
     return [
       gx,
       this.terrainScene
-        ? unprojectSurfaceY(gx, gy, this.tilt, (a, b) => this.terrainScene!.heightAt(a, b))
+        ? unprojectSurfaceY(gx, gy, this.tilt, (a, b) =>
+            this.terrainScene!.heightAt(a, b, this.zoom),
+          )
         : gy,
     ] as const;
   }
@@ -358,6 +400,7 @@ export class WarMap {
   zoomBy(factor: number) {
     this.zoomAnchor = { x: this.app.screen.width / 2, y: this.app.screen.height / 2 };
     this.zoomTarget = this.clampZoom(this.zoomTarget * factor);
+    this.requestFrame();
   }
   worldView() {
     this.zoom = Math.min(this.app.screen.width / W, this.app.screen.height / H);
@@ -367,7 +410,7 @@ export class WarMap {
     this.transform();
     this.drawOverlay();
   }
-  private renderTerrain() {
+  private renderTerrain(moving = false) {
     this.app.canvas.dataset.mapZoom = this.zoom.toFixed(3);
     this.app.canvas.dataset.mapOffsetX = this.ox.toFixed(3);
     this.terrainScene?.setView(
@@ -378,6 +421,7 @@ export class WarMap {
       this.oy,
       this.tilt,
       this.mode,
+      moving,
     );
   }
   transform() {
@@ -390,12 +434,75 @@ export class WarMap {
     this.oy = bound(this.oy, H * this.scaleY, this.app.screen.height);
     this.scene.position.set(this.ox, this.oy);
     this.scene.scale.set(this.zoom, this.scaleY);
-    this.renderTerrain();
+    this.requestFrame();
   }
+
+  private isMoving() {
+    return (
+      Math.abs(this.zoomTarget - this.zoom) > 0.001 || this.keys.size > 0 || !!this.drag?.moved
+    );
+  }
+
+  private requestFrame() {
+    if (this.disposed || this.frameId) return;
+    this.frameId = requestAnimationFrame((now) => this.drawFrame(now));
+  }
+
+  private drawFrame(now: number) {
+    this.frameId = 0;
+    if (this.disposed) return;
+    // Ignore time spent idle, but preserve camera speed during slow frames.
+    const interval = this.frameTime ? now - this.frameTime : 16.7;
+    const delta = Math.min(200, interval);
+    this.frameTime = now;
+    const start = performance.now();
+    this.moveCamera(delta);
+    const moving = this.isMoving();
+    this.renderTerrain(moving);
+    this.app.render();
+    this.pixiRenders++;
+    const terrain = this.terrainScene?.diagnostics();
+    const canvas = this.app.canvas;
+    canvas.dataset.mapLod = mapLod(this.zoom);
+    canvas.dataset.provinceOpacity = provinceOpacity(this.zoom).toFixed(3);
+    canvas.dataset.provincePaths = String(this.provincePaths);
+    canvas.dataset.borderBuilds = String(this.borderBuilds);
+    canvas.dataset.terrainTriangles = String(terrain?.triangles ?? 0);
+    canvas.dataset.terrainRenders = String(terrain?.renders ?? 0);
+    canvas.dataset.pixiRenders = String(this.pixiRenders);
+    canvas.dataset.terrainResolution = String(terrain?.resolution ?? 1);
+    this.diagnostics?.update({
+      zoom: this.zoom,
+      lod: mapLod(this.zoom),
+      moving,
+      frameMs: interval,
+      cpuMs: performance.now() - start,
+      triangles: terrain?.triangles ?? 0,
+      drawCalls: terrain?.drawCalls ?? 0,
+      resolution: terrain?.resolution ?? 1,
+      borderBuilds: this.borderBuilds,
+      provincePaths: this.provincePaths,
+      pixiRenders: this.pixiRenders,
+    });
+    if (moving) this.requestFrame();
+    else {
+      this.frameTime = 0;
+      // moveCamera/overlay may have queued a duplicate frame from inside this frame.
+      if (this.frameId) {
+        cancelAnimationFrame(this.frameId);
+        this.frameId = 0;
+      }
+    }
+  }
+
   destroy() {
     if (this.disposed) return;
     this.disposed = true;
     this.listeners.abort();
+    if (this.frameId) cancelAnimationFrame(this.frameId);
+    this.diagnostics?.destroy();
+    for (const label of this.labelsCache.values()) label.destroy();
+    this.labelsCache.clear();
     this.resizeObserver?.disconnect();
     this.terrainScene?.destroy();
     this.keys.clear();
@@ -448,13 +555,14 @@ export class WarMap {
     if (countryKey !== this.countryKey) {
       this.countryKey = countryKey;
       this.rebuildCountryLabels();
+      this.strategicReady = false;
+      this.borderViewKey = '';
     }
     const key =
       this.mode +
       '|' +
       this.world.provinces.map((p) => palette.get(p.id) + ':' + p.controller).join(',');
     if (key === this.lastPalette) {
-      this.renderTerrain();
       this.drawOverlay();
       return;
     }
@@ -477,7 +585,6 @@ export class WarMap {
     this.ctx.putImageData(this.image, 0, 0);
     if (this.terrainScene) {
       this.terrainScene.updateTexture();
-      this.renderTerrain();
     } else this.texture.source.update();
     this.drawOverlay();
   }
@@ -539,22 +646,61 @@ export class WarMap {
     )
       return;
     if (avoidOverlap) this.labelBoxes.push(box);
-    const t = new Text({
-      text,
-      resolution: Math.min(devicePixelRatio, 2),
-      style: {
-        fontFamily: 'system-ui',
-        fontSize,
-        fontWeight: '600',
-        fill: color,
-        stroke: { color: 0x18272c, width: 2 },
-        padding: 2,
-      },
-    });
-    if (centered) t.anchor.set(0.5);
+    const baseKey = [text, Math.round(fontSize), color, centered].join('|');
+    const occurrence = this.labelOccurrences.get(baseKey) ?? 0;
+    this.labelOccurrences.set(baseKey, occurrence + 1);
+    const key = baseKey + '|' + occurrence;
+    let t = this.labelsCache.get(key);
+    if (!t) {
+      t = new Text({
+        text,
+        resolution: Math.min(devicePixelRatio, 2),
+        style: {
+          fontFamily: 'system-ui',
+          fontSize: Math.round(fontSize),
+          fontWeight: '600',
+          fill: color,
+          stroke: { color: 0x18272c, width: 2 },
+          padding: 2,
+        },
+      });
+      if (centered) t.anchor.set(0.5);
+      this.labelsCache.set(key, t);
+      this.labels.addChild(t);
+    }
+    t.visible = true;
     t.scale.set(1 / this.zoom, 1 / this.scaleY);
     t.position.set(x, y);
-    this.labels.addChild(t);
+  }
+  private drawStrategicBorders() {
+    this.borderLayer.visible = false;
+    this.borderViewKey = '';
+    this.strategicBorders.visible = true;
+    this.provincePaths = 0;
+    if (this.strategicReady) return;
+    this.strategicReady = true;
+    this.borderBuilds++;
+    const layer = this.strategicBorders;
+    layer.clear();
+    const coast: BorderPath[] = [],
+      national: BorderPath[] = [];
+    for (const path of this.borders.paths) {
+      const a = this.ps.get(path.a),
+        b = this.ps.get(path.b);
+      if (!a || !b) continue;
+      if ((a.terrain === 'sea') !== (b.terrain === 'sea')) coast.push(path);
+      else if (a.terrain !== 'sea' && a.controller !== b.controller) national.push(path);
+    }
+    const stroke = (paths: BorderPath[], color: number, alpha: number) => {
+      for (const path of paths) {
+        const points = simplifyBorder(path.points, 0.65);
+        layer.moveTo(points[0], points[1]);
+        for (let i = 2; i < points.length; i += 2) layer.lineTo(points[i], points[i + 1]);
+      }
+      if (paths.length) layer.stroke({ color, alpha, pixelLine: true });
+    };
+    stroke(coast, 0x263e43, 0.48);
+    stroke(national, 0x25332f, 0.86);
   }
   private drawBorderPath(graphics: Graphics, path: BorderPath) {
     const { points } = path;
@@ -574,6 +720,18 @@ export class WarMap {
     }
   }
   private drawBorders() {
+    if (mapLod(this.zoom) === 'strategic') {
+      this.drawStrategicBorders();
+      return;
+    }
+    this.strategicBorders.visible = false;
+    this.borderLayer.visible = true;
+    const key = [this.zoom, this.ox, this.oy, this.app.screen.width, this.app.screen.height].join(
+      ':',
+    );
+    if (key === this.borderViewKey) return;
+    this.borderViewKey = key;
+    this.borderBuilds++;
     const layer = this.borderLayer;
     layer.clear();
     const left = -this.ox / this.zoom - 2,
@@ -585,7 +743,7 @@ export class WarMap {
       provinces: BorderPath[] = [],
       coast: BorderPath[] = [],
       sea: BorderPath[] = [];
-    const provinceOpacity = smoothstep(1.6, 6.5, this.zoom);
+    const opacity = provinceOpacity(this.zoom);
     for (const path of visible) {
       const a = this.ps.get(path.a),
         b = this.ps.get(path.b);
@@ -594,28 +752,34 @@ export class WarMap {
         bSea = b.terrain === 'sea';
       if (aSea !== bSea) coast.push(path);
       else if (aSea) {
-        if (this.zoom >= 4) sea.push(path);
+        if (opacity > 0) sea.push(path);
       } else if (a.controller !== b.controller) countries.push(path);
-      else if (provinceOpacity > 0) provinces.push(path);
+      else if (opacity > 0) provinces.push(path);
     }
     const stroke = (paths: BorderPath[], color: number, width: number, alpha: number) => {
       if (!paths.length || alpha <= 0) return;
       for (const path of paths) this.drawBorderPath(layer, path);
       layer.stroke({ color, width: width / this.zoom, alpha, cap: 'round', join: 'round' });
     };
-    stroke(sea, 0x183f4e, 0.8, 0.22 * smoothstep(4, 12, this.zoom));
+    this.provincePaths = provinces.length + sea.length;
+    stroke(sea, 0x183f4e, 0.8, 0.22 * opacity);
     stroke(coast, 0x263e43, 0.9, 0.48);
-    stroke(provinces, 0x252c22, 1.15, 0.55 * provinceOpacity);
+    stroke(provinces, 0x252c22, 1.15, 0.55 * opacity);
     const tactical = smoothstep(1.8, 8, this.zoom);
     stroke(countries, 0x25332f, 1.3 + 1.1 * tactical, 0.72 + 0.14 * tactical);
     stroke(countries, 0xded1aa, 0.8, 0.78 * tactical);
   }
-  drawOverlay() {
+  drawOverlay(worldChanged = true) {
+    if (worldChanged) {
+      this.visibleIds = this.fog ? visibleProvinceIds(this.world, this.world.player) : undefined;
+      this.cities = this.world.provinces.filter((p) => p.vp > 0);
+    }
     this.overlay.clear();
-    this.unitsLayer.clear();
+    for (const counter of this.counters.values()) counter.graphic.visible = false;
     this.drawBorders();
     this.labelBoxes = [];
-    for (const child of this.labels.removeChildren()) child.destroy();
+    this.labelOccurrences.clear();
+    for (const label of this.labelsCache.values()) label.visible = false;
     const size = Math.min(1 / Math.sqrt(this.zoom), 24 / (7 * this.zoom));
     const viewport = (p: Province) => {
       const [x, y] = this.xy(p);
@@ -638,57 +802,81 @@ export class WarMap {
         this.label(name, x, y, (label.count >= 140 ? 14 : 11) / this.zoom, 0xeee1c4, true, true);
       }
     }
-    for (const p of this.world.provinces) {
-      if (!p.vp || !viewport(p)) continue;
+    for (const p of this.cities) {
+      if (!viewport(p) || (this.zoom < 2.8 && p.vp < 10)) continue;
       const [x, y] = this.xy(p);
       this.overlay.circle(x, y, 1.3 * size).fill(0xffe7ac);
       if (this.zoom > 2.8)
         this.label(p.name, x + 4 / this.zoom, y + 4 / this.scaleY, 7 * size, 0xffeac1, false, true);
     }
-    const visible = this.fog ? visibleProvinceIds(this.world, this.world.player) : null;
-    const groups = new Map<number, Unit[]>();
+    const visible = this.visibleIds;
+    const groups = new Map<string, Unit[]>();
     for (const u of this.world.units) {
       if (u.strength <= 0 || (visible && !visible.has(u.province) && u.tag !== this.world.player))
         continue;
       const p = this.ps.get(u.province);
       if (!p || !viewport(p) || (this.zoom < 0.9 && u.id !== this.unit)) continue;
-      const list = groups.get(u.province) ?? [];
+      const [x, y] = this.xy(p);
+      const key =
+        u.id === this.unit
+          ? 'selected'
+          : mapLod(this.zoom) === 'strategic'
+            ? u.tag +
+              ':' +
+              Math.floor((x * this.zoom) / 36) +
+              ':' +
+              Math.floor((y * this.scaleY) / 36)
+            : String(u.province);
+      const list = groups.get(key) ?? [];
       list.push(u);
-      groups.set(u.province, list);
+      groups.set(key, list);
     }
-    const g = this.unitsLayer;
-    for (const [id, list] of groups) {
-      const p = this.ps.get(id);
-      if (!p) continue;
+    for (const list of groups.values()) {
       const u =
         list.find((u) => u.id === this.unit) ??
         list.find((u) => u.tag === this.world.player && u.kind !== 'hq') ??
         list[0];
+      const p = this.ps.get(u.province);
+      if (!p) continue;
       const [x, y0] = this.xy(p),
         y = y0 - 8 / this.scaleY,
         k = 7 * size;
       const color = this.world.nations[u.tag]?.color ?? 0x999999;
-      g.rect(x - k * 0.8, y - k * 0.5, k * 1.6, k)
-        .fill(color)
-        .stroke({
-          color: u.id === this.unit ? 0xffdc86 : 0x1e2c32,
-          width: (u.id === this.unit ? 2 : 1.1) / this.zoom,
-        });
-      if (u.kind === 'land') {
-        g.moveTo(x - k * 0.6, y - k * 0.35)
-          .lineTo(x + k * 0.6, y + k * 0.35)
-          .moveTo(x + k * 0.6, y - k * 0.35)
-          .lineTo(x - k * 0.6, y + k * 0.35)
-          .stroke({ color: 0x18272c, width: 1.1 / this.zoom });
-      } else if (u.kind === 'hq') {
-        g.rect(x - k * 0.4, y - k * 0.25, k * 0.8, k * 0.5).stroke({
-          color: 0x18272c,
-          width: 1.1 / this.zoom,
-        });
-      } else {
-        g.circle(x, y, k * 0.25).stroke({ color: 0x18272c, width: 1.2 / this.zoom });
+      const pixels = Math.max(5, Math.round(k * this.zoom));
+      const style = [color, u.kind, u.id === this.unit, pixels].join(':');
+      let counter = this.counters.get(u.id);
+      if (!counter) {
+        counter = { graphic: new Graphics(), style: '' };
+        this.counters.set(u.id, counter);
+        this.unitsLayer.addChild(counter.graphic);
       }
-      if (list.length > 1 && this.zoom > 2)
+      const g = counter.graphic;
+      if (counter.style !== style) {
+        counter.style = style;
+        g.clear();
+        g.rect(-pixels * 0.8, -pixels * 0.5, pixels * 1.6, pixels)
+          .fill(color)
+          .stroke({
+            color: u.id === this.unit ? 0xffdc86 : 0x1e2c32,
+            width: u.id === this.unit ? 2 : 1.1,
+          });
+        if (u.kind === 'land') {
+          g.moveTo(-pixels * 0.6, -pixels * 0.35)
+            .lineTo(pixels * 0.6, pixels * 0.35)
+            .moveTo(pixels * 0.6, -pixels * 0.35)
+            .lineTo(-pixels * 0.6, pixels * 0.35)
+            .stroke({ color: 0x18272c, width: 1.1 });
+        } else if (u.kind === 'hq') {
+          g.rect(-pixels * 0.4, -pixels * 0.25, pixels * 0.8, pixels * 0.5).stroke({
+            color: 0x18272c,
+            width: 1.1,
+          });
+        } else g.circle(0, 0, pixels * 0.25).stroke({ color: 0x18272c, width: 1.2 });
+      }
+      g.visible = true;
+      g.position.set(x, y);
+      g.scale.set(1 / this.zoom, 1 / this.scaleY);
+      if (list.length > 1 && this.zoom >= 0.9)
         this.label(String(list.length), x + k * 0.6, y - k * 0.8, 6 * size, 0xffffff);
     }
     const plans = ensurePlans(this.world);
@@ -727,7 +915,7 @@ export class WarMap {
     const p = this.ps.get(this.selected);
     if (p) {
       const [x, y] = this.xy(p);
-      if (this.zoom >= 1.2) {
+      if (provinceOpacity(this.zoom) > 0) {
         for (const path of this.borders.forProvince(p.id)) this.drawBorderPath(this.overlay, path);
         this.overlay.stroke({ color: 0xffd68c, width: 1.6 / this.zoom });
       }
@@ -754,5 +942,24 @@ export class WarMap {
         this.overlay.stroke({ color: 0xf6d783, width: 1.8 / this.zoom });
       }
     }
+    if (this.labelsCache.size > 384) {
+      for (const [key, label] of this.labelsCache) {
+        if (!label.visible) {
+          this.labelsCache.delete(key);
+          label.destroy();
+        }
+        if (this.labelsCache.size <= 384) break;
+      }
+    }
+    if (this.counters.size > 512) {
+      for (const [id, counter] of this.counters) {
+        if (!counter.graphic.visible) {
+          this.counters.delete(id);
+          counter.graphic.destroy();
+        }
+        if (this.counters.size <= 512) break;
+      }
+    }
+    this.requestFrame();
   }
 }

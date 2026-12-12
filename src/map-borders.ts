@@ -30,12 +30,16 @@ export function smoothBorder(points: number[], cell = 0.4): number[] {
     }
     line = next;
   }
-  // Retain meaningful curvature, discard almost-collinear points. Iterative
-  // Douglas-Peucker avoids a deep call stack on long coastlines.
+  return simplifyBorder(line, cell * 0.12);
+}
+
+/** Preserve shared endpoints, simplify internal vertices to a screen-scale tolerance. */
+export function simplifyBorder(line: number[], tolerance: number): number[] {
+  if (line.length <= 4) return line.slice();
   const keep = new Uint8Array(line.length / 2),
     stack = [0, line.length - 2];
   keep[0] = keep[keep.length - 1] = 1;
-  const tolerance = (cell * 0.12) ** 2;
+  const threshold = tolerance * tolerance;
   while (stack.length) {
     const b = stack.pop()!,
       a = stack.pop()!;
@@ -43,7 +47,7 @@ export function smoothBorder(points: number[], cell = 0.4): number[] {
       dy = line[b + 1] - line[a + 1],
       length = dx * dx + dy * dy;
     let far = -1,
-      best = tolerance;
+      best = threshold;
     for (let i = a + 2; i < b; i += 2) {
       const x = line[i] - line[a],
         y = line[i + 1] - line[a + 1];
@@ -59,8 +63,7 @@ export function smoothBorder(points: number[], cell = 0.4): number[] {
       stack.push(a, far, far, b);
     }
   }
-  const curve = line.filter((_, i) => keep[Math.floor(i / 2)]);
-  return curve.length >= 4 ? curve : points.slice();
+  return line.filter((_, i) => keep[Math.floor(i / 2)]);
 }
 
 /** Extract each interface once from the display-oriented ID raster. The raster
