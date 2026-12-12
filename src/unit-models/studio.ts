@@ -347,6 +347,70 @@ async function sheet() {
         render();
     }
 }
+// Diagnostic exports use the same GLB loader and renderer as the studio.
+async function captureReview(key: string) {
+    if (sheetBusy) throw Error('A capture is already in progress');
+    const asset = await cache.load(key);
+    if (!asset) throw Error('Missing ' + key);
+    sheetBusy = true;
+    const previous = current;
+    const oldPosition = camera.position.clone();
+    const oldQuaternion = camera.quaternion.clone();
+    const oldZoom = camera.zoom;
+    const oldBackground = scene.background;
+    const oldFloorColor = floor.material.color.clone();
+    const oldFloorY = floor.position.y;
+    const oldFloorVisible = floor.visible;
+    const model = makeModel(asset, palettes.generic);
+    model.scale.setScalar(2.15 / asset.extent);
+    const images: Record<string, string> = {};
+    if (previous) previous.visible = false;
+    for (const helper of helpers) helper.visible = false;
+    scene.add(model);
+    try {
+        model.updateMatrixWorld(true);
+        setSize(1024, 1024, 3.4);
+        const center = new T.Box3().setFromObject(model).getCenter(new T.Vector3());
+        const views = [
+            ['front', new T.Vector3(3, 2.15, 4)],
+            ['rear', new T.Vector3(-3, 2.1, -4)],
+            ['side', new T.Vector3(4, 0, 0)],
+            ['top', new T.Vector3(0, 5, 0.0001)],
+            ['map', new T.Vector3(0, 5, 2.887)],
+        ] as const;
+        for (const [name, offset] of views) {
+            const map = name === 'map';
+            background(map ? (asset.entry.category === 'naval' ? 'water' : 'terrain') : 'neutral');
+            floor.visible = false;
+            camera.position.copy(center).add(offset);
+            camera.lookAt(center);
+            camera.zoom = map ? ((asset.entry.lod === 1 ? 32 : 54) * 3.4) / (1024 * 2.15) : 1;
+            camera.updateProjectionMatrix();
+            render();
+            images[name] = renderer.domElement.toDataURL('image/png').split(',')[1];
+        }
+        return images;
+    } finally {
+        scene.remove(model);
+        model.traverse((o) => {
+            if (o instanceof T.Mesh) (o.material as T.Material).dispose();
+        });
+        if (previous) previous.visible = true;
+        for (const helper of helpers) helper.visible = true;
+        scene.background = oldBackground;
+        floor.material.color.copy(oldFloorColor);
+        floor.position.y = oldFloorY;
+        floor.visible = oldFloorVisible;
+        camera.position.copy(oldPosition);
+        camera.quaternion.copy(oldQuaternion);
+        camera.zoom = oldZoom;
+        sheetBusy = false;
+        resize();
+    }
+}
+if (new URLSearchParams(location.search).has('review'))
+    Object.assign(window, { captureMiniatureReview: captureReview });
+
 function animate(t: number) {
     if (!playing) return;
     input('phase').value = String((t / 1100) % 1);

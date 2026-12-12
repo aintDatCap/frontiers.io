@@ -1,0 +1,40 @@
+{
+  "key": "cas-lod2",
+  "id": "cas",
+  "category": "air",
+  "lod": 2,
+  "preset": "generic",
+  "palette": "generic",
+  "triangles": 628,
+  "meshes": 2,
+  "materials": 1,
+  "bounds": {
+    "min": [
+      -1.2200000286102295,
+      0.06787218153476715,
+      -0.949999988079071
+    ],
+    "max": [
+      1.2200000286102295,
+      0.5721278190612793,
+      1.0640000104904175
+    ],
+    "size": [
+      2.440000057220459,
+      0.5042556375265121,
+      2.0139999985694885
+    ]
+  },
+  "movingParts": [
+    "prop_0"
+  ],
+  "bytes": 69952,
+  "pivot": [
+    0,
+    0,
+    0
+  ],
+  "seed": 1,
+  "version": 1,
+  "path": "/models/units/cas-lod2.glb"
+}

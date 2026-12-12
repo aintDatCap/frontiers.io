@@ -1,0 +1,40 @@
+{
+  "key": "fighter-lod1",
+  "id": "fighter",
+  "category": "air",
+  "lod": 1,
+  "preset": "generic",
+  "palette": "generic",
+  "triangles": 220,
+  "meshes": 2,
+  "materials": 1,
+  "bounds": {
+    "min": [
+      -1.0399999618530273,
+      0.21777401864528656,
+      -0.925000011920929
+    ],
+    "max": [
+      1.0399999618530273,
+      0.5699999928474426,
+      1.0360000133514404
+    ],
+    "size": [
+      2.0799999237060547,
+      0.35222597420215607,
+      1.9610000252723694
+    ]
+  },
+  "movingParts": [
+    "prop_0"
+  ],
+  "bytes": 25880,
+  "pivot": [
+    0,
+    0,
+    0
+  ],
+  "seed": 1,
+  "version": 1,
+  "path": "/models/units/fighter-lod1.glb"
+}

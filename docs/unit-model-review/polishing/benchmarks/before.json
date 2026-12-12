@@ -1,0 +1,232 @@
+{
+  "url": "http://127.0.0.1:4199/",
+  "driver": "Chrome SwiftShader",
+  "viewport": "1440x900",
+  "results": [
+    {
+      "mode": "miniatures",
+      "idle": {
+        "fps": 60.1,
+        "p95Ms": 16.7,
+        "draws": 0
+      },
+      "pan": {
+        "fps": 16.2,
+        "p95Ms": 83.4,
+        "draws": 788
+      },
+      "initial": {
+        "gl": {
+          "draws": 192,
+          "buffers": 122,
+          "textures": 90,
+          "contexts": 2
+        },
+        "map": {
+          "mapZoom": "31.031",
+          "mapOffsetX": "-21111.030",
+          "mapLod": "tactical",
+          "provinceOpacity": "1.000",
+          "provincePaths": "276",
+          "borderBuilds": "9",
+          "terrainTriangles": "50808",
+          "unitModelLod": "2",
+          "unitModelInstances": "78",
+          "unitModelTriangles": "41874",
+          "unitModelDrawCalls": "10",
+          "unitModelStacks": "13",
+          "unitModelSubmitted": "13",
+          "unitModelSelected": "",
+          "unitModelSelectedHit": "null",
+          "unitModelDomains": "{\"land\":13,\"air\":0,\"naval\":0,\"hq\":0}",
+          "unitModelLoads": "5",
+          "unitModelFallbacks": "0",
+          "terrainRenders": "12",
+          "pixiRenders": "13",
+          "terrainResolution": "1"
+        }
+      },
+      "final": {
+        "gl": {
+          "draws": 999,
+          "buffers": 124,
+          "textures": 91,
+          "contexts": 2
+        },
+        "map": {
+          "mapZoom": "31.031",
+          "mapOffsetX": "-21173.430",
+          "mapLod": "tactical",
+          "provinceOpacity": "1.000",
+          "provincePaths": "275",
+          "borderBuilds": "30",
+          "terrainTriangles": "47262",
+          "unitModelLod": "2",
+          "unitModelInstances": "71",
+          "unitModelTriangles": "38376",
+          "unitModelDrawCalls": "10",
+          "unitModelStacks": "12",
+          "unitModelSubmitted": "12",
+          "unitModelSelected": "",
+          "unitModelSelectedHit": "null",
+          "unitModelDomains": "{\"land\":12,\"air\":0,\"naval\":0,\"hq\":0}",
+          "unitModelLoads": "5",
+          "unitModelFallbacks": "0",
+          "terrainRenders": "53",
+          "pixiRenders": "54",
+          "terrainResolution": "1"
+        }
+      }
+    },
+    {
+      "mode": "counters",
+      "idle": {
+        "fps": 60.1,
+        "p95Ms": 16.7,
+        "draws": 0
+      },
+      "pan": {
+        "fps": 22.1,
+        "p95Ms": 50.1,
+        "draws": 479
+      },
+      "initial": {
+        "gl": {
+          "draws": 1015,
+          "buffers": 124,
+          "textures": 91,
+          "contexts": 2
+        },
+        "map": {
+          "mapZoom": "31.031",
+          "mapOffsetX": "-21111.030",
+          "mapLod": "tactical",
+          "provinceOpacity": "1.000",
+          "provincePaths": "276",
+          "borderBuilds": "31",
+          "terrainTriangles": "8742",
+          "unitModelLod": "0",
+          "unitModelInstances": "0",
+          "unitModelTriangles": "0",
+          "unitModelDrawCalls": "0",
+          "unitModelStacks": "0",
+          "unitModelSubmitted": "0",
+          "unitModelSelected": "",
+          "unitModelSelectedHit": "null",
+          "unitModelDomains": "{\"land\":0,\"air\":0,\"naval\":0,\"hq\":0}",
+          "unitModelLoads": "5",
+          "unitModelFallbacks": "0",
+          "terrainRenders": "55",
+          "pixiRenders": "56",
+          "terrainResolution": "1"
+        }
+      },
+      "final": {
+        "gl": {
+          "draws": 1496,
+          "buffers": 124,
+          "textures": 91,
+          "contexts": 2
+        },
+        "map": {
+          "mapZoom": "31.031",
+          "mapOffsetX": "-21198.630",
+          "mapLod": "tactical",
+          "provinceOpacity": "1.000",
+          "provincePaths": "276",
+          "borderBuilds": "59",
+          "terrainTriangles": "8742",
+          "unitModelLod": "0",
+          "unitModelInstances": "0",
+          "unitModelTriangles": "0",
+          "unitModelDrawCalls": "0",
+          "unitModelStacks": "0",
+          "unitModelSubmitted": "0",
+          "unitModelSelected": "",
+          "unitModelSelectedHit": "null",
+          "unitModelDomains": "{\"land\":0,\"air\":0,\"naval\":0,\"hq\":0}",
+          "unitModelLoads": "5",
+          "unitModelFallbacks": "0",
+          "terrainRenders": "110",
+          "pixiRenders": "112",
+          "terrainResolution": "1"
+        }
+      }
+    },
+    {
+      "mode": "reduced-motion",
+      "idle": {
+        "fps": 60.2,
+        "p95Ms": 16.7,
+        "draws": 0
+      },
+      "pan": {
+        "fps": 17.5,
+        "p95Ms": 66.7,
+        "draws": 763
+      },
+      "initial": {
+        "gl": {
+          "draws": 1549,
+          "buffers": 124,
+          "textures": 91,
+          "contexts": 2
+        },
+        "map": {
+          "mapZoom": "31.031",
+          "mapOffsetX": "-21111.030",
+          "mapLod": "tactical",
+          "provinceOpacity": "1.000",
+          "provincePaths": "276",
+          "borderBuilds": "60",
+          "terrainTriangles": "50424",
+          "unitModelLod": "2",
+          "unitModelInstances": "74",
+          "unitModelTriangles": "41682",
+          "unitModelDrawCalls": "9",
+          "unitModelStacks": "13",
+          "unitModelSubmitted": "13",
+          "unitModelSelected": "",
+          "unitModelSelectedHit": "null",
+          "unitModelDomains": "{\"land\":13,\"air\":0,\"naval\":0,\"hq\":0}",
+          "unitModelLoads": "5",
+          "unitModelFallbacks": "0",
+          "terrainRenders": "113",
+          "pixiRenders": "115",
+          "terrainResolution": "1"
+        }
+      },
+      "final": {
+        "gl": {
+          "draws": 2329,
+          "buffers": 124,
+          "textures": 91,
+          "contexts": 2
+        },
+        "map": {
+          "mapZoom": "31.031",
+          "mapOffsetX": "-21211.080",
+          "mapLod": "tactical",
+          "provinceOpacity": "1.000",
+          "provincePaths": "275",
+          "borderBuilds": "82",
+          "terrainTriangles": "46974",
+          "unitModelLod": "2",
+          "unitModelInstances": "68",
+          "unitModelTriangles": "38232",
+          "unitModelDrawCalls": "9",
+          "unitModelStacks": "12",
+          "unitModelSubmitted": "12",
+          "unitModelSelected": "",
+          "unitModelSelectedHit": "null",
+          "unitModelDomains": "{\"land\":12,\"air\":0,\"naval\":0,\"hq\":0}",
+          "unitModelLoads": "5",
+          "unitModelFallbacks": "0",
+          "terrainRenders": "157",
+          "pixiRenders": "159",
+          "terrainResolution": "1"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+{
+  "key": "medium_armor-lod2",
+  "id": "medium_armor",
+  "category": "land",
+  "lod": 2,
+  "preset": "generic",
+  "palette": "generic",
+  "triangles": 1864,
+  "meshes": 3,
+  "materials": 1,
+  "bounds": {
+    "min": [
+      -0.5649999976158142,
+      0.06599999964237213,
+      -0.875
+    ],
+    "max": [
+      0.5649999976158142,
+      1,
+      1.4524999856948853
+    ],
+    "size": [
+      1.1299999952316284,
+      0.9340000003576279,
+      2.3274999856948853
+    ]
+  },
+  "movingParts": [
+    "track_-1",
+    "track_1"
+  ],
+  "bytes": 204216,
+  "pivot": [
+    0,
+    0,
+    0
+  ],
+  "seed": 1,
+  "version": 1,
+  "path": "/models/units/medium_armor-lod2.glb"
+}

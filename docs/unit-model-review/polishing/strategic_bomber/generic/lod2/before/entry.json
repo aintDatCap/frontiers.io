@@ -1,0 +1,43 @@
+{
+  "key": "strategic_bomber-lod2",
+  "id": "strategic_bomber",
+  "category": "air",
+  "lod": 2,
+  "preset": "generic",
+  "palette": "generic",
+  "triangles": 1304,
+  "meshes": 5,
+  "materials": 1,
+  "bounds": {
+    "min": [
+      -1.9500000476837158,
+      0.05465437099337578,
+      -1.3250000476837158
+    ],
+    "max": [
+      1.9500000476837158,
+      0.576291024684906,
+      1.3250000476837158
+    ],
+    "size": [
+      3.9000000953674316,
+      0.5216366536915302,
+      2.6500000953674316
+    ]
+  },
+  "movingParts": [
+    "prop_0",
+    "prop_1",
+    "prop_2",
+    "prop_3"
+  ],
+  "bytes": 145752,
+  "pivot": [
+    0,
+    0,
+    0
+  ],
+  "seed": 1,
+  "version": 1,
+  "path": "/models/units/strategic_bomber-lod2.glb"
+}

@@ -1,0 +1,41 @@
+{
+  "key": "heavy_armor-lod2",
+  "id": "heavy_armor",
+  "category": "land",
+  "lod": 2,
+  "preset": "generic",
+  "palette": "generic",
+  "triangles": 1864,
+  "meshes": 3,
+  "materials": 1,
+  "bounds": {
+    "min": [
+      -0.6424000263214111,
+      0.06599999964237213,
+      -0.9649999737739563
+    ],
+    "max": [
+      0.6424000263214111,
+      1.2400000095367432,
+      1.6018999814987183
+    ],
+    "size": [
+      1.2848000526428223,
+      1.174000009894371,
+      2.5668999552726746
+    ]
+  },
+  "movingParts": [
+    "track_-1",
+    "track_1"
+  ],
+  "bytes": 204244,
+  "pivot": [
+    0,
+    0,
+    0
+  ],
+  "seed": 1,
+  "version": 1,
+  "path": "/models/units/heavy_armor-lod2.glb"
+}

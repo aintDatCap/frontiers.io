@@ -1,0 +1,41 @@
+{
+  "key": "marine-lod2",
+  "id": "marine",
+  "category": "land",
+  "lod": 2,
+  "preset": "generic",
+  "palette": "generic",
+  "triangles": 1824,
+  "meshes": 3,
+  "materials": 1,
+  "bounds": {
+    "min": [
+      -0.26020288467407227,
+      0.007000000216066837,
+      -0.24510565400123596
+    ],
+    "max": [
+      0.325784832239151,
+      1.090000033378601,
+      0.27185291051864624
+    ],
+    "size": [
+      0.5859877169132233,
+      1.0830000331625342,
+      0.5169585645198822
+    ]
+  },
+  "movingParts": [
+    "leg_0_-1",
+    "leg_0_1"
+  ],
+  "bytes": 200004,
+  "pivot": [
+    0,
+    0,
+    0
+  ],
+  "seed": 1,
+  "version": 1,
+  "path": "/models/units/marine-lod2.glb"
+}

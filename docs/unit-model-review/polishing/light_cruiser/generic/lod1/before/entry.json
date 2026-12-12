@@ -1,0 +1,38 @@
+{
+  "key": "light_cruiser-lod1",
+  "id": "light_cruiser",
+  "category": "naval",
+  "lod": 1,
+  "preset": "generic",
+  "palette": "generic",
+  "triangles": 688,
+  "meshes": 1,
+  "materials": 1,
+  "bounds": {
+    "min": [
+      -0.24500000476837158,
+      -0.0414000004529953,
+      -1.225000023841858
+    ],
+    "max": [
+      0.24500000476837158,
+      0.8299999833106995,
+      1.225000023841858
+    ],
+    "size": [
+      0.49000000953674316,
+      0.8713999837636948,
+      2.450000047683716
+    ]
+  },
+  "movingParts": [],
+  "bytes": 75520,
+  "pivot": [
+    0,
+    0,
+    0
+  ],
+  "seed": 1,
+  "version": 1,
+  "path": "/models/units/light_cruiser-lod1.glb"
+}

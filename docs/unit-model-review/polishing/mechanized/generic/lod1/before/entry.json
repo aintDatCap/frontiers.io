@@ -1,0 +1,38 @@
+{
+  "key": "mechanized-lod1",
+  "id": "mechanized",
+  "category": "land",
+  "lod": 1,
+  "preset": "generic",
+  "palette": "generic",
+  "triangles": 504,
+  "meshes": 1,
+  "materials": 1,
+  "bounds": {
+    "min": [
+      -0.5099999904632568,
+      0.03545517846941948,
+      -0.9300000071525574
+    ],
+    "max": [
+      0.5099999904632568,
+      0.8399999737739563,
+      0.8199999928474426
+    ],
+    "size": [
+      1.0199999809265137,
+      0.8045447953045368,
+      1.75
+    ]
+  },
+  "movingParts": [],
+  "bytes": 55648,
+  "pivot": [
+    0,
+    0,
+    0
+  ],
+  "seed": 1,
+  "version": 1,
+  "path": "/models/units/mechanized-lod1.glb"
+}

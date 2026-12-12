@@ -1,0 +1,38 @@
+{
+  "key": "carrier-lod1",
+  "id": "carrier",
+  "category": "naval",
+  "lod": 1,
+  "preset": "generic",
+  "palette": "generic",
+  "triangles": 352,
+  "meshes": 1,
+  "materials": 1,
+  "bounds": {
+    "min": [
+      -0.4535999894142151,
+      -0.0551999993622303,
+      -1.5750000476837158
+    ],
+    "max": [
+      0.4535999894142151,
+      0.8899999856948853,
+      1.5750000476837158
+    ],
+    "size": [
+      0.9071999788284302,
+      0.9451999850571156,
+      3.1500000953674316
+    ]
+  },
+  "movingParts": [],
+  "bytes": 39224,
+  "pivot": [
+    0,
+    0,
+    0
+  ],
+  "seed": 1,
+  "version": 1,
+  "path": "/models/units/carrier-lod1.glb"
+}
