@@ -8,1060 +8,1344 @@ import { TerrainScene, cameraTilt, projectSurfaceY, unprojectSurfaceY } from './
 import { MapBorders, MAX_MAP_ZOOM, simplifyBorder, type BorderPath } from './map-borders';
 import { mapLod, provinceOpacity, smoothstep } from './map-lod';
 import { MapDiagnostics } from './map-diagnostics';
-import { archetypeFor,paletteFor,presetFor,representative,unitLod } from './unit-models/registry';
+import {
+    archetypeFor,
+    paletteFor,
+    presetFor,
+    representative,
+    unitLod,
+    visibleFormation,
+} from './unit-models/registry';
 import type { Miniature } from './unit-model-layer';
 import { battleDetails } from './military';
 import type { OperationsState } from './operations';
 
-function storedModelPreference(key:string, fallback:boolean){try{const v=localStorage.getItem('frontiers.models.'+key);return v===null?fallback:v==='true';}catch{return fallback;}}
-function saveModelPreference(key:string,value:boolean){try{localStorage.setItem('frontiers.models.'+key,String(value));}catch{/* Storage is optional. */}}
-
+function storedModelPreference(key: string, fallback: boolean) {
+    try {
+        const v = localStorage.getItem('frontiers.models.' + key);
+        return v === null ? fallback : v === 'true';
+    } catch {
+        return fallback;
+    }
+}
+function saveModelPreference(key: string, value: boolean) {
+    try {
+        localStorage.setItem('frontiers.models.' + key, String(value));
+    } catch {
+        /* Storage is optional. */
+    }
+}
 
 export type MapMode =
-  | 'political'
-  | 'terrain'
-  | 'supply'
-  | 'industry'
-  | 'diplomacy'
-  | 'infrastructure'
-  | 'victory'
-  | 'weather';
+    | 'political'
+    | 'terrain'
+    | 'supply'
+    | 'industry'
+    | 'diplomacy'
+    | 'infrastructure'
+    | 'victory'
+    | 'weather';
 const terrain: Record<string, number> = {
-  sea: 0x274556,
-  plains: 0x87916c,
-  forest: 0x4b6a51,
-  mountain: 0x918b7c,
-  urban: 0xb6aaa0,
-  desert: 0xc2ac76,
-  jungle: 0x326b53,
-  marsh: 0x65746a,
+    sea: 0x274556,
+    plains: 0x87916c,
+    forest: 0x4b6a51,
+    mountain: 0x918b7c,
+    urban: 0xb6aaa0,
+    desert: 0xc2ac76,
+    jungle: 0x326b53,
+    marsh: 0x65746a,
 };
 export class WarMap {
-  app = new Application();
-  scene = new Container();
-  overlay = new Graphics();
-  private borderLayer = new Graphics();
-  private strategicBorders = new Graphics();
-  private strategicReady = false;
-  private borderViewKey = '';
-  private borderBuilds = 0;
-  private provincePaths = 0;
-  private frameId = 0;
-  private frameTime = 0;
-  private pixiRenders = 0;
-  private diagnostics?: MapDiagnostics;
-  private miniatureEnabled=storedModelPreference('enabled',true);
-  private modelEffects=storedModelPreference('effects',!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  private modelCandidates: Miniature[]=[];
-  private modelAnimationUntil=0;
-  private modelWorldHour=-1;
-  private modelControls?:HTMLElement;
-  private modelHeadings=new Map<number,number>();
-  private portAnchors=new Map<number,readonly [number,number]|null>();
-  private counterHits:{x:number;y:number;radius:number;province:number;unit:number}[]=[];
-
-  private visibleIds?: Set<number>;
-  private cities: Province[] = [];
-  private labelsCache = new Map<string, Text>();
-  private labelOccurrences = new Map<string, number>();
-  private borders!: MapBorders;
-  labels = new Container();
-  unitsLayer = new Container();
-  private counters = new Map<number, { graphic: Graphics; style: string }>();
-  base!: Sprite;
-  texture!: Texture;
-  canvas = document.createElement('canvas');
-  ctx!: CanvasRenderingContext2D;
-  zoom = 1;
-  ox = 0;
-  oy = 0;
-  mode: MapMode = 'political';
-  world: World;
-  selected = -1;
-  unit = -1;
-  fog = true;
-  onSelect: (p: Province, u?: Unit) => void = () => {};
-  onOrder: (p: Province) => void = () => {};
-  onHover: (p?: Province) => void = () => {};
-  private drag: { x: number; y: number; ox: number; oy: number; moved: boolean } | null = null;
-  private ps: Map<number, Province>;
-  private raster: MapRaster;
-  private pixels!: Int32Array;
-  private image!: ImageData;
-  private terrainScene?: TerrainScene;
-  private resizeObserver?: ResizeObserver;
-  private readonly listeners = new AbortController();
-  private readonly keys = new Set<string>();
-  private zoomTarget = 1;
-  private zoomAnchor = { x: 0, y: 0 };
-  private lastOverlay = 0;
-  private lastPalette = '';
-  private disposed = false;
-  private labelBoxes: { x: number; y: number; w: number; h: number }[] = [];
-  private countryLabels: { p: Province; name: string; tag: string; count: number }[] = [];
-  private countryKey = '';
-  constructor(w: World, raster?: MapRaster) {
-    this.world = w;
-    this.ps = new Map(w.provinces.map((p) => [p.id, p]));
-    this.raster = raster ?? { width: 180, height: 75, ids: w.provinces.map((p) => p.id) };
-  }
-  async init(host: HTMLElement) {
-    await this.app.init({
-      resizeTo: host,
-      autoStart: false,
-      background: 0x172b3a,
-      backgroundAlpha: 0,
-      antialias: true,
-      resolution: Math.min(devicePixelRatio, 2),
-      autoDensity: true,
-      preference: 'webgl',
-    });
-    host.appendChild(this.app.canvas);
-    this.app.canvas.classList.add('tactical-canvas');
-    this.app.canvas.setAttribute('aria-label', 'Interactive world map');
-    this.app.canvas.tabIndex = 0;
-    this.diagnostics = new MapDiagnostics(host);
-    this.canvas.width = Math.min(4096, Math.max(1440, this.raster.width));
-    this.canvas.height = Math.round((this.canvas.width * H) / W);
-    this.ctx = this.canvas.getContext('2d')!;
-    this.image = this.ctx.createImageData(this.canvas.width, this.canvas.height);
-    this.pixels = new Int32Array(this.canvas.width * this.canvas.height);
-    for (let y = 0; y < this.canvas.height; y++) {
-      const sy = Math.min(
-        this.raster.height - 1,
-        Math.floor(((y + 0.5) / this.canvas.height) * this.raster.height),
-      );
-      for (let x = 0; x < this.canvas.width; x++) {
-        const sx = rasterColumn(((x + 0.5) / this.canvas.width) * W, this.raster.width);
-        this.pixels[y * this.canvas.width + x] = this.raster.ids[sy * this.raster.width + sx] ?? -1;
-      }
-    }
-    this.borders = new MapBorders(this.pixels, this.canvas.width, this.canvas.height);
-    this.texture = Texture.from(this.canvas);
-    this.base = new Sprite(this.texture);
-    this.base.width = W;
-    this.base.height = H;
-    this.scene.addChild(
-      this.base,
-      this.strategicBorders,
-      this.borderLayer,
-      this.labels,
-      this.overlay,
-      this.unitsLayer,
+    app = new Application();
+    scene = new Container();
+    overlay = new Graphics();
+    private borderLayer = new Graphics();
+    private strategicBorders = new Graphics();
+    private strategicReady = false;
+    private borderViewKey = '';
+    private borderBuilds = 0;
+    private provincePaths = 0;
+    private frameId = 0;
+    private frameTime = 0;
+    private pixiRenders = 0;
+    private diagnostics?: MapDiagnostics;
+    private miniatureEnabled = storedModelPreference('enabled', true);
+    private modelEffects = storedModelPreference(
+        'effects',
+        !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
     );
-    this.app.stage.addChild(this.scene);
-    try {
-      this.terrainScene = await TerrainScene.create(host, this.canvas, this.world, this.raster, () => this.requestFrame());
-      this.base.visible = false;
-    } catch (error) {
-      // A second WebGL context is optional: preserve gameplay with the 2D map.
-      console.warn('3D terrain unavailable; using flat map', error);
-      host.querySelector('.terrain-canvas')?.remove();
+    private modelCandidates: Miniature[] = [];
+    private modelAnimationUntil = 0;
+    private modelWorldHour = -1;
+    private modelControls?: HTMLElement;
+    private modelHeadings = new Map<number, number>();
+    private portAnchors = new Map<number, readonly [number, number] | null>();
+    private counterHits: {
+        x: number;
+        y: number;
+        radius: number;
+        province: number;
+        unit: number;
+    }[] = [];
+
+    private visibleIds?: Set<number>;
+    private cities: Province[] = [];
+    private labelsCache = new Map<string, Text>();
+    private labelOccurrences = new Map<string, number>();
+    private borders!: MapBorders;
+    labels = new Container();
+    unitsLayer = new Container();
+    private counters = new Map<number, { graphic: Graphics; style: string }>();
+    base!: Sprite;
+    texture!: Texture;
+    canvas = document.createElement('canvas');
+    ctx!: CanvasRenderingContext2D;
+    zoom = 1;
+    ox = 0;
+    oy = 0;
+    mode: MapMode = 'political';
+    world: World;
+    selected = -1;
+    unit = -1;
+    fog = true;
+    onSelect: (p: Province, u?: Unit) => void = () => {};
+    onOrder: (p: Province) => void = () => {};
+    onHover: (p?: Province) => void = () => {};
+    private drag: { x: number; y: number; ox: number; oy: number; moved: boolean } | null = null;
+    private ps: Map<number, Province>;
+    private raster: MapRaster;
+    private pixels!: Int32Array;
+    private image!: ImageData;
+    private terrainScene?: TerrainScene;
+    private resizeObserver?: ResizeObserver;
+    private readonly listeners = new AbortController();
+    private readonly keys = new Set<string>();
+    private zoomTarget = 1;
+    private zoomAnchor = { x: 0, y: 0 };
+    private lastOverlay = 0;
+    private lastPalette = '';
+    private disposed = false;
+    private labelBoxes: { x: number; y: number; w: number; h: number }[] = [];
+    private countryLabels: { p: Province; name: string; tag: string; count: number }[] = [];
+    private countryKey = '';
+    constructor(w: World, raster?: MapRaster) {
+        this.world = w;
+        this.ps = new Map(w.provinces.map((p) => [p.id, p]));
+        this.raster = raster ?? { width: 180, height: 75, ids: w.provinces.map((p) => p.id) };
     }
-    this.installModelControls(host);
-    this.resizeObserver = new ResizeObserver(() => this.app.queueResize());
-    this.resizeObserver.observe(host);
-    this.app.renderer.on('resize', () => {
-      if (!this.disposed) {
+    async init(host: HTMLElement) {
+        await this.app.init({
+            resizeTo: host,
+            autoStart: false,
+            background: 0x172b3a,
+            backgroundAlpha: 0,
+            antialias: true,
+            resolution: Math.min(devicePixelRatio, 2),
+            autoDensity: true,
+            preference: 'webgl',
+        });
+        host.appendChild(this.app.canvas);
+        this.app.canvas.classList.add('tactical-canvas');
+        this.app.canvas.setAttribute('aria-label', 'Interactive world map');
+        this.app.canvas.tabIndex = 0;
+        this.diagnostics = new MapDiagnostics(host);
+        this.canvas.width = Math.min(4096, Math.max(1440, this.raster.width));
+        this.canvas.height = Math.round((this.canvas.width * H) / W);
+        this.ctx = this.canvas.getContext('2d')!;
+        this.image = this.ctx.createImageData(this.canvas.width, this.canvas.height);
+        this.pixels = new Int32Array(this.canvas.width * this.canvas.height);
+        for (let y = 0; y < this.canvas.height; y++) {
+            const sy = Math.min(
+                this.raster.height - 1,
+                Math.floor(((y + 0.5) / this.canvas.height) * this.raster.height),
+            );
+            for (let x = 0; x < this.canvas.width; x++) {
+                const sx = rasterColumn(((x + 0.5) / this.canvas.width) * W, this.raster.width);
+                this.pixels[y * this.canvas.width + x] =
+                    this.raster.ids[sy * this.raster.width + sx] ?? -1;
+            }
+        }
+        this.borders = new MapBorders(this.pixels, this.canvas.width, this.canvas.height);
+        this.texture = Texture.from(this.canvas);
+        this.base = new Sprite(this.texture);
+        this.base.width = W;
+        this.base.height = H;
+        this.scene.addChild(
+            this.base,
+            this.strategicBorders,
+            this.borderLayer,
+            this.labels,
+            this.overlay,
+            this.unitsLayer,
+        );
+        this.app.stage.addChild(this.scene);
+        try {
+            this.terrainScene = await TerrainScene.create(
+                host,
+                this.canvas,
+                this.world,
+                this.raster,
+                () => this.requestFrame(),
+            );
+            this.base.visible = false;
+        } catch (error) {
+            // A second WebGL context is optional: preserve gameplay with the 2D map.
+            console.warn('3D terrain unavailable; using flat map', error);
+            host.querySelector('.terrain-canvas')?.remove();
+        }
+        this.installModelControls(host);
+        this.resizeObserver = new ResizeObserver(() => this.app.queueResize());
+        this.resizeObserver.observe(host);
+        this.app.renderer.on('resize', () => {
+            if (!this.disposed) {
+                this.transform();
+                this.drawOverlay();
+            }
+        });
+        this.redraw();
+        this.focus(this.world.nations[this.world.player].capital, 3.8);
+        const el = this.app.canvas;
+        const signal = this.listeners.signal;
+        el.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
+        el.addEventListener(
+            'pointerdown',
+            (e) => {
+                if (e.button === 0 || e.button === 1) {
+                    e.preventDefault();
+                    el.focus({ preventScroll: true });
+                    el.setPointerCapture(e.pointerId);
+                    this.zoomTarget = this.zoom;
+                    this.requestFrame();
+                    this.drag = {
+                        x: e.offsetX,
+                        y: e.offsetY,
+                        ox: this.ox,
+                        oy: this.oy,
+                        moved: e.button === 1,
+                    };
+                }
+            },
+            { signal },
+        );
+        el.addEventListener(
+            'pointermove',
+            (e) => {
+                if (this.drag) {
+                    const d = this.drag,
+                        dx = e.offsetX - d.x,
+                        dy = e.offsetY - d.y;
+                    if (Math.abs(dx) + Math.abs(dy) > 4) d.moved = true;
+                    if (d.moved) {
+                        this.ox = d.ox + dx;
+                        this.oy = d.oy + dy;
+                        this.transform();
+                        this.refreshOverlay();
+                        return;
+                    }
+                }
+                this.onHover(this.pick(e.offsetX, e.offsetY));
+            },
+            { signal },
+        );
+        el.addEventListener('pointerleave', () => this.onHover(), { signal });
+        el.addEventListener(
+            'pointercancel',
+            () => {
+                this.drag = null;
+                this.drawOverlay();
+            },
+            { signal },
+        );
+        el.addEventListener(
+            'pointerup',
+            (e) => {
+                const hit =
+                    e.button === 0
+                        ? this.counterHits.find(
+                              (h) =>
+                                  Math.hypot(
+                                      e.offsetX - (h.x * this.zoom + this.ox),
+                                      e.offsetY - (h.y * this.scaleY + this.oy),
+                                  ) <= h.radius,
+                          )
+                        : undefined;
+                const miniature =
+                    e.button === 0 && !hit
+                        ? this.terrainScene?.modelHit(e.offsetX, e.offsetY)
+                        : undefined;
+                const target = hit ? { provinceId: hit.province, unitId: hit.unit } : miniature;
+                const p = target ? this.ps.get(target.provinceId) : this.pick(e.offsetX, e.offsetY);
+                if (e.button === 2 && p) {
+                    this.onOrder(p);
+                    return;
+                }
+                if (e.button !== 0 && e.button !== 1) return;
+                const moved = this.drag?.moved;
+                this.drag = null;
+                if (moved) {
+                    this.drawOverlay();
+                    return;
+                }
+                if (e.button === 0 && p) {
+                    const visible =
+                        !this.fog || visibleProvinceIds(this.world, this.world.player).has(p.id);
+                    const stack = this.world.units.filter(
+                        (u) => u.province === p.id && (visible || u.tag === this.world.player),
+                    );
+                    const own =
+                        stack.find((u) => u.tag === this.world.player && u.kind !== 'hq') ??
+                        stack.find((u) => u.tag === this.world.player);
+                    this.onSelect(
+                        p,
+                        stack.find((u) => u.id === target?.unitId && u.strength > 0) ??
+                            own ??
+                            stack[0],
+                    );
+                }
+            },
+            { signal },
+        );
+        el.addEventListener(
+            'wheel',
+            (e) => {
+                e.preventDefault();
+                this.zoomAnchor = { x: e.offsetX, y: e.offsetY };
+                this.zoomTarget = this.clampZoom(this.zoomTarget * Math.exp(-e.deltaY * 0.0015));
+                this.requestFrame();
+            },
+            { passive: false, signal },
+        );
+        const navigationKeys = new Set([
+            'arrowleft',
+            'arrowright',
+            'arrowup',
+            'arrowdown',
+            'w',
+            'a',
+            's',
+            'd',
+        ]);
+        window.addEventListener(
+            'keydown',
+            (e) => {
+                if (e.key === 'F3') {
+                    e.preventDefault();
+                    if (!e.repeat) {
+                        this.diagnostics?.toggle();
+                        this.requestFrame();
+                    }
+                    return;
+                }
+                const key = e.key.toLowerCase();
+                if (
+                    !navigationKeys.has(key) ||
+                    e.ctrlKey ||
+                    e.altKey ||
+                    e.metaKey ||
+                    document.activeElement?.matches('input,textarea,select,[contenteditable=true]')
+                )
+                    return;
+                e.preventDefault();
+                this.keys.add(key);
+                this.requestFrame();
+            },
+            { signal },
+        );
+        window.addEventListener(
+            'keyup',
+            (e) => {
+                if (this.keys.delete(e.key.toLowerCase()) && !this.keys.size)
+                    this.refreshOverlay(true);
+            },
+            { signal },
+        );
+        window.addEventListener(
+            'blur',
+            () => {
+                if (this.keys.size) {
+                    this.keys.clear();
+                    this.refreshOverlay(true);
+                }
+            },
+            { signal },
+        );
+        // Pixi's automatic ticker stays stopped. Draw once per invalidated frame.
+        this.requestFrame();
+    }
+    private installModelControls(host: HTMLElement) {
+        const panel = document.createElement('div');
+        panel.className = 'unit-model-controls';
+        Object.assign(panel.style, {
+            position: 'absolute',
+            top: '48px',
+            left: '10px',
+            zIndex: '5',
+            display: 'flex',
+            gap: '8px',
+            alignItems: 'center',
+            padding: '5px 8px',
+            background: 'rgba(15,27,34,.88)',
+            border: '1px solid #53676b',
+            borderRadius: '4px',
+            fontSize: '11px',
+            color: '#dbe9df',
+        });
+        const control = (
+            name: string,
+            id: string,
+            value: boolean,
+            change: (value: boolean) => void,
+        ) => {
+            const label = document.createElement('label'),
+                input = document.createElement('input');
+            input.type = 'checkbox';
+            input.id = id;
+            input.checked = value;
+            Object.assign(input.style, {
+                display: 'inline-block',
+                width: '13px',
+                height: '13px',
+                padding: '0',
+                margin: '0',
+                verticalAlign: 'middle',
+                accentColor: '#c6ad7d',
+            });
+            label.style.whiteSpace = 'nowrap';
+            label.append(input, document.createTextNode(' ' + name));
+            panel.append(label);
+            input.addEventListener('change', () => change(input.checked), {
+                signal: this.listeners.signal,
+            });
+            return input;
+        };
+        const mini = control('Miniatures', 'unit-miniatures', this.miniatureEnabled, (v) => {
+            this.miniatureEnabled = v;
+            saveModelPreference('enabled', v);
+            this.modelAnimationUntil = 0;
+            this.drawOverlay();
+        });
+        const effects = control('Effects', 'unit-effects', this.modelEffects, (v) => {
+            this.modelEffects = v;
+            saveModelPreference('effects', v);
+            this.modelAnimationUntil = 0;
+            this.requestFrame();
+        });
+        if (!this.terrainScene) {
+            mini.disabled = true;
+            effects.disabled = true;
+            panel.title = '3D terrain unavailable; NATO counters remain enabled';
+        }
+        host.append(panel);
+        this.modelControls = panel;
+    }
+    private portAnchor(p: Province): readonly [number, number] | undefined {
+        if (p.terrain === 'sea') return [mapX(p.x), mapY(p.y)];
+        // Largest operative footprint: 32 px at 8×, radius ~2 map units.
+        // Require surrounding open water, not merely a water cell under the pivot.
+        const water = (a: number, b: number) => {
+            if (b < 0 || b >= H) return false;
+            a = ((a % W) + W) % W;
+            const row = Math.min(this.raster.height - 1, Math.floor((b / H) * this.raster.height));
+            const cell =
+                this.raster.ids[row * this.raster.width + rasterColumn(a, this.raster.width)];
+            return (
+                this.ps.get(cell)?.terrain === 'sea' &&
+                (this.terrainScene?.heightAt(a, b, 48) ?? 0) < 0.05
+            );
+        };
+        const level = unitLod(this.zoom);
+        const clearance = level === 2 ? 1.4 : 2.1;
+        const cacheKey = p.id * 3 + level;
+        const open = (a: number, b: number) =>
+            water(a, b) &&
+            Array.from({ length: 8 }, (_, i) => (i * Math.PI) / 4).every((t) =>
+                water(a + clearance * Math.cos(t), b + clearance * Math.sin(t)),
+            );
+        if (!p.port) return undefined;
+        if (this.portAnchors.has(cacheKey)) return this.portAnchors.get(cacheKey) ?? undefined;
+        const x = mapX(p.x),
+            y = mapY(p.y);
+        const neighbors = p.neighbors
+            .map((id) => this.ps.get(id))
+            .filter((q): q is Province => q?.terrain === 'sea')
+            .sort(
+                (a, b) =>
+                    Math.hypot(mapX(a.x) - x, mapY(a.y) - y) -
+                    Math.hypot(mapX(b.x) - x, mapY(b.y) - y),
+            );
+        for (const sea of neighbors) {
+            let dx = mapX(sea.x) - x;
+            if (Math.abs(dx) > W / 2) dx -= Math.sign(dx) * W;
+            const dy = mapY(sea.y) - y;
+            const steps = Math.max(16, Math.min(200, Math.ceil(Math.hypot(dx, dy) * 4)));
+            for (let i = 1; i <= steps; i++) {
+                const a = (((x + (dx * i) / steps) % W) + W) % W,
+                    b = y + (dy * i) / steps;
+                if (b < 0 || b >= H) continue;
+                if (open(a, b)) {
+                    const result = [a, b] as const;
+                    this.portAnchors.set(cacheKey, result);
+                    return result;
+                }
+            }
+        }
+        // Coastal raster centroids may lie across a narrow inlet. Search nearby sea
+        // in increasing radius and cache the nearest valid water footprint.
+        for (let radius = 1; radius <= 12; radius += 0.5) {
+            const samples = Math.ceil(radius * 12);
+            for (let i = 0; i < samples; i++) {
+                const angle = (i * Math.PI * 2) / samples,
+                    a = (((x + radius * Math.cos(angle)) % W) + W) % W,
+                    b = y + radius * Math.sin(angle);
+                if (open(a, b)) {
+                    const result = [a, b] as const;
+                    this.portAnchors.set(cacheKey, result);
+                    return result;
+                }
+            }
+        }
+        this.portAnchors.set(cacheKey, null);
+        return undefined;
+    }
+    private miniature(
+        u: Unit,
+        p: Province,
+        combat: boolean,
+        missionTarget: number | undefined,
+        mission: boolean,
+    ): Miniature | undefined {
+        const point = u.kind === 'naval' ? this.portAnchor(p) : ([mapX(p.x), mapY(p.y)] as const);
+        if (!point) return;
+        const [x, y] = point,
+            target = this.ps.get(u.order[0] ?? missionTarget ?? -1);
+        let heading = this.modelHeadings.get(u.id) ?? ((u.id * 0.61803398875) % 1) * Math.PI * 2;
+        if (target) {
+            let dx = mapX(target.x) - x;
+            if (Math.abs(dx) > W / 2) dx -= Math.sign(dx) * W;
+            const dy = mapY(target.y) - y;
+            if (Math.hypot(dx, dy) > 0.001) heading = Math.atan2(dx, dy);
+        }
+        this.modelHeadings.set(u.id, heading);
+        const moving =
+            ((u.progress > 0 && u.order.length > 0) || mission) &&
+            u.organization > 0 &&
+            u.supply > 0;
+        return {
+            unitId: u.id,
+            provinceId: p.id,
+            id: archetypeFor(u, this.world.nations[u.tag]?.industry?.models),
+            kind: u.kind,
+            x,
+            y,
+            heading,
+            palette: paletteFor(u.tag),
+            preset: presetFor(u.tag),
+            selected: u.id === this.unit,
+            organization: u.organization,
+            reserve: !!u.reserve,
+            pose: combat ? 'combat' : moving ? 'move' : 'idle',
+        };
+    }
+    private get tilt() {
+        return this.terrainScene ? cameraTilt(this.zoom) : 0;
+    }
+    private get scaleY() {
+        return this.zoom * Math.cos(this.tilt);
+    }
+    private clampZoom(z: number) {
+        const fit = Math.min(this.app.screen.width / W, this.app.screen.height / H);
+        return Math.max(Math.max(fit, 0.08), Math.min(MAX_MAP_ZOOM, z));
+    }
+    private refreshOverlay(force = false) {
+        const now = performance.now();
+        if (force || now - this.lastOverlay >= 85) {
+            this.lastOverlay = now;
+            this.drawOverlay(false);
+        }
+    }
+    private moveCamera(ms: number) {
+        if (this.disposed) return;
+        let moved = false;
+        const oldLod = mapLod(this.zoom),
+            oldBorders = provinceOpacity(this.zoom) > 0,
+            oldUnits = unitLod(this.zoom);
+        if (Math.abs(this.zoomTarget - this.zoom) > 0.001) {
+            const difference = this.zoomTarget - this.zoom;
+            const z =
+                Math.abs(difference) < 0.012
+                    ? this.zoomTarget
+                    : this.zoom + difference * (1 - Math.exp(-ms / 75));
+            this.zoomAround(z, this.zoomAnchor.x, this.zoomAnchor.y);
+            moved = true;
+        }
+        const left = this.keys.has('arrowleft') || this.keys.has('a');
+        const right = this.keys.has('arrowright') || this.keys.has('d');
+        const up = this.keys.has('arrowup') || this.keys.has('w');
+        const down = this.keys.has('arrowdown') || this.keys.has('s');
+        if (left || right || up || down) {
+            const dx = Number(left) - Number(right),
+                dy = Number(up) - Number(down);
+            const distance = (ms * 0.75) / (dx && dy ? Math.SQRT2 : 1);
+            this.ox += dx * distance;
+            this.oy += dy * distance;
+            moved = true;
+        }
+        if (moved) {
+            this.transform();
+            this.refreshOverlay(
+                oldLod !== mapLod(this.zoom) ||
+                    oldUnits !== unitLod(this.zoom) ||
+                    oldBorders !== provinceOpacity(this.zoom) > 0 ||
+                    (Math.abs(this.zoomTarget - this.zoom) < 0.001 && !this.keys.size),
+            );
+        }
+    }
+    private projectedY(x: number, y: number) {
+        return projectSurfaceY(y, this.terrainScene?.heightAt(x, y, this.zoom) ?? 0, this.tilt);
+    }
+    private groundPoint(x: number, y: number) {
+        const gx = (x - this.ox) / this.zoom,
+            gy = (y - this.oy) / this.scaleY;
+        return [
+            gx,
+            this.terrainScene
+                ? unprojectSurfaceY(gx, gy, this.tilt, (a, b) =>
+                      this.terrainScene!.heightAt(a, b, this.zoom),
+                  )
+                : gy,
+        ] as const;
+    }
+    private zoomAround(z: number, x: number, y: number) {
+        const [gx, gy] = this.groundPoint(x, y);
+        this.zoom = this.clampZoom(z);
+        this.ox = x - gx * this.zoom;
+        this.oy = y - this.projectedY(gx, gy) * this.scaleY;
+    }
+    xy(p: Province) {
+        const x = mapX(p.x),
+            y = mapY(p.y);
+        return [x, this.projectedY(x, y)] as const;
+    }
+    pick(x: number, y: number) {
+        const [gx, gy] = this.groundPoint(x, y);
+        if (gx < 0 || gx >= W || gy < 0 || gy >= H) return;
+        // A resampled imported raster may contain provinces too small for the
+        // display texture; retain its full-resolution picking in that case.
+        if (this.raster.width !== this.canvas.width || this.raster.height !== this.canvas.height) {
+            const col = rasterColumn(gx, this.raster.width);
+            const row = Math.floor((gy / H) * this.raster.height);
+            return this.ps.get(this.raster.ids[row * this.raster.width + col]);
+        }
+        return this.ps.get(this.borders.pick(gx, gy));
+    }
+    focus(id: number, z = this.zoom) {
+        const p = this.ps.get(id);
+        if (!p) return;
+        this.zoom = this.clampZoom(z);
+        this.zoomTarget = this.zoom;
+        const [x, y] = this.xy(p);
+        this.ox = this.app.screen.width / 2 - x * this.zoom;
+        this.oy = this.app.screen.height / 2 - y * this.scaleY;
         this.transform();
         this.drawOverlay();
-      }
-    });
-    this.redraw();
-    this.focus(this.world.nations[this.world.player].capital, 3.8);
-    const el = this.app.canvas;
-    const signal = this.listeners.signal;
-    el.addEventListener('contextmenu', (e) => e.preventDefault(), { signal });
-    el.addEventListener(
-      'pointerdown',
-      (e) => {
-        if (e.button === 0 || e.button === 1) {
-          e.preventDefault();
-          el.focus({ preventScroll: true });
-          el.setPointerCapture(e.pointerId);
-          this.zoomTarget = this.zoom;
-          this.requestFrame();
-          this.drag = {
-            x: e.offsetX,
-            y: e.offsetY,
+    }
+    zoomBy(factor: number) {
+        this.zoomAnchor = { x: this.app.screen.width / 2, y: this.app.screen.height / 2 };
+        this.zoomTarget = this.clampZoom(this.zoomTarget * factor);
+        this.requestFrame();
+    }
+    worldView() {
+        this.zoom = Math.min(this.app.screen.width / W, this.app.screen.height / H);
+        this.zoomTarget = this.zoom;
+        this.ox = (this.app.screen.width - W * this.zoom) / 2;
+        this.oy = (this.app.screen.height - H * this.scaleY) / 2;
+        this.transform();
+        this.drawOverlay();
+    }
+    private renderTerrain(moving = false, now = 0) {
+        this.app.canvas.dataset.mapZoom = this.zoom.toFixed(3);
+        this.app.canvas.dataset.mapOffsetX = this.ox.toFixed(3);
+        const phase =
+            this.modelEffects &&
+            this.miniatureEnabled &&
+            this.zoom >= 8 &&
+            (moving || now < this.modelAnimationUntil)
+                ? now / 1000
+                : this.world.hour * 0.2;
+        this.terrainScene?.setModels(this.modelCandidates, {
+            width: this.app.screen.width,
+            height: this.app.screen.height,
+            zoom: this.zoom,
             ox: this.ox,
             oy: this.oy,
-            moved: e.button === 1,
-          };
-        }
-      },
-      { signal },
-    );
-    el.addEventListener(
-      'pointermove',
-      (e) => {
-        if (this.drag) {
-          const d = this.drag,
-            dx = e.offsetX - d.x,
-            dy = e.offsetY - d.y;
-          if (Math.abs(dx) + Math.abs(dy) > 4) d.moved = true;
-          if (d.moved) {
-            this.ox = d.ox + dx;
-            this.oy = d.oy + dy;
-            this.transform();
-            this.refreshOverlay();
-            return;
-          }
-        }
-        this.onHover(this.pick(e.offsetX, e.offsetY));
-      },
-      { signal },
-    );
-    el.addEventListener('pointerleave', () => this.onHover(), { signal });
-    el.addEventListener(
-      'pointercancel',
-      () => {
-        this.drag = null;
-        this.drawOverlay();
-      },
-      { signal },
-    );
-    el.addEventListener(
-      'pointerup',
-      (e) => {
-        const hit = e.button===0 ? this.counterHits.find(h=>Math.hypot(e.offsetX-(h.x*this.zoom+this.ox),e.offsetY-(h.y*this.scaleY+this.oy))<=h.radius) : undefined;
-        const miniature = e.button===0&&!hit ? this.terrainScene?.modelHit(e.offsetX,e.offsetY) : undefined;
-        const target = hit ? {provinceId:hit.province,unitId:hit.unit} : miniature;
-        const p = target ? this.ps.get(target.provinceId) : this.pick(e.offsetX, e.offsetY);
-        if (e.button === 2 && p) {
-          this.onOrder(p);
-          return;
-        }
-        if (e.button !== 0 && e.button !== 1) return;
-        const moved = this.drag?.moved;
-        this.drag = null;
-        if (moved) {
-          this.drawOverlay();
-          return;
-        }
-        if (e.button === 0 && p) {
-          const visible = !this.fog || visibleProvinceIds(this.world, this.world.player).has(p.id);
-          const stack = this.world.units.filter(
-            (u) => u.province === p.id && (visible || u.tag === this.world.player),
-          );
-          const own =
-            stack.find((u) => u.tag === this.world.player && u.kind !== 'hq') ??
-            stack.find((u) => u.tag === this.world.player);
-          this.onSelect(p, stack.find(u=>u.id===target?.unitId&&u.strength>0) ?? own ?? stack[0]);
-        }
-      },
-      { signal },
-    );
-    el.addEventListener(
-      'wheel',
-      (e) => {
-        e.preventDefault();
-        this.zoomAnchor = { x: e.offsetX, y: e.offsetY };
-        this.zoomTarget = this.clampZoom(this.zoomTarget * Math.exp(-e.deltaY * 0.0015));
-        this.requestFrame();
-      },
-      { passive: false, signal },
-    );
-    const navigationKeys = new Set([
-      'arrowleft',
-      'arrowright',
-      'arrowup',
-      'arrowdown',
-      'w',
-      'a',
-      's',
-      'd',
-    ]);
-    window.addEventListener(
-      'keydown',
-      (e) => {
-        if (e.key === 'F3') {
-          e.preventDefault();
-          if (!e.repeat) {
-            this.diagnostics?.toggle();
-            this.requestFrame();
-          }
-          return;
-        }
-        const key = e.key.toLowerCase();
-        if (
-          !navigationKeys.has(key) ||
-          e.ctrlKey ||
-          e.altKey ||
-          e.metaKey ||
-          document.activeElement?.matches('input,textarea,select,[contenteditable=true]')
-        )
-          return;
-        e.preventDefault();
-        this.keys.add(key);
-        this.requestFrame();
-      },
-      { signal },
-    );
-    window.addEventListener(
-      'keyup',
-      (e) => {
-        if (this.keys.delete(e.key.toLowerCase()) && !this.keys.size) this.refreshOverlay(true);
-      },
-      { signal },
-    );
-    window.addEventListener(
-      'blur',
-      () => {
-        if (this.keys.size) {
-          this.keys.clear();
-          this.refreshOverlay(true);
-        }
-      },
-      { signal },
-    );
-    // Pixi's automatic ticker stays stopped. Draw once per invalidated frame.
-    this.requestFrame();
-  }
-  private installModelControls(host:HTMLElement){
-    const panel=document.createElement('div');panel.className='unit-model-controls';
-    Object.assign(panel.style,{position:'absolute',top:'48px',left:'10px',zIndex:'5',display:'flex',gap:'8px',alignItems:'center',padding:'5px 8px',background:'rgba(15,27,34,.88)',border:'1px solid #53676b',borderRadius:'4px',fontSize:'11px',color:'#dbe9df'});
-    const control=(name:string,id:string,value:boolean,change:(value:boolean)=>void)=>{
-      const label=document.createElement('label'),input=document.createElement('input');
-      input.type='checkbox';input.id=id;input.checked=value;input.style.verticalAlign='middle';
-      label.append(input,document.createTextNode(' '+name));panel.append(label);
-      input.addEventListener('change',()=>change(input.checked),{signal:this.listeners.signal});
-      return input;
-    };
-    const mini=control('Miniatures','unit-miniatures',this.miniatureEnabled,v=>{
-      this.miniatureEnabled=v;saveModelPreference('enabled',v);this.modelAnimationUntil=0;this.drawOverlay();
-    });
-    const effects=control('Effects','unit-effects',this.modelEffects,v=>{
-      this.modelEffects=v;saveModelPreference('effects',v);this.modelAnimationUntil=0;this.requestFrame();
-    });
-    if(!this.terrainScene){mini.disabled=true;effects.disabled=true;panel.title='3D terrain unavailable; NATO counters remain enabled';}
-    host.append(panel);this.modelControls=panel;
-  }
-  private portAnchor(p:Province):readonly [number,number]|undefined {
-    if(p.terrain==='sea')return [mapX(p.x),mapY(p.y)];
-    if(!p.port)return undefined;
-    if(this.portAnchors.has(p.id))return this.portAnchors.get(p.id)??undefined;
-    const x=mapX(p.x),y=mapY(p.y);
-    const neighbors=p.neighbors.map(id=>this.ps.get(id)).filter((q):q is Province=>q?.terrain==='sea').sort((a,b)=>Math.hypot(mapX(a.x)-x,mapY(a.y)-y)-Math.hypot(mapX(b.x)-x,mapY(b.y)-y));
-    for(const sea of neighbors){
-      let dx=mapX(sea.x)-x;if(Math.abs(dx)>W/2)dx-=Math.sign(dx)*W;
-      const dy=mapY(sea.y)-y;
-      const steps=Math.max(16,Math.min(200,Math.ceil(Math.hypot(dx,dy)*4)));
-      for(let i=1;i<=steps;i++){
-        const a=((x+dx*i/steps)%W+W)%W,b=y+dy*i/steps;
-        if(b<0||b>=H)continue;
-        const row=Math.min(this.raster.height-1,Math.floor(b/H*this.raster.height));
-        const cell=this.raster.ids[row*this.raster.width+rasterColumn(a,this.raster.width)];
-        if(this.ps.get(cell)?.terrain==='sea'&&(this.terrainScene?.heightAt(a,b,this.zoom)??0)<.05){
-          const result=[a,b] as const;this.portAnchors.set(p.id,result);return result;
-        }
-      }
-    }
-    this.portAnchors.set(p.id,null);return undefined;
-  }
-  private miniature(u:Unit,p:Province,combat:boolean,missionTarget:number|undefined,mission:boolean):Miniature|undefined {
-    const point=u.kind==='naval'?this.portAnchor(p):[mapX(p.x),mapY(p.y)] as const;
-    if(!point)return;
-    const [x,y]=point,target=this.ps.get(u.order[0]??missionTarget??-1);
-    let heading=this.modelHeadings.get(u.id)??((u.id*0.61803398875)%1)*Math.PI*2;
-    if(target){
-      let dx=mapX(target.x)-x;if(Math.abs(dx)>W/2)dx-=Math.sign(dx)*W;
-      const dy=mapY(target.y)-y;
-      if(Math.hypot(dx,dy)>.001)heading=Math.atan2(dx,dy);
-    }
-    this.modelHeadings.set(u.id,heading);
-    const moving=(u.progress>0&&u.order.length>0||mission)&&u.organization>0&&u.supply>0;
-    return {unitId:u.id,provinceId:p.id,id:archetypeFor(u),kind:u.kind,x,y,heading,palette:paletteFor(u.tag),preset:presetFor(u.tag),selected:u.id===this.unit,organization:u.organization,reserve:!!u.reserve,pose:combat?'combat':moving?'move':'idle'};
-  }
-  private get tilt() {
-    return this.terrainScene ? cameraTilt(this.zoom) : 0;
-  }
-  private get scaleY() {
-    return this.zoom * Math.cos(this.tilt);
-  }
-  private clampZoom(z: number) {
-    const fit = Math.min(this.app.screen.width / W, this.app.screen.height / H);
-    return Math.max(Math.max(fit, 0.08), Math.min(MAX_MAP_ZOOM, z));
-  }
-  private refreshOverlay(force = false) {
-    const now = performance.now();
-    if (force || now - this.lastOverlay >= 85) {
-      this.lastOverlay = now;
-      this.drawOverlay(false);
-    }
-  }
-  private moveCamera(ms: number) {
-    if (this.disposed) return;
-    let moved = false;
-    const oldLod = mapLod(this.zoom),
-      oldBorders = provinceOpacity(this.zoom) > 0, oldUnits = unitLod(this.zoom);
-    if (Math.abs(this.zoomTarget - this.zoom) > 0.001) {
-      const difference = this.zoomTarget - this.zoom;
-      const z =
-        Math.abs(difference) < 0.012
-          ? this.zoomTarget
-          : this.zoom + difference * (1 - Math.exp(-ms / 75));
-      this.zoomAround(z, this.zoomAnchor.x, this.zoomAnchor.y);
-      moved = true;
-    }
-    const left = this.keys.has('arrowleft') || this.keys.has('a');
-    const right = this.keys.has('arrowright') || this.keys.has('d');
-    const up = this.keys.has('arrowup') || this.keys.has('w');
-    const down = this.keys.has('arrowdown') || this.keys.has('s');
-    if (left || right || up || down) {
-      const dx = Number(left) - Number(right),
-        dy = Number(up) - Number(down);
-      const distance = (ms * 0.75) / (dx && dy ? Math.SQRT2 : 1);
-      this.ox += dx * distance;
-      this.oy += dy * distance;
-      moved = true;
-    }
-    if (moved) {
-      this.transform();
-      this.refreshOverlay(
-        oldLod !== mapLod(this.zoom) || oldUnits!==unitLod(this.zoom) ||
-          oldBorders !== provinceOpacity(this.zoom) > 0 ||
-          (Math.abs(this.zoomTarget - this.zoom) < 0.001 && !this.keys.size),
-      );
-    }
-  }
-  private projectedY(x: number, y: number) {
-    return projectSurfaceY(y, this.terrainScene?.heightAt(x, y, this.zoom) ?? 0, this.tilt);
-  }
-  private groundPoint(x: number, y: number) {
-    const gx = (x - this.ox) / this.zoom,
-      gy = (y - this.oy) / this.scaleY;
-    return [
-      gx,
-      this.terrainScene
-        ? unprojectSurfaceY(gx, gy, this.tilt, (a, b) =>
-            this.terrainScene!.heightAt(a, b, this.zoom),
-          )
-        : gy,
-    ] as const;
-  }
-  private zoomAround(z: number, x: number, y: number) {
-    const [gx, gy] = this.groundPoint(x, y);
-    this.zoom = this.clampZoom(z);
-    this.ox = x - gx * this.zoom;
-    this.oy = y - this.projectedY(gx, gy) * this.scaleY;
-  }
-  xy(p: Province) {
-    const x = mapX(p.x),
-      y = mapY(p.y);
-    return [x, this.projectedY(x, y)] as const;
-  }
-  pick(x: number, y: number) {
-    const [gx, gy] = this.groundPoint(x, y);
-    if (gx < 0 || gx >= W || gy < 0 || gy >= H) return;
-    // A resampled imported raster may contain provinces too small for the
-    // display texture; retain its full-resolution picking in that case.
-    if (this.raster.width !== this.canvas.width || this.raster.height !== this.canvas.height) {
-      const col = rasterColumn(gx, this.raster.width);
-      const row = Math.floor((gy / H) * this.raster.height);
-      return this.ps.get(this.raster.ids[row * this.raster.width + col]);
-    }
-    return this.ps.get(this.borders.pick(gx, gy));
-  }
-  focus(id: number, z = this.zoom) {
-    const p = this.ps.get(id);
-    if (!p) return;
-    this.zoom = this.clampZoom(z);
-    this.zoomTarget = this.zoom;
-    const [x, y] = this.xy(p);
-    this.ox = this.app.screen.width / 2 - x * this.zoom;
-    this.oy = this.app.screen.height / 2 - y * this.scaleY;
-    this.transform();
-    this.drawOverlay();
-  }
-  zoomBy(factor: number) {
-    this.zoomAnchor = { x: this.app.screen.width / 2, y: this.app.screen.height / 2 };
-    this.zoomTarget = this.clampZoom(this.zoomTarget * factor);
-    this.requestFrame();
-  }
-  worldView() {
-    this.zoom = Math.min(this.app.screen.width / W, this.app.screen.height / H);
-    this.zoomTarget = this.zoom;
-    this.ox = (this.app.screen.width - W * this.zoom) / 2;
-    this.oy = (this.app.screen.height - H * this.scaleY) / 2;
-    this.transform();
-    this.drawOverlay();
-  }
-  private renderTerrain(moving = false,now=0) {
-    this.app.canvas.dataset.mapZoom = this.zoom.toFixed(3);
-    this.app.canvas.dataset.mapOffsetX = this.ox.toFixed(3);
-    const phase=this.modelEffects&&this.miniatureEnabled&&this.zoom>=8&&(moving||now<this.modelAnimationUntil)?now/1000:this.world.hour*.2;
-    this.terrainScene?.setModels(this.modelCandidates,{width:this.app.screen.width,height:this.app.screen.height,zoom:this.zoom,ox:this.ox,oy:this.oy,tilt:this.tilt,enabled:this.miniatureEnabled,effects:this.modelEffects,phase});
-    this.terrainScene?.setView(
-      this.app.screen.width,
-      this.app.screen.height,
-      this.zoom,
-      this.ox,
-      this.oy,
-      this.tilt,
-      this.mode,
-      moving,
-    );
-  }
-  transform() {
-    const bound = (offset: number, map: number, view: number) => {
-      if (map <= view) return (view - map) / 2;
-      const margin = Math.min(80, view * 0.15);
-      return Math.max(view - map - margin, Math.min(margin, offset));
-    };
-    this.ox = bound(this.ox, W * this.zoom, this.app.screen.width);
-    this.oy = bound(this.oy, H * this.scaleY, this.app.screen.height);
-    this.scene.position.set(this.ox, this.oy);
-    this.scene.scale.set(this.zoom, this.scaleY);
-    this.requestFrame();
-  }
-
-  private isMoving() {
-    return (
-      Math.abs(this.zoomTarget - this.zoom) > 0.001 || this.keys.size > 0 || !!this.drag?.moved
-    );
-  }
-
-  private requestFrame() {
-    if (this.disposed || this.frameId) return;
-    this.frameId = requestAnimationFrame((now) => this.drawFrame(now));
-  }
-
-  private drawFrame(now: number) {
-    this.frameId = 0;
-    if (this.disposed) return;
-    // Ignore time spent idle, but preserve camera speed during slow frames.
-    const interval = this.frameTime ? now - this.frameTime : 16.7;
-    const delta = Math.min(200, interval);
-    this.frameTime = now;
-    const start = performance.now();
-    this.moveCamera(delta);
-    const moving = this.isMoving();
-    this.renderTerrain(moving,now);
-    this.app.render();
-    this.pixiRenders++;
-    const terrain = this.terrainScene?.diagnostics();
-    const canvas = this.app.canvas;
-    canvas.dataset.mapLod = mapLod(this.zoom);
-    canvas.dataset.provinceOpacity = provinceOpacity(this.zoom).toFixed(3);
-    canvas.dataset.provincePaths = String(this.provincePaths);
-    canvas.dataset.borderBuilds = String(this.borderBuilds);
-    canvas.dataset.terrainTriangles = String(terrain?.triangles ?? 0);
-    canvas.dataset.unitModelLod=String(terrain?.models.lod??0);
-    canvas.dataset.unitModelInstances=String(terrain?.models.instances??0);
-    canvas.dataset.unitModelTriangles=String(terrain?.models.triangles??0);
-    canvas.dataset.unitModelDrawCalls=String(terrain?.models.drawCalls??0);
-    canvas.dataset.unitModelStacks=String(terrain?.models.stacks??0);
-    canvas.dataset.unitModelLoads=String(terrain?.models.cacheLoads??0);
-    canvas.dataset.unitModelFallbacks=String(terrain?.models.fallbacks??0);
-    canvas.dataset.terrainRenders = String(terrain?.renders ?? 0);
-    canvas.dataset.pixiRenders = String(this.pixiRenders);
-    canvas.dataset.terrainResolution = String(terrain?.resolution ?? 1);
-    this.diagnostics?.update({
-      zoom: this.zoom,
-      lod: mapLod(this.zoom),
-      moving,
-      frameMs: interval,
-      cpuMs: performance.now() - start,
-      triangles: terrain?.triangles ?? 0,
-      drawCalls: terrain?.drawCalls ?? 0,
-      resolution: terrain?.resolution ?? 1,
-      borderBuilds: this.borderBuilds,
-      provincePaths: this.provincePaths,
-      pixiRenders: this.pixiRenders,
-      models:terrain?.models,
-    });
-    if (moving || (this.miniatureEnabled&&this.modelEffects&&this.zoom>=8&&now<this.modelAnimationUntil)) this.requestFrame();
-    else {
-      this.frameTime = 0;
-      // moveCamera/overlay may have queued a duplicate frame from inside this frame.
-      if (this.frameId) {
-        cancelAnimationFrame(this.frameId);
-        this.frameId = 0;
-      }
-    }
-  }
-
-  destroy() {
-    if (this.disposed) return;
-    this.disposed = true;
-    this.listeners.abort();
-    if (this.frameId) cancelAnimationFrame(this.frameId);
-    this.diagnostics?.destroy();
-    this.modelControls?.remove();
-    for (const label of this.labelsCache.values()) label.destroy();
-    this.labelsCache.clear();
-    this.resizeObserver?.disconnect();
-    this.terrainScene?.destroy();
-    this.keys.clear();
-    this.app.destroy(true, { children: true, texture: true, textureSource: true });
-  }
-  setMode(mode: MapMode) {
-    this.mode = mode;
-    this.redraw();
-  }
-  color(p: Province) {
-    if (p.terrain === 'sea' && this.mode !== 'weather') return terrain.sea;
-    switch (this.mode) {
-      case 'terrain':
-        return terrain[p.terrain];
-      case 'supply':
-        return (
-          (Math.round(160 * (1 - p.supply / 100)) << 16) |
-          (Math.round(75 + (125 * p.supply) / 100) << 8) |
-          65
+            tilt: this.tilt,
+            enabled: this.miniatureEnabled,
+            effects: this.modelEffects,
+            phase,
+        });
+        this.terrainScene?.setView(
+            this.app.screen.width,
+            this.app.screen.height,
+            this.zoom,
+            this.ox,
+            this.oy,
+            this.tilt,
+            this.mode,
+            moving,
         );
-      case 'industry':
-        return p.ic ? 0xd9ae5b : 0x555e61;
-      case 'infrastructure':
-        return 0x20332c + Math.round(p.infrastructure * 1.6) * 0x10100;
-      case 'victory':
-        return p.vp ? 0xd1ae5c : 0x565e68;
-      case 'weather':
-        return { clear: 0x7d916e, rain: 0x66879b, snow: 0xd9e1e4, storm: 0x594e83 }[
-          ensureStrategy(this.world).weather[p.id] ?? 'clear'
-        ];
-      case 'diplomacy': {
-        const n = this.world.nations[this.world.player],
-          other = this.world.nations[p.controller];
-        return p.controller === n.tag
-          ? 0x65a085
-          : this.world.wars.includes([n.tag, p.controller].sort().join(':'))
-            ? 0xc15a50
-            : n.faction && n.faction === other?.faction
-              ? 0x699ec4
-              : 0x777e81;
-      }
-      default:
-        return this.world.nations[p.controller]?.color ?? 0x777777;
     }
-  }
-  redraw() {
-    const palette = new Map<number, number>();
-    for (const p of this.world.provinces) palette.set(p.id, this.color(p));
-    const countryKey = this.world.provinces.map((p) => p.controller).join(',');
-    if (countryKey !== this.countryKey) {
-      this.countryKey = countryKey;
-      this.rebuildCountryLabels();
-      this.strategicReady = false;
-      this.borderViewKey = '';
+    transform() {
+        const bound = (offset: number, map: number, view: number) => {
+            if (map <= view) return (view - map) / 2;
+            const margin = Math.min(80, view * 0.15);
+            return Math.max(view - map - margin, Math.min(margin, offset));
+        };
+        this.ox = bound(this.ox, W * this.zoom, this.app.screen.width);
+        this.oy = bound(this.oy, H * this.scaleY, this.app.screen.height);
+        this.scene.position.set(this.ox, this.oy);
+        this.scene.scale.set(this.zoom, this.scaleY);
+        this.requestFrame();
     }
-    const key =
-      this.mode +
-      '|' +
-      this.world.provinces.map((p) => palette.get(p.id) + ':' + p.controller).join(',');
-    if (key === this.lastPalette) {
-      this.drawOverlay();
-      return;
+
+    private isMoving() {
+        return (
+            Math.abs(this.zoomTarget - this.zoom) > 0.001 ||
+            this.keys.size > 0 ||
+            !!this.drag?.moved
+        );
     }
-    this.lastPalette = key;
-    const buf = this.image.data,
-      ids = this.pixels;
-    const maxId = Math.max(...this.ps.keys(), 0),
-      useDense = maxId < 1000000;
-    const lut = useDense ? new Int32Array(maxId + 1).fill(terrain.sea) : null;
-    if (lut) for (const [id, color] of palette) if (id >= 0) lut[id] = color;
-    for (let i = 0; i < ids.length; i++) {
-      const id = ids[i],
-        c = id >= 0 ? (lut?.[id] ?? palette.get(id) ?? terrain.sea) : terrain.sea;
-      const k = i * 4;
-      buf[k] = (c >>> 16) & 255;
-      buf[k + 1] = (c >>> 8) & 255;
-      buf[k + 2] = c & 255;
-      buf[k + 3] = 255;
+
+    private requestFrame() {
+        if (this.disposed || this.frameId) return;
+        this.frameId = requestAnimationFrame((now) => this.drawFrame(now));
     }
-    this.ctx.putImageData(this.image, 0, 0);
-    if (this.terrainScene) {
-      this.terrainScene.updateTexture();
-    } else this.texture.source.update();
-    this.drawOverlay();
-  }
-  private rebuildCountryLabels() {
-    this.countryLabels = [];
-    for (const nation of Object.values(this.world.nations)) {
-      const capital = this.ps.get(nation.capital);
-      if (!capital || capital.controller !== nation.tag) continue;
-      const queue = [capital],
-        seen = new Set([capital.id]);
-      const origin = mapX(capital.x);
-      const relativeX = (p: Province) => ((mapX(p.x) - origin + W * 1.5) % W) - W / 2;
-      let sx = 0,
-        sy = 0;
-      for (let i = 0; i < queue.length; i++) {
-        const p = queue[i];
-        sx += relativeX(p);
-        sy += p.y;
-        for (const id of p.neighbors) {
-          if (seen.has(id)) continue;
-          const q = this.ps.get(id);
-          if (!q || q.terrain === 'sea' || q.controller !== nation.tag) continue;
-          seen.add(id);
-          queue.push(q);
-        }
-      }
-      const x = sx / queue.length,
-        y = sy / queue.length;
-      const distance = (p: Province) => (relativeX(p) - x) ** 2 + ((p.y - y) * 4) ** 2;
-      const p = queue.reduce((best, q) => (distance(q) < distance(best) ? q : best), capital);
-      this.countryLabels.push({ p, name: nation.name, tag: nation.tag, count: queue.length });
-    }
-    this.countryLabels.sort((a, b) => b.count - a.count);
-  }
-  private label(
-    text: string,
-    x: number,
-    y: number,
-    size: number,
-    color = 0xffeac1,
-    centered = false,
-    avoidOverlap = false,
-  ) {
-    // Rasterize at screen size rather than magnifying tiny world-space glyphs.
-    const fontSize = Math.max(9, Math.min(19, size * this.zoom));
-    const w = text.length * fontSize * 0.63 + 4,
-      h = fontSize * 1.4;
-    const box = {
-      x: x * this.zoom + this.ox - (centered ? w / 2 : 0),
-      y: y * this.scaleY + this.oy - (centered ? h / 2 : 0),
-      w,
-      h,
-    };
-    if (
-      avoidOverlap &&
-      this.labelBoxes.some(
-        (b) => box.x < b.x + b.w && box.x + box.w > b.x && box.y < b.y + b.h && box.y + box.h > b.y,
-      )
-    )
-      return;
-    if (avoidOverlap) this.labelBoxes.push(box);
-    const baseKey = [text, Math.round(fontSize), color, centered].join('|');
-    const occurrence = this.labelOccurrences.get(baseKey) ?? 0;
-    this.labelOccurrences.set(baseKey, occurrence + 1);
-    const key = baseKey + '|' + occurrence;
-    let t = this.labelsCache.get(key);
-    if (!t) {
-      t = new Text({
-        text,
-        resolution: Math.min(devicePixelRatio, 2),
-        style: {
-          fontFamily: 'system-ui',
-          fontSize: Math.round(fontSize),
-          fontWeight: '600',
-          fill: color,
-          stroke: { color: 0x18272c, width: 2 },
-          padding: 2,
-        },
-      });
-      if (centered) t.anchor.set(0.5);
-      this.labelsCache.set(key, t);
-      this.labels.addChild(t);
-    }
-    t.visible = true;
-    t.scale.set(1 / this.zoom, 1 / this.scaleY);
-    t.position.set(x, y);
-  }
-  private drawStrategicBorders() {
-    this.borderLayer.visible = false;
-    this.borderViewKey = '';
-    this.strategicBorders.visible = true;
-    this.provincePaths = 0;
-    if (this.strategicReady) return;
-    this.strategicReady = true;
-    this.borderBuilds++;
-    const layer = this.strategicBorders;
-    layer.clear();
-    const coast: BorderPath[] = [],
-      national: BorderPath[] = [];
-    for (const path of this.borders.paths) {
-      const a = this.ps.get(path.a),
-        b = this.ps.get(path.b);
-      if (!a || !b) continue;
-      if ((a.terrain === 'sea') !== (b.terrain === 'sea')) coast.push(path);
-      else if (a.terrain !== 'sea' && a.controller !== b.controller) national.push(path);
-    }
-    const stroke = (paths: BorderPath[], color: number, alpha: number) => {
-      for (const path of paths) {
-        const points = simplifyBorder(path.points, 0.65);
-        layer.moveTo(points[0], points[1]);
-        for (let i = 2; i < points.length; i += 2) layer.lineTo(points[i], points[i + 1]);
-      }
-      if (paths.length) layer.stroke({ color, alpha, pixelLine: true });
-    };
-    stroke(coast, 0x263e43, 0.48);
-    stroke(national, 0x25332f, 0.86);
-  }
-  private drawBorderPath(graphics: Graphics, path: BorderPath) {
-    const { points } = path;
-    graphics.moveTo(points[0], this.projectedY(points[0], points[1]));
-    for (let i = 2; i < points.length; i += 2) {
-      const x = points[i - 2],
-        y = points[i - 1],
-        X = points[i],
-        Y = points[i + 1];
-      // Drape even long straight runs over the relief rather than cutting across it.
-      const steps = this.zoom >= 3 ? Math.max(1, Math.ceil(Math.hypot(X - x, Y - y) / 0.55)) : 1;
-      for (let j = 1; j <= steps; j++) {
-        const a = x + ((X - x) * j) / steps,
-          b = y + ((Y - y) * j) / steps;
-        graphics.lineTo(a, this.projectedY(a, b));
-      }
-    }
-  }
-  private drawBorders() {
-    if (mapLod(this.zoom) === 'strategic') {
-      this.drawStrategicBorders();
-      return;
-    }
-    this.strategicBorders.visible = false;
-    this.borderLayer.visible = true;
-    const key = [this.zoom, this.ox, this.oy, this.app.screen.width, this.app.screen.height].join(
-      ':',
-    );
-    if (key === this.borderViewKey) return;
-    this.borderViewKey = key;
-    this.borderBuilds++;
-    const layer = this.borderLayer;
-    layer.clear();
-    const left = -this.ox / this.zoom - 2,
-      right = (this.app.screen.width - this.ox) / this.zoom + 2;
-    const top = -this.oy / this.scaleY - 3,
-      bottom = (this.app.screen.height - this.oy) / this.scaleY + 9;
-    const visible = this.borders.query(left, top, right, bottom);
-    const countries: BorderPath[] = [],
-      provinces: BorderPath[] = [],
-      coast: BorderPath[] = [],
-      sea: BorderPath[] = [];
-    const opacity = provinceOpacity(this.zoom);
-    for (const path of visible) {
-      const a = this.ps.get(path.a),
-        b = this.ps.get(path.b);
-      if (!a || !b) continue; // Do not outline the artificial map rectangle.
-      const aSea = a.terrain === 'sea',
-        bSea = b.terrain === 'sea';
-      if (aSea !== bSea) coast.push(path);
-      else if (aSea) {
-        if (opacity > 0) sea.push(path);
-      } else if (a.controller !== b.controller) countries.push(path);
-      else if (opacity > 0) provinces.push(path);
-    }
-    const stroke = (paths: BorderPath[], color: number, width: number, alpha: number) => {
-      if (!paths.length || alpha <= 0) return;
-      for (const path of paths) this.drawBorderPath(layer, path);
-      layer.stroke({ color, width: width / this.zoom, alpha, cap: 'round', join: 'round' });
-    };
-    this.provincePaths = provinces.length + sea.length;
-    stroke(sea, 0x183f4e, 0.8, 0.22 * opacity);
-    stroke(coast, 0x263e43, 0.9, 0.48);
-    stroke(provinces, 0x252c22, 1.15, 0.55 * opacity);
-    const tactical = smoothstep(1.8, 8, this.zoom);
-    stroke(countries, 0x25332f, 1.3 + 1.1 * tactical, 0.72 + 0.14 * tactical);
-    stroke(countries, 0xded1aa, 0.8, 0.78 * tactical);
-  }
-  drawOverlay(worldChanged = true) {
-    if (worldChanged) {
-      this.visibleIds = this.fog ? visibleProvinceIds(this.world, this.world.player) : undefined;
-      this.cities = this.world.provinces.filter((p) => p.vp > 0);
-    }
-    this.overlay.clear();
-    this.modelCandidates=[];this.counterHits=[];
-    const miniatures=!!this.terrainScene&&this.miniatureEnabled&&this.zoom>=8;
-    const engaged=miniatures?new Set(battleDetails(this.world).flatMap(b=>[...b.attackers,...b.defenders])):undefined;
-    const missions=miniatures?(this.world as World & {operations?:OperationsState}).operations?.missions:undefined;
-    for (const counter of this.counters.values()) counter.graphic.visible = false;
-    this.drawBorders();
-    this.labelBoxes = [];
-    this.labelOccurrences.clear();
-    for (const label of this.labelsCache.values()) label.visible = false;
-    const size = Math.min(1 / Math.sqrt(this.zoom), 24 / (7 * this.zoom));
-    const viewport = (p: Province) => {
-      const [x, y] = this.xy(p);
-      return (
-        x * this.zoom + this.ox > -40 &&
-        x * this.zoom + this.ox < this.app.screen.width + 40 &&
-        y * this.scaleY + this.oy > -40 &&
-        y * this.scaleY + this.oy < this.app.screen.height + 40
-      );
-    };
-    if (this.zoom < 2.8) {
-      for (const label of this.countryLabels) {
+
+    private drawFrame(now: number) {
+        this.frameId = 0;
+        if (this.disposed) return;
+        // Ignore time spent idle, but preserve camera speed during slow frames.
+        const interval = this.frameTime ? now - this.frameTime : 16.7;
+        const delta = Math.min(200, interval);
+        this.frameTime = now;
+        const start = performance.now();
+        this.moveCamera(delta);
+        const moving = this.isMoving();
+        this.renderTerrain(moving, now);
+        this.app.render();
+        this.pixiRenders++;
+        const terrain = this.terrainScene?.diagnostics();
+        const canvas = this.app.canvas;
+        canvas.dataset.mapLod = mapLod(this.zoom);
+        canvas.dataset.provinceOpacity = provinceOpacity(this.zoom).toFixed(3);
+        canvas.dataset.provincePaths = String(this.provincePaths);
+        canvas.dataset.borderBuilds = String(this.borderBuilds);
+        canvas.dataset.terrainTriangles = String(terrain?.triangles ?? 0);
+        canvas.dataset.unitModelLod = String(terrain?.models.lod ?? 0);
+        canvas.dataset.unitModelInstances = String(terrain?.models.instances ?? 0);
+        canvas.dataset.unitModelTriangles = String(terrain?.models.triangles ?? 0);
+        canvas.dataset.unitModelDrawCalls = String(terrain?.models.drawCalls ?? 0);
+        canvas.dataset.unitModelStacks = String(terrain?.models.stacks ?? 0);
+        canvas.dataset.unitModelSubmitted = String(terrain?.models.submitted ?? 0);
+        canvas.dataset.unitModelSelected = terrain?.models.selectedModel ?? '';
+        canvas.dataset.unitModelSelectedHit = JSON.stringify(terrain?.models.selectedHit ?? null);
+        canvas.dataset.unitModelDomains = JSON.stringify(terrain?.models.domains ?? {});
+        canvas.dataset.unitModelLoads = String(terrain?.models.cacheLoads ?? 0);
+        canvas.dataset.unitModelFallbacks = String(terrain?.models.fallbacks ?? 0);
+        canvas.dataset.terrainRenders = String(terrain?.renders ?? 0);
+        canvas.dataset.pixiRenders = String(this.pixiRenders);
+        canvas.dataset.terrainResolution = String(terrain?.resolution ?? 1);
+        this.diagnostics?.update({
+            zoom: this.zoom,
+            lod: mapLod(this.zoom),
+            moving,
+            frameMs: interval,
+            cpuMs: performance.now() - start,
+            triangles: terrain?.triangles ?? 0,
+            drawCalls: terrain?.drawCalls ?? 0,
+            resolution: terrain?.resolution ?? 1,
+            borderBuilds: this.borderBuilds,
+            provincePaths: this.provincePaths,
+            pixiRenders: this.pixiRenders,
+            models: terrain?.models,
+        });
         if (
-          !viewport(label.p) ||
-          (this.zoom < 0.9 && label.count < 90 && label.tag !== this.world.player)
+            moving ||
+            (this.miniatureEnabled &&
+                this.modelEffects &&
+                this.zoom >= 8 &&
+                now < this.modelAnimationUntil)
         )
-          continue;
-        const [x, y] = this.xy(label.p);
-        const name = label.count >= 140 ? label.name.toUpperCase() : label.tag;
-        this.label(name, x, y, (label.count >= 140 ? 14 : 11) / this.zoom, 0xeee1c4, true, true);
-      }
-    }
-    for (const p of this.cities) {
-      if (!viewport(p) || (this.zoom < 2.8 && p.vp < 10)) continue;
-      const [x, y] = this.xy(p);
-      this.overlay.circle(x, y, 1.3 * size).fill(0xffe7ac);
-      if (this.zoom > 2.8)
-        this.label(p.name, x + 4 / this.zoom, y + 4 / this.scaleY, 7 * size, 0xffeac1, false, true);
-    }
-    const visible = this.visibleIds;
-    const groups = new Map<string, Unit[]>();
-    const selectedProvince = this.world.units.find((u) => u.id === this.unit)?.province;
-    for (const u of this.world.units) {
-      if (u.strength <= 0 || (visible && !visible.has(u.province) && u.tag !== this.world.player))
-        continue;
-      const p = this.ps.get(u.province);
-      if (!p || !viewport(p) || (this.zoom < 0.9 && u.id !== this.unit)) continue;
-      const [x, y] = this.xy(p);
-      const key =
-        mapLod(this.zoom) === 'strategic'
-          ? u.province === selectedProvince
-            ? 'selected'
-            : u.tag +
-              ':' +
-              Math.floor((x * this.zoom) / 36) +
-              ':' +
-              Math.floor((y * this.scaleY) / 36)
-          : String(u.province);
-      const list = groups.get(key) ?? [];
-      list.push(u);
-      groups.set(key, list);
-    }
-    for (const list of groups.values()) {
-      const u =
-        (miniatures?representative(list,this.unit,this.world.player):undefined) ??
-        list.find((u) => u.id === this.unit) ??
-        list.find((u) => u.tag === this.world.player && u.kind !== 'hq') ??
-        list[0];
-      const p = this.ps.get(u.province);
-      if (!p) continue;
-      const candidate=miniatures?this.miniature(u,p,engaged?.has(u.id)??false,missions?.[u.id]?.target,!!missions?.[u.id]):undefined;
-      if(candidate)this.modelCandidates.push(candidate);
-      const [x, y0] = this.xy(p),
-        y = y0 + (candidate ? (this.zoom>=20?25:17) : -8) / this.scaleY,
-        k = 7 * size;
-      const color = this.world.nations[u.tag]?.color ?? 0x999999;
-      const pixels = candidate ? 10 : Math.max(5, Math.round(k * this.zoom));
-      const style = [color, u.kind, u.id === this.unit, pixels].join(':');
-      let counter = this.counters.get(u.id);
-      if (!counter) {
-        counter = { graphic: new Graphics(), style: '' };
-        this.counters.set(u.id, counter);
-        this.unitsLayer.addChild(counter.graphic);
-      }
-      const g = counter.graphic;
-      if (counter.style !== style) {
-        counter.style = style;
-        g.clear();
-        g.rect(-pixels * 0.8, -pixels * 0.5, pixels * 1.6, pixels)
-          .fill(color)
-          .stroke({
-            color: u.id === this.unit ? 0xffdc86 : 0x1e2c32,
-            width: u.id === this.unit ? 2 : 1.1,
-          });
-        if (u.kind === 'land') {
-          g.moveTo(-pixels * 0.6, -pixels * 0.35)
-            .lineTo(pixels * 0.6, pixels * 0.35)
-            .moveTo(pixels * 0.6, -pixels * 0.35)
-            .lineTo(-pixels * 0.6, pixels * 0.35)
-            .stroke({ color: 0x18272c, width: 1.1 });
-        } else if (u.kind === 'hq') {
-          g.rect(-pixels * 0.4, -pixels * 0.25, pixels * 0.8, pixels * 0.5).stroke({
-            color: 0x18272c,
-            width: 1.1,
-          });
-        } else g.circle(0, 0, pixels * 0.25).stroke({ color: 0x18272c, width: 1.2 });
-      }
-      g.visible = true;
-      if (u.id === this.unit) this.unitsLayer.setChildIndex(g, this.unitsLayer.children.length - 1);
-      g.position.set(x, y);
-      if(miniatures)this.counterHits.push({x,y,radius:Math.max(9,pixels),province:p.id,unit:u.id});
-      g.scale.set(1 / this.zoom, 1 / this.scaleY);
-      if (list.length > 1 && this.zoom >= 0.9)
-        this.label(String(list.length), x + k * 0.6, y - k * 0.8, 6 * size, 0xffffff);
-    }
-    if(worldChanged&&this.modelWorldHour!==this.world.hour){
-      if(this.modelWorldHour>=0&&miniatures&&this.modelEffects&&this.modelCandidates.some(c=>c.pose!=='idle'))this.modelAnimationUntil=performance.now()+240;
-      this.modelWorldHour=this.world.hour;
-    }
-    const plans = ensurePlans(this.world);
-    if (plans.visible)
-      for (const plan of plans.plans)
-        if (plan.visible)
-          for (const item of plan.items) {
-            const col =
-              typeof item.color === 'number' ? item.color : parseInt(item.color.slice(1), 16);
-            if (item.kind === 'arrow') {
-              const a = this.ps.get(item.from),
-                b = this.ps.get(item.to);
-              if (!a || !b) continue;
-              const [x, y] = this.xy(a),
-                [X, Y] = this.xy(b);
-              if (Math.abs(X - x) > W / 2) continue;
-              const angle = Math.atan2(Y - y, X - x),
-                k = 7 * size;
-              this.overlay
-                .moveTo(x, y)
-                .lineTo(X, Y)
-                .stroke({ color: col, width: 2 * size });
-              this.overlay
-                .moveTo(X - k * Math.cos(angle - 0.45), Y - k * Math.sin(angle - 0.45))
-                .lineTo(X, Y)
-                .lineTo(X - k * Math.cos(angle + 0.45), Y - k * Math.sin(angle + 0.45))
-                .stroke({ color: col, width: 2 * size });
-            } else {
-              const p = this.ps.get(item.province);
-              if (!p) continue;
-              const [x, y] = this.xy(p);
-              this.overlay.circle(x, y, 4 * size).stroke({ color: col, width: 2 * size });
-              if (viewport(p)) this.label(item.text, x + 4 * size, y, 8 * size, col);
+            this.requestFrame();
+        else {
+            this.frameTime = 0;
+            // moveCamera/overlay may have queued a duplicate frame from inside this frame.
+            if (this.frameId) {
+                cancelAnimationFrame(this.frameId);
+                this.frameId = 0;
             }
-          }
-    const p = this.ps.get(this.selected);
-    if (p) {
-      const [x, y] = this.xy(p);
-      if (provinceOpacity(this.zoom) > 0) {
-        for (const path of this.borders.forProvince(p.id)) this.drawBorderPath(this.overlay, path);
-        this.overlay.stroke({ color: 0xffd68c, width: 1.6 / this.zoom });
-      }
-      this.overlay
-        .circle(x, y, Math.max(2 / this.zoom, 2.5 * size))
-        .stroke({ color: 0xffd68c, width: 1.5 / this.zoom });
-    }
-    const u = this.world.units.find((u) => u.id === this.unit);
-    if (u) {
-      const p = this.ps.get(u.province);
-      if (p) {
-        const [x, y] = this.xy(p);
-        this.overlay.moveTo(x, y);
-        let prev = p;
-        for (const id of u.order) {
-          const q = this.ps.get(id);
-          if (q) {
-            const [a, b] = this.xy(q);
-            if (Math.abs(mapX(q.x) - mapX(prev.x)) < W / 2) this.overlay.lineTo(a, b);
-            else this.overlay.moveTo(a, b);
-            prev = q;
-          }
         }
-        this.overlay.stroke({ color: 0xf6d783, width: 1.8 / this.zoom });
-      }
     }
-    if (this.labelsCache.size > 384) {
-      for (const [key, label] of this.labelsCache) {
-        if (!label.visible) {
-          this.labelsCache.delete(key);
-          label.destroy();
+
+    destroy() {
+        if (this.disposed) return;
+        this.disposed = true;
+        this.listeners.abort();
+        if (this.frameId) cancelAnimationFrame(this.frameId);
+        this.diagnostics?.destroy();
+        this.modelControls?.remove();
+        for (const label of this.labelsCache.values()) label.destroy();
+        this.labelsCache.clear();
+        this.resizeObserver?.disconnect();
+        this.terrainScene?.destroy();
+        this.keys.clear();
+        this.app.destroy(true, { children: true, texture: true, textureSource: true });
+    }
+    setMode(mode: MapMode) {
+        this.mode = mode;
+        this.redraw();
+    }
+    color(p: Province) {
+        if (p.terrain === 'sea' && this.mode !== 'weather') return terrain.sea;
+        switch (this.mode) {
+            case 'terrain':
+                return terrain[p.terrain];
+            case 'supply':
+                return (
+                    (Math.round(160 * (1 - p.supply / 100)) << 16) |
+                    (Math.round(75 + (125 * p.supply) / 100) << 8) |
+                    65
+                );
+            case 'industry':
+                return p.ic ? 0xd9ae5b : 0x555e61;
+            case 'infrastructure':
+                return 0x20332c + Math.round(p.infrastructure * 1.6) * 0x10100;
+            case 'victory':
+                return p.vp ? 0xd1ae5c : 0x565e68;
+            case 'weather':
+                return { clear: 0x7d916e, rain: 0x66879b, snow: 0xd9e1e4, storm: 0x594e83 }[
+                    ensureStrategy(this.world).weather[p.id] ?? 'clear'
+                ];
+            case 'diplomacy': {
+                const n = this.world.nations[this.world.player],
+                    other = this.world.nations[p.controller];
+                return p.controller === n.tag
+                    ? 0x65a085
+                    : this.world.wars.includes([n.tag, p.controller].sort().join(':'))
+                      ? 0xc15a50
+                      : n.faction && n.faction === other?.faction
+                        ? 0x699ec4
+                        : 0x777e81;
+            }
+            default:
+                return this.world.nations[p.controller]?.color ?? 0x777777;
         }
-        if (this.labelsCache.size <= 384) break;
-      }
     }
-    if (this.counters.size > 512) {
-      for (const [id, counter] of this.counters) {
-        if (!counter.graphic.visible) {
-          this.counters.delete(id);
-          counter.graphic.destroy();
+    redraw() {
+        const palette = new Map<number, number>();
+        for (const p of this.world.provinces) palette.set(p.id, this.color(p));
+        const countryKey = this.world.provinces.map((p) => p.controller).join(',');
+        if (countryKey !== this.countryKey) {
+            this.countryKey = countryKey;
+            this.rebuildCountryLabels();
+            this.strategicReady = false;
+            this.borderViewKey = '';
         }
-        if (this.counters.size <= 512) break;
-      }
+        const key =
+            this.mode +
+            '|' +
+            this.world.provinces.map((p) => palette.get(p.id) + ':' + p.controller).join(',');
+        if (key === this.lastPalette) {
+            this.drawOverlay();
+            return;
+        }
+        this.lastPalette = key;
+        const buf = this.image.data,
+            ids = this.pixels;
+        const maxId = Math.max(...this.ps.keys(), 0),
+            useDense = maxId < 1000000;
+        const lut = useDense ? new Int32Array(maxId + 1).fill(terrain.sea) : null;
+        if (lut) for (const [id, color] of palette) if (id >= 0) lut[id] = color;
+        for (let i = 0; i < ids.length; i++) {
+            const id = ids[i],
+                c = id >= 0 ? (lut?.[id] ?? palette.get(id) ?? terrain.sea) : terrain.sea;
+            const k = i * 4;
+            buf[k] = (c >>> 16) & 255;
+            buf[k + 1] = (c >>> 8) & 255;
+            buf[k + 2] = c & 255;
+            buf[k + 3] = 255;
+        }
+        this.ctx.putImageData(this.image, 0, 0);
+        if (this.terrainScene) {
+            this.terrainScene.updateTexture();
+        } else this.texture.source.update();
+        this.drawOverlay();
     }
-    this.requestFrame();
-  }
+    private rebuildCountryLabels() {
+        this.countryLabels = [];
+        for (const nation of Object.values(this.world.nations)) {
+            const capital = this.ps.get(nation.capital);
+            if (!capital || capital.controller !== nation.tag) continue;
+            const queue = [capital],
+                seen = new Set([capital.id]);
+            const origin = mapX(capital.x);
+            const relativeX = (p: Province) => ((mapX(p.x) - origin + W * 1.5) % W) - W / 2;
+            let sx = 0,
+                sy = 0;
+            for (let i = 0; i < queue.length; i++) {
+                const p = queue[i];
+                sx += relativeX(p);
+                sy += p.y;
+                for (const id of p.neighbors) {
+                    if (seen.has(id)) continue;
+                    const q = this.ps.get(id);
+                    if (!q || q.terrain === 'sea' || q.controller !== nation.tag) continue;
+                    seen.add(id);
+                    queue.push(q);
+                }
+            }
+            const x = sx / queue.length,
+                y = sy / queue.length;
+            const distance = (p: Province) => (relativeX(p) - x) ** 2 + ((p.y - y) * 4) ** 2;
+            const p = queue.reduce((best, q) => (distance(q) < distance(best) ? q : best), capital);
+            this.countryLabels.push({ p, name: nation.name, tag: nation.tag, count: queue.length });
+        }
+        this.countryLabels.sort((a, b) => b.count - a.count);
+    }
+    private label(
+        text: string,
+        x: number,
+        y: number,
+        size: number,
+        color = 0xffeac1,
+        centered = false,
+        avoidOverlap = false,
+    ) {
+        // Rasterize at screen size rather than magnifying tiny world-space glyphs.
+        const fontSize = Math.max(9, Math.min(19, size * this.zoom));
+        const w = text.length * fontSize * 0.63 + 4,
+            h = fontSize * 1.4;
+        const box = {
+            x: x * this.zoom + this.ox - (centered ? w / 2 : 0),
+            y: y * this.scaleY + this.oy - (centered ? h / 2 : 0),
+            w,
+            h,
+        };
+        if (
+            avoidOverlap &&
+            this.labelBoxes.some(
+                (b) =>
+                    box.x < b.x + b.w &&
+                    box.x + box.w > b.x &&
+                    box.y < b.y + b.h &&
+                    box.y + box.h > b.y,
+            )
+        )
+            return;
+        if (avoidOverlap) this.labelBoxes.push(box);
+        const baseKey = [text, Math.round(fontSize), color, centered].join('|');
+        const occurrence = this.labelOccurrences.get(baseKey) ?? 0;
+        this.labelOccurrences.set(baseKey, occurrence + 1);
+        const key = baseKey + '|' + occurrence;
+        let t = this.labelsCache.get(key);
+        if (!t) {
+            t = new Text({
+                text,
+                resolution: Math.min(devicePixelRatio, 2),
+                style: {
+                    fontFamily: 'system-ui',
+                    fontSize: Math.round(fontSize),
+                    fontWeight: '600',
+                    fill: color,
+                    stroke: { color: 0x18272c, width: 2 },
+                    padding: 2,
+                },
+            });
+            if (centered) t.anchor.set(0.5);
+            this.labelsCache.set(key, t);
+            this.labels.addChild(t);
+        }
+        t.visible = true;
+        t.scale.set(1 / this.zoom, 1 / this.scaleY);
+        t.position.set(x, y);
+    }
+    private drawStrategicBorders() {
+        this.borderLayer.visible = false;
+        this.borderViewKey = '';
+        this.strategicBorders.visible = true;
+        this.provincePaths = 0;
+        if (this.strategicReady) return;
+        this.strategicReady = true;
+        this.borderBuilds++;
+        const layer = this.strategicBorders;
+        layer.clear();
+        const coast: BorderPath[] = [],
+            national: BorderPath[] = [];
+        for (const path of this.borders.paths) {
+            const a = this.ps.get(path.a),
+                b = this.ps.get(path.b);
+            if (!a || !b) continue;
+            if ((a.terrain === 'sea') !== (b.terrain === 'sea')) coast.push(path);
+            else if (a.terrain !== 'sea' && a.controller !== b.controller) national.push(path);
+        }
+        const stroke = (paths: BorderPath[], color: number, alpha: number) => {
+            for (const path of paths) {
+                const points = simplifyBorder(path.points, 0.65);
+                layer.moveTo(points[0], points[1]);
+                for (let i = 2; i < points.length; i += 2) layer.lineTo(points[i], points[i + 1]);
+            }
+            if (paths.length) layer.stroke({ color, alpha, pixelLine: true });
+        };
+        stroke(coast, 0x263e43, 0.48);
+        stroke(national, 0x25332f, 0.86);
+    }
+    private drawBorderPath(graphics: Graphics, path: BorderPath) {
+        const { points } = path;
+        graphics.moveTo(points[0], this.projectedY(points[0], points[1]));
+        for (let i = 2; i < points.length; i += 2) {
+            const x = points[i - 2],
+                y = points[i - 1],
+                X = points[i],
+                Y = points[i + 1];
+            // Drape even long straight runs over the relief rather than cutting across it.
+            const steps =
+                this.zoom >= 3 ? Math.max(1, Math.ceil(Math.hypot(X - x, Y - y) / 0.55)) : 1;
+            for (let j = 1; j <= steps; j++) {
+                const a = x + ((X - x) * j) / steps,
+                    b = y + ((Y - y) * j) / steps;
+                graphics.lineTo(a, this.projectedY(a, b));
+            }
+        }
+    }
+    private drawBorders() {
+        if (mapLod(this.zoom) === 'strategic') {
+            this.drawStrategicBorders();
+            return;
+        }
+        this.strategicBorders.visible = false;
+        this.borderLayer.visible = true;
+        const key = [
+            this.zoom,
+            this.ox,
+            this.oy,
+            this.app.screen.width,
+            this.app.screen.height,
+        ].join(':');
+        if (key === this.borderViewKey) return;
+        this.borderViewKey = key;
+        this.borderBuilds++;
+        const layer = this.borderLayer;
+        layer.clear();
+        const left = -this.ox / this.zoom - 2,
+            right = (this.app.screen.width - this.ox) / this.zoom + 2;
+        const top = -this.oy / this.scaleY - 3,
+            bottom = (this.app.screen.height - this.oy) / this.scaleY + 9;
+        const visible = this.borders.query(left, top, right, bottom);
+        const countries: BorderPath[] = [],
+            provinces: BorderPath[] = [],
+            coast: BorderPath[] = [],
+            sea: BorderPath[] = [];
+        const opacity = provinceOpacity(this.zoom);
+        for (const path of visible) {
+            const a = this.ps.get(path.a),
+                b = this.ps.get(path.b);
+            if (!a || !b) continue; // Do not outline the artificial map rectangle.
+            const aSea = a.terrain === 'sea',
+                bSea = b.terrain === 'sea';
+            if (aSea !== bSea) coast.push(path);
+            else if (aSea) {
+                if (opacity > 0) sea.push(path);
+            } else if (a.controller !== b.controller) countries.push(path);
+            else if (opacity > 0) provinces.push(path);
+        }
+        const stroke = (paths: BorderPath[], color: number, width: number, alpha: number) => {
+            if (!paths.length || alpha <= 0) return;
+            for (const path of paths) this.drawBorderPath(layer, path);
+            layer.stroke({ color, width: width / this.zoom, alpha, cap: 'round', join: 'round' });
+        };
+        this.provincePaths = provinces.length + sea.length;
+        stroke(sea, 0x183f4e, 0.8, 0.22 * opacity);
+        stroke(coast, 0x263e43, 0.9, 0.48);
+        stroke(provinces, 0x252c22, 1.15, 0.55 * opacity);
+        const tactical = smoothstep(1.8, 8, this.zoom);
+        stroke(countries, 0x25332f, 1.3 + 1.1 * tactical, 0.72 + 0.14 * tactical);
+        stroke(countries, 0xded1aa, 0.8, 0.78 * tactical);
+    }
+    drawOverlay(worldChanged = true) {
+        if (worldChanged) {
+            this.visibleIds = this.fog
+                ? visibleProvinceIds(this.world, this.world.player)
+                : undefined;
+            this.cities = this.world.provinces.filter((p) => p.vp > 0);
+        }
+        this.overlay.clear();
+        this.modelCandidates = [];
+        this.counterHits = [];
+        const miniatures = !!this.terrainScene && this.miniatureEnabled && this.zoom >= 8;
+        const engaged = miniatures
+            ? new Set(battleDetails(this.world).flatMap((b) => [...b.attackers, ...b.defenders]))
+            : undefined;
+        const missions = miniatures
+            ? (this.world as World & { operations?: OperationsState }).operations?.missions
+            : undefined;
+        for (const counter of this.counters.values()) counter.graphic.visible = false;
+        this.drawBorders();
+        this.labelBoxes = [];
+        this.labelOccurrences.clear();
+        for (const label of this.labelsCache.values()) label.visible = false;
+        const size = Math.min(1 / Math.sqrt(this.zoom), 24 / (7 * this.zoom));
+        const viewport = (p: Province) => {
+            const [x, y] = this.xy(p);
+            return (
+                x * this.zoom + this.ox > -40 &&
+                x * this.zoom + this.ox < this.app.screen.width + 40 &&
+                y * this.scaleY + this.oy > -40 &&
+                y * this.scaleY + this.oy < this.app.screen.height + 40
+            );
+        };
+        if (this.zoom < 2.8) {
+            for (const label of this.countryLabels) {
+                if (
+                    !viewport(label.p) ||
+                    (this.zoom < 0.9 && label.count < 90 && label.tag !== this.world.player)
+                )
+                    continue;
+                const [x, y] = this.xy(label.p);
+                const name = label.count >= 140 ? label.name.toUpperCase() : label.tag;
+                this.label(
+                    name,
+                    x,
+                    y,
+                    (label.count >= 140 ? 14 : 11) / this.zoom,
+                    0xeee1c4,
+                    true,
+                    true,
+                );
+            }
+        }
+        for (const p of this.cities) {
+            if (!viewport(p) || (this.zoom < 2.8 && p.vp < 10)) continue;
+            const [x, y] = this.xy(p);
+            this.overlay.circle(x, y, 1.3 * size).fill(0xffe7ac);
+            if (this.zoom > 2.8)
+                this.label(
+                    p.name,
+                    x + 4 / this.zoom,
+                    y + 4 / this.scaleY,
+                    7 * size,
+                    0xffeac1,
+                    false,
+                    true,
+                );
+        }
+        const visible = this.visibleIds;
+        const groups = new Map<string, Unit[]>();
+        const selectedProvince = this.world.units.find((u) => u.id === this.unit)?.province;
+        for (const u of this.world.units) {
+            if (!visibleFormation(u, this.world.player, visible)) continue;
+            const p = this.ps.get(u.province);
+            if (!p || !viewport(p) || (this.zoom < 0.9 && u.id !== this.unit)) continue;
+            const [x, y] = this.xy(p);
+            const key =
+                mapLod(this.zoom) === 'strategic'
+                    ? u.province === selectedProvince
+                        ? 'selected'
+                        : u.tag +
+                          ':' +
+                          Math.floor((x * this.zoom) / 36) +
+                          ':' +
+                          Math.floor((y * this.scaleY) / 36)
+                    : String(u.province);
+            const list = groups.get(key) ?? [];
+            list.push(u);
+            groups.set(key, list);
+        }
+        for (const list of groups.values()) {
+            const u =
+                (miniatures ? representative(list, this.unit, this.world.player) : undefined) ??
+                list.find((u) => u.id === this.unit) ??
+                list.find((u) => u.tag === this.world.player && u.kind !== 'hq') ??
+                list[0];
+            const p = this.ps.get(u.province);
+            if (!p) continue;
+            const candidate = miniatures
+                ? this.miniature(
+                      u,
+                      p,
+                      engaged?.has(u.id) ?? false,
+                      missions?.[u.id]?.target,
+                      !!missions?.[u.id],
+                  )
+                : undefined;
+            if (candidate) this.modelCandidates.push(candidate);
+            const [x, y0] = this.xy(p),
+                y = y0 + (candidate ? (this.zoom >= 20 ? 25 : 17) : -8) / this.scaleY,
+                k = 7 * size;
+            const color = this.world.nations[u.tag]?.color ?? 0x999999;
+            const pixels = candidate ? 10 : Math.max(5, Math.round(k * this.zoom));
+            const style = [color, u.kind, u.id === this.unit, pixels].join(':');
+            let counter = this.counters.get(u.id);
+            if (!counter) {
+                counter = { graphic: new Graphics(), style: '' };
+                this.counters.set(u.id, counter);
+                this.unitsLayer.addChild(counter.graphic);
+            }
+            const g = counter.graphic;
+            if (counter.style !== style) {
+                counter.style = style;
+                g.clear();
+                g.rect(-pixels * 0.8, -pixels * 0.5, pixels * 1.6, pixels)
+                    .fill(color)
+                    .stroke({
+                        color: u.id === this.unit ? 0xffdc86 : 0x1e2c32,
+                        width: u.id === this.unit ? 2 : 1.1,
+                    });
+                if (u.kind === 'land') {
+                    g.moveTo(-pixels * 0.6, -pixels * 0.35)
+                        .lineTo(pixels * 0.6, pixels * 0.35)
+                        .moveTo(pixels * 0.6, -pixels * 0.35)
+                        .lineTo(-pixels * 0.6, pixels * 0.35)
+                        .stroke({ color: 0x18272c, width: 1.1 });
+                } else if (u.kind === 'hq') {
+                    g.rect(-pixels * 0.4, -pixels * 0.25, pixels * 0.8, pixels * 0.5).stroke({
+                        color: 0x18272c,
+                        width: 1.1,
+                    });
+                } else if (u.kind === 'air') {
+                    g.moveTo(0, -pixels * 0.37)
+                        .lineTo(0, pixels * 0.37)
+                        .moveTo(-pixels * 0.55, pixels * 0.06)
+                        .lineTo(0, -pixels * 0.16)
+                        .lineTo(pixels * 0.55, pixels * 0.06)
+                        .stroke({ color: 0x18272c, width: 1.2 });
+                } else {
+                    g.moveTo(-pixels * 0.55, 0)
+                        .lineTo(-pixels * 0.35, pixels * 0.25)
+                        .lineTo(pixels * 0.35, pixels * 0.25)
+                        .lineTo(pixels * 0.55, 0)
+                        .lineTo(-pixels * 0.55, 0)
+                        .moveTo(0, -pixels * 0.32)
+                        .lineTo(0, 0)
+                        .stroke({ color: 0x18272c, width: 1.2 });
+                }
+            }
+            g.visible = true;
+            if (u.id === this.unit)
+                this.unitsLayer.setChildIndex(g, this.unitsLayer.children.length - 1);
+            g.position.set(x, y);
+            if (miniatures)
+                this.counterHits.push({
+                    x,
+                    y,
+                    radius: Math.max(9, pixels),
+                    province: p.id,
+                    unit: u.id,
+                });
+            g.scale.set(1 / this.zoom, 1 / this.scaleY);
+            if (list.length > 1 && this.zoom >= 0.9)
+                this.label(String(list.length), x + k * 0.6, y - k * 0.8, 6 * size, 0xffffff);
+        }
+        if (worldChanged && this.modelWorldHour !== this.world.hour) {
+            if (
+                this.modelWorldHour >= 0 &&
+                miniatures &&
+                this.modelEffects &&
+                this.modelCandidates.some((c) => c.pose !== 'idle')
+            )
+                this.modelAnimationUntil = performance.now() + 240;
+            this.modelWorldHour = this.world.hour;
+        }
+        const plans = ensurePlans(this.world);
+        if (plans.visible)
+            for (const plan of plans.plans)
+                if (plan.visible)
+                    for (const item of plan.items) {
+                        const col =
+                            typeof item.color === 'number'
+                                ? item.color
+                                : parseInt(item.color.slice(1), 16);
+                        if (item.kind === 'arrow') {
+                            const a = this.ps.get(item.from),
+                                b = this.ps.get(item.to);
+                            if (!a || !b) continue;
+                            const [x, y] = this.xy(a),
+                                [X, Y] = this.xy(b);
+                            if (Math.abs(X - x) > W / 2) continue;
+                            const angle = Math.atan2(Y - y, X - x),
+                                k = 7 * size;
+                            this.overlay
+                                .moveTo(x, y)
+                                .lineTo(X, Y)
+                                .stroke({ color: col, width: 2 * size });
+                            this.overlay
+                                .moveTo(
+                                    X - k * Math.cos(angle - 0.45),
+                                    Y - k * Math.sin(angle - 0.45),
+                                )
+                                .lineTo(X, Y)
+                                .lineTo(
+                                    X - k * Math.cos(angle + 0.45),
+                                    Y - k * Math.sin(angle + 0.45),
+                                )
+                                .stroke({ color: col, width: 2 * size });
+                        } else {
+                            const p = this.ps.get(item.province);
+                            if (!p) continue;
+                            const [x, y] = this.xy(p);
+                            this.overlay
+                                .circle(x, y, 4 * size)
+                                .stroke({ color: col, width: 2 * size });
+                            if (viewport(p)) this.label(item.text, x + 4 * size, y, 8 * size, col);
+                        }
+                    }
+        const p = this.ps.get(this.selected);
+        if (p) {
+            const [x, y] = this.xy(p);
+            if (provinceOpacity(this.zoom) > 0) {
+                for (const path of this.borders.forProvince(p.id))
+                    this.drawBorderPath(this.overlay, path);
+                this.overlay.stroke({ color: 0xffd68c, width: 1.6 / this.zoom });
+            }
+            this.overlay
+                .circle(x, y, Math.max(2 / this.zoom, 2.5 * size))
+                .stroke({ color: 0xffd68c, width: 1.5 / this.zoom });
+        }
+        const u = this.world.units.find((u) => u.id === this.unit);
+        if (u) {
+            const p = this.ps.get(u.province);
+            if (p) {
+                const [x, y] = this.xy(p);
+                this.overlay.moveTo(x, y);
+                let prev = p;
+                for (const id of u.order) {
+                    const q = this.ps.get(id);
+                    if (q) {
+                        const [a, b] = this.xy(q);
+                        if (Math.abs(mapX(q.x) - mapX(prev.x)) < W / 2) this.overlay.lineTo(a, b);
+                        else this.overlay.moveTo(a, b);
+                        prev = q;
+                    }
+                }
+                this.overlay.stroke({ color: 0xf6d783, width: 1.8 / this.zoom });
+            }
+        }
+        if (this.labelsCache.size > 384) {
+            for (const [key, label] of this.labelsCache) {
+                if (!label.visible) {
+                    this.labelsCache.delete(key);
+                    label.destroy();
+                }
+                if (this.labelsCache.size <= 384) break;
+            }
+        }
+        if (this.counters.size > 512) {
+            for (const [id, counter] of this.counters) {
+                if (!counter.graphic.visible) {
+                    this.counters.delete(id);
+                    counter.graphic.destroy();
+                }
+                if (this.counters.size <= 512) break;
+            }
+        }
+        this.requestFrame();
+    }
 }
