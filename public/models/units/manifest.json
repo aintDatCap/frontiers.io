@@ -1,2757 +1,1555 @@
 {
-  "version": 1,
-  "palettes": {
-    "generic": 16777215,
-    "GER": 12568255,
-    "SOV": 12766110,
-    "USA": 14275495,
-    "ENG": 12827545,
-    "FRA": 11912887,
-    "ITA": 14799283,
-    "JAP": 14337696
-  },
-  "entries": [
-    {
-      "key": "infantry-lod1",
-      "id": "infantry",
-      "category": "land",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 984,
-      "meshes": 5,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.49919459223747253,
-          0.007000000216066837,
-          -0.22500000894069672
-        ],
-        "max": [
-          0.570487916469574,
-          1.090000033378601,
-          0.39185288548469543
-        ],
-        "size": [
-          1.0696825087070465,
-          1.0830000331625342,
-          0.6168528944253922
-        ]
-      },
-      "movingParts": [
-        "leg_0_-1",
-        "leg_0_1",
-        "leg_1_-1",
-        "leg_1_1"
-      ],
-      "bytes": 111248,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/infantry-lod1.glb"
-    },
-    {
-      "key": "infantry-lod2",
-      "id": "infantry",
-      "category": "land",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 3448,
-      "meshes": 5,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.5052028894424438,
-          0.007000000216066837,
-          -0.24510565400123596
-        ],
-        "max": [
-          0.5707848072052002,
-          1.090000033378601,
-          0.39185288548469543
-        ],
-        "size": [
-          1.075987696647644,
-          1.0830000331625342,
-          0.6369585394859314
-        ]
-      },
-      "movingParts": [
-        "leg_0_-1",
-        "leg_0_1",
-        "leg_1_-1",
-        "leg_1_1"
-      ],
-      "bytes": 377196,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/infantry-lod2.glb"
-    },
-    {
-      "key": "militia-lod1",
-      "id": "militia",
-      "category": "land",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 492,
-      "meshes": 3,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.25419458746910095,
-          0.007000000216066837,
-          -0.22500000894069672
-        ],
-        "max": [
-          0.32548788189888,
-          1.090000033378601,
-          0.27185291051864624
-        ],
-        "size": [
-          0.579682469367981,
-          1.0830000331625342,
-          0.49685291945934296
-        ]
-      },
-      "movingParts": [
-        "leg_0_-1",
-        "leg_0_1"
-      ],
-      "bytes": 56244,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/militia-lod1.glb"
-    },
-    {
-      "key": "militia-lod2",
-      "id": "militia",
-      "category": "land",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 1724,
-      "meshes": 3,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.26020288467407227,
-          0.007000000216066837,
-          -0.24510565400123596
-        ],
-        "max": [
-          0.325784832239151,
-          1.090000033378601,
-          0.27185291051864624
-        ],
-        "size": [
-          0.5859877169132233,
-          1.0830000331625342,
-          0.5169585645198822
-        ]
-      },
-      "movingParts": [
-        "leg_0_-1",
-        "leg_0_1"
-      ],
-      "bytes": 189204,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/militia-lod2.glb"
-    },
-    {
-      "key": "garrison-lod1",
-      "id": "garrison",
-      "category": "land",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 504,
-      "meshes": 3,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.25419458746910095,
-          0.007000000216066837,
-          -0.22500000894069672
-        ],
-        "max": [
-          0.32548788189888,
-          1.090000033378601,
-          0.27185291051864624
-        ],
-        "size": [
-          0.579682469367981,
-          1.0830000331625342,
-          0.49685291945934296
-        ]
-      },
-      "movingParts": [
-        "leg_0_-1",
-        "leg_0_1"
-      ],
-      "bytes": 57508,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/garrison-lod1.glb"
-    },
-    {
-      "key": "garrison-lod2",
-      "id": "garrison",
-      "category": "land",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 1736,
-      "meshes": 3,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.26020288467407227,
-          0.007000000216066837,
-          -0.24510565400123596
-        ],
-        "max": [
-          0.325784832239151,
-          1.090000033378601,
-          0.27185291051864624
-        ],
-        "size": [
-          0.5859877169132233,
-          1.0830000331625342,
-          0.5169585645198822
-        ]
-      },
-      "movingParts": [
-        "leg_0_-1",
-        "leg_0_1"
-      ],
-      "bytes": 190500,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/garrison-lod2.glb"
-    },
-    {
-      "key": "mountain-lod1",
-      "id": "mountain",
-      "category": "land",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 492,
-      "meshes": 3,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.25419458746910095,
-          0.007000000216066837,
-          -0.27000001072883606
-        ],
-        "max": [
-          0.32548788189888,
-          1.090000033378601,
-          0.27185291051864624
-        ],
-        "size": [
-          0.579682469367981,
-          1.0830000331625342,
-          0.5418529212474823
-        ]
-      },
-      "movingParts": [
-        "leg_0_-1",
-        "leg_0_1"
-      ],
-      "bytes": 56244,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/mountain-lod1.glb"
-    },
-    {
-      "key": "mountain-lod2",
-      "id": "mountain",
-      "category": "land",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 1724,
-      "meshes": 3,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.26020288467407227,
-          0.007000000216066837,
-          -0.3021690547466278
-        ],
-        "max": [
-          0.325784832239151,
-          1.090000033378601,
-          0.27185291051864624
-        ],
-        "size": [
-          0.5859877169132233,
-          1.0830000331625342,
-          0.574021965265274
-        ]
-      },
-      "movingParts": [
-        "leg_0_-1",
-        "leg_0_1"
-      ],
-      "bytes": 189204,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/mountain-lod2.glb"
-    },
-    {
-      "key": "paratrooper-lod1",
-      "id": "paratrooper",
-      "category": "land",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 504,
-      "meshes": 3,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.25419458746910095,
-          0.007000000216066837,
-          -0.25874999165534973
-        ],
-        "max": [
-          0.32548788189888,
-          1.100000023841858,
-          0.27185291051864624
-        ],
-        "size": [
-          0.579682469367981,
-          1.093000023625791,
-          0.530602902173996
-        ]
-      },
-      "movingParts": [
-        "leg_0_-1",
-        "leg_0_1"
-      ],
-      "bytes": 57508,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/paratrooper-lod1.glb"
-    },
-    {
-      "key": "paratrooper-lod2",
-      "id": "paratrooper",
-      "category": "land",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 1736,
-      "meshes": 3,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.26020288467407227,
-          0.007000000216066837,
-          -0.28790318965911865
-        ],
-        "max": [
-          0.325784832239151,
-          1.100000023841858,
-          0.27185291051864624
-        ],
-        "size": [
-          0.5859877169132233,
-          1.093000023625791,
-          0.5597561001777649
-        ]
-      },
-      "movingParts": [
-        "leg_0_-1",
-        "leg_0_1"
-      ],
-      "bytes": 190504,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/paratrooper-lod2.glb"
-    },
-    {
-      "key": "marine-lod1",
-      "id": "marine",
-      "category": "land",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 516,
-      "meshes": 3,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.25419458746910095,
-          0.007000000216066837,
-          -0.22500000894069672
-        ],
-        "max": [
-          0.32548788189888,
-          1.090000033378601,
-          0.27185291051864624
-        ],
-        "size": [
-          0.579682469367981,
-          1.0830000331625342,
-          0.49685291945934296
-        ]
-      },
-      "movingParts": [
-        "leg_0_-1",
-        "leg_0_1"
-      ],
-      "bytes": 58832,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/marine-lod1.glb"
-    },
-    {
-      "key": "marine-lod2",
-      "id": "marine",
-      "category": "land",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 1824,
-      "meshes": 3,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.26020288467407227,
-          0.007000000216066837,
-          -0.24510565400123596
-        ],
-        "max": [
-          0.325784832239151,
-          1.090000033378601,
-          0.27185291051864624
-        ],
-        "size": [
-          0.5859877169132233,
-          1.0830000331625342,
-          0.5169585645198822
-        ]
-      },
-      "movingParts": [
-        "leg_0_-1",
-        "leg_0_1"
-      ],
-      "bytes": 200004,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/marine-lod2.glb"
-    },
-    {
-      "key": "engineer-lod1",
-      "id": "engineer",
-      "category": "land",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 504,
-      "meshes": 3,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.25419458746910095,
-          0.007000000216066837,
-          -0.22500000894069672
-        ],
-        "max": [
-          0.32548788189888,
-          1.090000033378601,
-          0.27185291051864624
-        ],
-        "size": [
-          0.579682469367981,
-          1.0830000331625342,
-          0.49685291945934296
-        ]
-      },
-      "movingParts": [
-        "leg_0_-1",
-        "leg_0_1"
-      ],
-      "bytes": 57504,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/engineer-lod1.glb"
-    },
-    {
-      "key": "engineer-lod2",
-      "id": "engineer",
-      "category": "land",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 1736,
-      "meshes": 3,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.26020288467407227,
-          0.007000000216066837,
-          -0.24510565400123596
-        ],
-        "max": [
-          0.325784832239151,
-          1.090000033378601,
-          0.27185291051864624
-        ],
-        "size": [
-          0.5859877169132233,
-          1.0830000331625342,
-          0.5169585645198822
-        ]
-      },
-      "movingParts": [
-        "leg_0_-1",
-        "leg_0_1"
-      ],
-      "bytes": 190500,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/engineer-lod2.glb"
-    },
-    {
-      "key": "cavalry-lod1",
-      "id": "cavalry",
-      "category": "land",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 648,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.22629165649414062,
-          0.004999999422580004,
-          -0.6930495500564575
-        ],
-        "max": [
-          0.22629165649414062,
-          1.5,
-          0.7389301657676697
-        ],
-        "size": [
-          0.45258331298828125,
-          1.49500000057742,
-          1.4319797158241272
-        ]
-      },
-      "movingParts": [],
-      "bytes": 71248,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/cavalry-lod1.glb"
-    },
-    {
-      "key": "cavalry-lod2",
-      "id": "cavalry",
-      "category": "land",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 1828,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.23499999940395355,
-          0.004999999422580004,
-          -0.6930495500564575
-        ],
-        "max": [
-          0.23499999940395355,
-          1.5,
-          0.7664197683334351
-        ],
-        "size": [
-          0.4699999988079071,
-          1.49500000057742,
-          1.4594693183898926
-        ]
-      },
-      "movingParts": [],
-      "bytes": 198624,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/cavalry-lod2.glb"
-    },
-    {
-      "key": "motorized-lod1",
-      "id": "motorized",
-      "category": "land",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 396,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.47999998927116394,
-          0.03545517846941948,
-          -0.9800000190734863
-        ],
-        "max": [
-          0.47999998927116394,
-          0.8550000190734863,
-          0.8199999928474426
-        ],
-        "size": [
-          0.9599999785423279,
-          0.8195448406040668,
-          1.800000011920929
-        ]
-      },
-      "movingParts": [],
-      "bytes": 43984,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/motorized-lod1.glb"
-    },
-    {
-      "key": "motorized-lod2",
-      "id": "motorized",
-      "category": "land",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 984,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.5,
-          0.010000002570450306,
-          -0.9800000190734863
-        ],
-        "max": [
-          0.5,
-          0.8550000190734863,
-          0.9399999976158142
-        ],
-        "size": [
-          1,
-          0.845000016503036,
-          1.9200000166893005
-        ]
-      },
-      "movingParts": [],
-      "bytes": 107456,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/motorized-lod2.glb"
-    },
-    {
-      "key": "mechanized-lod1",
-      "id": "mechanized",
-      "category": "land",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 504,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.5099999904632568,
-          0.03545517846941948,
-          -0.9300000071525574
-        ],
-        "max": [
-          0.5099999904632568,
-          0.8399999737739563,
-          0.8199999928474426
-        ],
-        "size": [
-          1.0199999809265137,
-          0.8045447953045368,
-          1.75
-        ]
-      },
-      "movingParts": [],
-      "bytes": 55648,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/mechanized-lod1.glb"
-    },
-    {
-      "key": "mechanized-lod2",
-      "id": "mechanized",
-      "category": "land",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 1208,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.5099999904632568,
-          0.010000002570450306,
-          -0.9300000071525574
-        ],
-        "max": [
-          0.5099999904632568,
-          0.8399999737739563,
-          0.9399999976158142
-        ],
-        "size": [
-          1.0199999809265137,
-          0.829999971203506,
-          1.8700000047683716
-        ]
-      },
-      "movingParts": [],
-      "bytes": 131680,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/mechanized-lod2.glb"
-    },
-    {
-      "key": "light_armor-lod1",
-      "id": "light_armor",
-      "category": "land",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 344,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.44749999046325684,
-          0.08127310127019882,
-          -0.7250000238418579
-        ],
-        "max": [
-          0.44749999046325684,
-          0.9399999976158142,
-          1.2035000324249268
-        ],
-        "size": [
-          0.8949999809265137,
-          0.8587268963456154,
-          1.9285000562667847
-        ]
-      },
-      "movingParts": [],
-      "bytes": 38368,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/light_armor-lod1.glb"
-    },
-    {
-      "key": "light_armor-lod2",
-      "id": "light_armor",
-      "category": "land",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 1864,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.45750001072883606,
-          0.06599999964237213,
-          -0.7250000238418579
-        ],
-        "max": [
-          0.45750001072883606,
-          1,
-          1.2035000324249268
-        ],
-        "size": [
-          0.9150000214576721,
-          0.9340000003576279,
-          1.9285000562667847
-        ]
-      },
-      "movingParts": [],
-      "bytes": 202512,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/light_armor-lod2.glb"
-    },
-    {
-      "key": "medium_armor-lod1",
-      "id": "medium_armor",
-      "category": "land",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 344,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.5550000071525574,
-          0.08127310127019882,
-          -0.875
-        ],
-        "max": [
-          0.5550000071525574,
-          0.9399999976158142,
-          1.4524999856948853
-        ],
-        "size": [
-          1.1100000143051147,
-          0.8587268963456154,
-          2.3274999856948853
-        ]
-      },
-      "movingParts": [],
-      "bytes": 38356,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/medium_armor-lod1.glb"
-    },
-    {
-      "key": "medium_armor-lod2",
-      "id": "medium_armor",
-      "category": "land",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 1864,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.5649999976158142,
-          0.06599999964237213,
-          -0.875
-        ],
-        "max": [
-          0.5649999976158142,
-          1,
-          1.4524999856948853
-        ],
-        "size": [
-          1.1299999952316284,
-          0.9340000003576279,
-          2.3274999856948853
-        ]
-      },
-      "movingParts": [],
-      "bytes": 202500,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/medium_armor-lod2.glb"
-    },
-    {
-      "key": "medium_armor-german-lod1",
-      "id": "medium_armor",
-      "category": "land",
-      "lod": 1,
-      "preset": "german",
-      "palette": "generic",
-      "triangles": 344,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.5550000071525574,
-          0.08127310127019882,
-          -0.925000011920929
-        ],
-        "max": [
-          0.5550000071525574,
-          0.9399999976158142,
-          1.535499930381775
-        ],
-        "size": [
-          1.1100000143051147,
-          0.8587268963456154,
-          2.460499942302704
-        ]
-      },
-      "movingParts": [],
-      "bytes": 38372,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/medium_armor-german-lod1.glb"
-    },
-    {
-      "key": "medium_armor-german-lod2",
-      "id": "medium_armor",
-      "category": "land",
-      "lod": 2,
-      "preset": "german",
-      "palette": "generic",
-      "triangles": 1864,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.5649999976158142,
-          0.06599999964237213,
-          -0.925000011920929
-        ],
-        "max": [
-          0.5649999976158142,
-          1,
-          1.535499930381775
-        ],
-        "size": [
-          1.1299999952316284,
-          0.9340000003576279,
-          2.460499942302704
-        ]
-      },
-      "movingParts": [],
-      "bytes": 202520,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/medium_armor-german-lod2.glb"
-    },
-    {
-      "key": "medium_armor-soviet-lod1",
-      "id": "medium_armor",
-      "category": "land",
-      "lod": 1,
-      "preset": "soviet",
-      "palette": "generic",
-      "triangles": 308,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.5249000191688538,
-          0.08127310127019882,
-          -0.824999988079071
-        ],
-        "max": [
-          0.5249000191688538,
-          0.9656500220298767,
-          1.3695000410079956
-        ],
-        "size": [
-          1.0498000383377075,
-          0.8843769207596779,
-          2.1945000290870667
-        ]
-      },
-      "movingParts": [],
-      "bytes": 34484,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/medium_armor-soviet-lod1.glb"
-    },
-    {
-      "key": "medium_armor-soviet-lod2",
-      "id": "medium_armor",
-      "category": "land",
-      "lod": 2,
-      "preset": "soviet",
-      "palette": "generic",
-      "triangles": 1904,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.5349000096321106,
-          0.06599999964237213,
-          -0.824999988079071
-        ],
-        "max": [
-          0.5349000096321106,
-          1,
-          1.3695000410079956
-        ],
-        "size": [
-          1.0698000192642212,
-          0.9340000003576279,
-          2.1945000290870667
-        ]
-      },
-      "movingParts": [],
-      "bytes": 206840,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/medium_armor-soviet-lod2.glb"
-    },
-    {
-      "key": "medium_armor-american-lod1",
-      "id": "medium_armor",
-      "category": "land",
-      "lod": 1,
-      "preset": "american",
-      "palette": "generic",
-      "triangles": 308,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.5679000020027161,
-          0.08127310127019882,
-          -0.875
-        ],
-        "max": [
-          0.5679000020027161,
-          1.0422999858856201,
-          1.4524999856948853
-        ],
-        "size": [
-          1.1358000040054321,
-          0.9610268846154213,
-          2.3274999856948853
-        ]
-      },
-      "movingParts": [],
-      "bytes": 34472,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/medium_armor-american-lod1.glb"
-    },
-    {
-      "key": "medium_armor-american-lod2",
-      "id": "medium_armor",
-      "category": "land",
-      "lod": 2,
-      "preset": "american",
-      "palette": "generic",
-      "triangles": 1904,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.5778999924659729,
-          0.06599999964237213,
-          -0.875
-        ],
-        "max": [
-          0.5778999924659729,
-          1.0700000524520874,
-          1.4524999856948853
-        ],
-        "size": [
-          1.1557999849319458,
-          1.0040000528097153,
-          2.3274999856948853
-        ]
-      },
-      "movingParts": [],
-      "bytes": 206844,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/medium_armor-american-lod2.glb"
-    },
-    {
-      "key": "heavy_armor-lod1",
-      "id": "heavy_armor",
-      "category": "land",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 344,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.6323999762535095,
-          0.08127310127019882,
-          -0.9649999737739563
-        ],
-        "max": [
-          0.6323999762535095,
-          1.1799999475479126,
-          1.6018999814987183
-        ],
-        "size": [
-          1.264799952507019,
-          1.0987268462777138,
-          2.5668999552726746
-        ]
-      },
-      "movingParts": [],
-      "bytes": 38368,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/heavy_armor-lod1.glb"
-    },
-    {
-      "key": "heavy_armor-lod2",
-      "id": "heavy_armor",
-      "category": "land",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 1864,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.6424000263214111,
-          0.06599999964237213,
-          -0.9649999737739563
-        ],
-        "max": [
-          0.6424000263214111,
-          1.2400000095367432,
-          1.6018999814987183
-        ],
-        "size": [
-          1.2848000526428223,
-          1.174000009894371,
-          2.5668999552726746
-        ]
-      },
-      "movingParts": [],
-      "bytes": 202524,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/heavy_armor-lod2.glb"
-    },
-    {
-      "key": "artillery-lod1",
-      "id": "artillery",
-      "category": "land",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 240,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.46000000834465027,
-          0.03081415221095085,
-          -0.8403383493423462
-        ],
-        "max": [
-          0.46000000834465027,
-          0.6371445059776306,
-          0.8030508160591125
-        ],
-        "size": [
-          0.9200000166893005,
-          0.6063303537666798,
-          1.6433891654014587
-        ]
-      },
-      "movingParts": [],
-      "bytes": 27128,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/artillery-lod1.glb"
-    },
-    {
-      "key": "artillery-lod2",
-      "id": "artillery",
-      "category": "land",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 420,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.46000000834465027,
-          -4.172325152040912e-9,
-          -0.8403383493423462
-        ],
-        "max": [
-          0.46000000834465027,
-          0.6371445059776306,
-          0.8030508160591125
-        ],
-        "size": [
-          0.9200000166893005,
-          0.6371445101499558,
-          1.6433891654014587
-        ]
-      },
-      "movingParts": [],
-      "bytes": 46576,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/artillery-lod2.glb"
-    },
-    {
-      "key": "anti_tank-lod1",
-      "id": "anti_tank",
-      "category": "land",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 240,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.46000000834465027,
-          0.03081415221095085,
-          -0.8403383493423462
-        ],
-        "max": [
-          0.46000000834465027,
-          0.5071445107460022,
-          0.9425991773605347
-        ],
-        "size": [
-          0.9200000166893005,
-          0.47633035853505135,
-          1.7829375267028809
-        ]
-      },
-      "movingParts": [],
-      "bytes": 27128,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/anti_tank-lod1.glb"
-    },
-    {
-      "key": "anti_tank-lod2",
-      "id": "anti_tank",
-      "category": "land",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 420,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.46000000834465027,
-          -4.172325152040912e-9,
-          -0.8403383493423462
-        ],
-        "max": [
-          0.46000000834465027,
-          0.5071445107460022,
-          0.9425991773605347
-        ],
-        "size": [
-          0.9200000166893005,
-          0.5071445149183273,
-          1.7829375267028809
-        ]
-      },
-      "movingParts": [],
-      "bytes": 46576,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/anti_tank-lod2.glb"
-    },
-    {
-      "key": "anti_air-lod1",
-      "id": "anti_air",
-      "category": "land",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 264,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.46000000834465027,
-          0.03081415221095085,
-          -0.8403383493423462
-        ],
-        "max": [
-          0.46000000834465027,
-          1.2720999717712402,
-          0.5971402525901794
-        ],
-        "size": [
-          0.9200000166893005,
-          1.2412858195602894,
-          1.4374786019325256
-        ]
-      },
-      "movingParts": [],
-      "bytes": 29720,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/anti_air-lod1.glb"
-    },
-    {
-      "key": "anti_air-lod2",
-      "id": "anti_air",
-      "category": "land",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 468,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.46000000834465027,
-          -4.172325152040912e-9,
-          -0.8403383493423462
-        ],
-        "max": [
-          0.46000000834465027,
-          1.2720999717712402,
-          0.5971402525901794
-        ],
-        "size": [
-          0.9200000166893005,
-          1.2720999759435654,
-          1.4374786019325256
-        ]
-      },
-      "movingParts": [],
-      "bytes": 51760,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/anti_air-lod2.glb"
-    },
-    {
-      "key": "rocket_artillery-lod1",
-      "id": "rocket_artillery",
-      "category": "land",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 312,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.46000000834465027,
-          0.03081415221095085,
-          -0.8403383493423462
-        ],
-        "max": [
-          0.46000000834465027,
-          0.7842404842376709,
-          0.5111170411109924
-        ],
-        "size": [
-          0.9200000166893005,
-          0.75342633202672,
-          1.3514553904533386
-        ]
-      },
-      "movingParts": [],
-      "bytes": 34912,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/rocket_artillery-lod1.glb"
-    },
-    {
-      "key": "rocket_artillery-lod2",
-      "id": "rocket_artillery",
-      "category": "land",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 660,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.46000000834465027,
-          -4.172325152040912e-9,
-          -0.8403383493423462
-        ],
-        "max": [
-          0.46000000834465027,
-          0.7842404842376709,
-          0.5111170411109924
-        ],
-        "size": [
-          0.9200000166893005,
-          0.784240488409996,
-          1.3514553904533386
-        ]
-      },
-      "movingParts": [],
-      "bytes": 72504,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/rocket_artillery-lod2.glb"
-    },
-    {
-      "key": "tank_destroyer-lod1",
-      "id": "tank_destroyer",
-      "category": "land",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 344,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.5550000071525574,
-          0.08127310127019882,
-          -0.875
-        ],
-        "max": [
-          0.5550000071525574,
-          0.9599999785423279,
-          1.4524999856948853
-        ],
-        "size": [
-          1.1100000143051147,
-          0.8787268772721291,
-          2.3274999856948853
-        ]
-      },
-      "movingParts": [],
-      "bytes": 38356,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/tank_destroyer-lod1.glb"
-    },
-    {
-      "key": "tank_destroyer-lod2",
-      "id": "tank_destroyer",
-      "category": "land",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 1804,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.5649999976158142,
-          0.06599999964237213,
-          -0.875
-        ],
-        "max": [
-          0.5649999976158142,
-          0.9599999785423279,
-          1.4524999856948853
-        ],
-        "size": [
-          1.1299999952316284,
-          0.8939999788999557,
-          2.3274999856948853
-        ]
-      },
-      "movingParts": [],
-      "bytes": 196040,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/tank_destroyer-lod2.glb"
-    },
-    {
-      "key": "fighter-lod1",
-      "id": "fighter",
-      "category": "air",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 220,
-      "meshes": 2,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -1.0399999618530273,
-          0.21777401864528656,
-          -0.925000011920929
-        ],
-        "max": [
-          1.0399999618530273,
-          0.5699999928474426,
-          1.0360000133514404
-        ],
-        "size": [
-          2.0799999237060547,
-          0.35222597420215607,
-          1.9610000252723694
-        ]
-      },
-      "movingParts": [
-        "prop_0"
-      ],
-      "bytes": 25880,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/fighter-lod1.glb"
-    },
-    {
-      "key": "fighter-lod2",
-      "id": "fighter",
-      "category": "air",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 428,
-      "meshes": 2,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -1.0399999618530273,
-          0.06787218153476715,
-          -0.925000011920929
-        ],
-        "max": [
-          1.0399999618530273,
-          0.5721278190612793,
-          1.0360000133514404
-        ],
-        "size": [
-          2.0799999237060547,
-          0.5042556375265121,
-          1.9610000252723694
-        ]
-      },
-      "movingParts": [
-        "prop_0"
-      ],
-      "bytes": 48352,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/fighter-lod2.glb"
-    },
-    {
-      "key": "cas-lod1",
-      "id": "cas",
-      "category": "air",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 220,
-      "meshes": 2,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -1.2200000286102295,
-          0.21347887814044952,
-          -0.949999988079071
-        ],
-        "max": [
-          1.2200000286102295,
-          0.5699999928474426,
-          1.0640000104904175
-        ],
-        "size": [
-          2.440000057220459,
-          0.3565211147069931,
-          2.0139999985694885
-        ]
-      },
-      "movingParts": [
-        "prop_0"
-      ],
-      "bytes": 25880,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/cas-lod1.glb"
-    },
-    {
-      "key": "cas-lod2",
-      "id": "cas",
-      "category": "air",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 628,
-      "meshes": 2,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -1.2200000286102295,
-          0.06787218153476715,
-          -0.949999988079071
-        ],
-        "max": [
-          1.2200000286102295,
-          0.5721278190612793,
-          1.0640000104904175
-        ],
-        "size": [
-          2.440000057220459,
-          0.5042556375265121,
-          2.0139999985694885
-        ]
-      },
-      "movingParts": [
-        "prop_0"
-      ],
-      "bytes": 69952,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/cas-lod2.glb"
-    },
-    {
-      "key": "tactical_bomber-lod1",
-      "id": "tactical_bomber",
-      "category": "air",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 392,
-      "meshes": 3,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -1.4199999570846558,
-          0.17040707170963287,
-          -1.0750000476837158
-        ],
-        "max": [
-          1.4199999570846558,
-          0.5699999928474426,
-          1.0750000476837158
-        ],
-        "size": [
-          2.8399999141693115,
-          0.39959292113780975,
-          2.1500000953674316
-        ]
-      },
-      "movingParts": [
-        "prop_0",
-        "prop_1"
-      ],
-      "bytes": 45388,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/tactical_bomber-lod1.glb"
-    },
-    {
-      "key": "tactical_bomber-lod2",
-      "id": "tactical_bomber",
-      "category": "air",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 880,
-      "meshes": 3,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -1.4199999570846558,
-          0.05465437099337578,
-          -1.0750000476837158
-        ],
-        "max": [
-          1.4199999570846558,
-          0.5699999928474426,
-          1.0750000476837158
-        ],
-        "size": [
-          2.8399999141693115,
-          0.5153456218540668,
-          2.1500000953674316
-        ]
-      },
-      "movingParts": [
-        "prop_0",
-        "prop_1"
-      ],
-      "bytes": 98092,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/tactical_bomber-lod2.glb"
-    },
-    {
-      "key": "strategic_bomber-lod1",
-      "id": "strategic_bomber",
-      "category": "air",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 600,
-      "meshes": 5,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -1.9500000476837158,
-          0.15311691164970398,
-          -1.3250000476837158
-        ],
-        "max": [
-          1.9500000476837158,
-          0.576291024684906,
-          1.3250000476837158
-        ],
-        "size": [
-          3.9000000953674316,
-          0.423174113035202,
-          2.6500000953674316
-        ]
-      },
-      "movingParts": [
-        "prop_0",
-        "prop_1",
-        "prop_2",
-        "prop_3"
-      ],
-      "bytes": 69708,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/strategic_bomber-lod1.glb"
-    },
-    {
-      "key": "strategic_bomber-lod2",
-      "id": "strategic_bomber",
-      "category": "air",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 1304,
-      "meshes": 5,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -1.9500000476837158,
-          0.05465437099337578,
-          -1.3250000476837158
-        ],
-        "max": [
-          1.9500000476837158,
-          0.576291024684906,
-          1.3250000476837158
-        ],
-        "size": [
-          3.9000000953674316,
-          0.5216366536915302,
-          2.6500000953674316
-        ]
-      },
-      "movingParts": [
-        "prop_0",
-        "prop_1",
-        "prop_2",
-        "prop_3"
-      ],
-      "bytes": 145752,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/strategic_bomber-lod2.glb"
-    },
-    {
-      "key": "naval_bomber-lod1",
-      "id": "naval_bomber",
-      "category": "air",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 392,
-      "meshes": 3,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -1.659999966621399,
-          0.17040707170963287,
-          -1.100000023841858
-        ],
-        "max": [
-          1.659999966621399,
-          0.5699999928474426,
-          1.100000023841858
-        ],
-        "size": [
-          3.319999933242798,
-          0.39959292113780975,
-          2.200000047683716
-        ]
-      },
-      "movingParts": [
-        "prop_0",
-        "prop_1"
-      ],
-      "bytes": 45384,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/naval_bomber-lod1.glb"
-    },
-    {
-      "key": "naval_bomber-lod2",
-      "id": "naval_bomber",
-      "category": "air",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 780,
-      "meshes": 3,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -1.659999966621399,
-          0.05465437099337578,
-          -1.100000023841858
-        ],
-        "max": [
-          1.659999966621399,
-          0.5699999928474426,
-          1.100000023841858
-        ],
-        "size": [
-          3.319999933242798,
-          0.5153456218540668,
-          2.200000047683716
-        ]
-      },
-      "movingParts": [
-        "prop_0",
-        "prop_1"
-      ],
-      "bytes": 87292,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/naval_bomber-lod2.glb"
-    },
-    {
-      "key": "transport_plane-lod1",
-      "id": "transport_plane",
-      "category": "air",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 392,
-      "meshes": 3,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -1.5499999523162842,
-          0.1424647867679596,
-          -1.2100000381469727
-        ],
-        "max": [
-          1.5499999523162842,
-          0.5926499962806702,
-          1.2100000381469727
-        ],
-        "size": [
-          3.0999999046325684,
-          0.45018520951271057,
-          2.4200000762939453
-        ]
-      },
-      "movingParts": [
-        "prop_0",
-        "prop_1"
-      ],
-      "bytes": 45388,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/transport_plane-lod1.glb"
-    },
-    {
-      "key": "transport_plane-lod2",
-      "id": "transport_plane",
-      "category": "air",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 900,
-      "meshes": 3,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -1.5499999523162842,
-          0.05465437099337578,
-          -1.2100000381469727
-        ],
-        "max": [
-          1.5499999523162842,
-          0.5926499962806702,
-          1.2100000381469727
-        ],
-        "size": [
-          3.0999999046325684,
-          0.5379956252872944,
-          2.4200000762939453
-        ]
-      },
-      "movingParts": [
-        "prop_0",
-        "prop_1"
-      ],
-      "bytes": 100252,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/transport_plane-lod2.glb"
-    },
-    {
-      "key": "destroyer-lod1",
-      "id": "destroyer",
-      "category": "naval",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 532,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.1899999976158142,
-          -0.03680000081658363,
-          -1.0499999523162842
-        ],
-        "max": [
-          0.1899999976158142,
-          0.8100000023841858,
-          1.0499999523162842
-        ],
-        "size": [
-          0.3799999952316284,
-          0.8468000032007694,
-          2.0999999046325684
-        ]
-      },
-      "movingParts": [],
-      "bytes": 58668,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/destroyer-lod1.glb"
-    },
-    {
-      "key": "destroyer-lod2",
-      "id": "destroyer",
-      "category": "naval",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 1376,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.1899999976158142,
-          -0.03680000081658363,
-          -1.0499999523162842
-        ],
-        "max": [
-          0.1899999976158142,
-          0.8100000023841858,
-          1.0499999523162842
-        ],
-        "size": [
-          0.3799999952316284,
-          0.8468000032007694,
-          2.0999999046325684
-        ]
-      },
-      "movingParts": [],
-      "bytes": 149824,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/destroyer-lod2.glb"
-    },
-    {
-      "key": "light_cruiser-lod1",
-      "id": "light_cruiser",
-      "category": "naval",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 688,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.24500000476837158,
-          -0.0414000004529953,
-          -1.225000023841858
-        ],
-        "max": [
-          0.24500000476837158,
-          0.8299999833106995,
-          1.225000023841858
-        ],
-        "size": [
-          0.49000000953674316,
-          0.8713999837636948,
-          2.450000047683716
-        ]
-      },
-      "movingParts": [],
-      "bytes": 75520,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/light_cruiser-lod1.glb"
-    },
-    {
-      "key": "light_cruiser-lod2",
-      "id": "light_cruiser",
-      "category": "naval",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 1628,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.24500000476837158,
-          -0.0414000004529953,
-          -1.225000023841858
-        ],
-        "max": [
-          0.24500000476837158,
-          0.8299999833106995,
-          1.225000023841858
-        ],
-        "size": [
-          0.49000000953674316,
-          0.8713999837636948,
-          2.450000047683716
-        ]
-      },
-      "movingParts": [],
-      "bytes": 177044,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/light_cruiser-lod2.glb"
-    },
-    {
-      "key": "heavy_cruiser-lod1",
-      "id": "heavy_cruiser",
-      "category": "naval",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 688,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.28999999165534973,
-          -0.04830000177025795,
-          -1.3250000476837158
-        ],
-        "max": [
-          0.28999999165534973,
-          0.8600000143051147,
-          1.3250000476837158
-        ],
-        "size": [
-          0.5799999833106995,
-          0.9083000160753727,
-          2.6500000953674316
-        ]
-      },
-      "movingParts": [],
-      "bytes": 75520,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/heavy_cruiser-lod1.glb"
-    },
-    {
-      "key": "heavy_cruiser-lod2",
-      "id": "heavy_cruiser",
-      "category": "naval",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 1628,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.28999999165534973,
-          -0.04830000177025795,
-          -1.3250000476837158
-        ],
-        "max": [
-          0.28999999165534973,
-          0.8600000143051147,
-          1.3250000476837158
-        ],
-        "size": [
-          0.5799999833106995,
-          0.9083000160753727,
-          2.6500000953674316
-        ]
-      },
-      "movingParts": [],
-      "bytes": 177044,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/heavy_cruiser-lod2.glb"
-    },
-    {
-      "key": "battleship-lod1",
-      "id": "battleship",
-      "category": "naval",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 892,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.375,
-          -0.057500001043081284,
-          -1.5312113761901855
-        ],
-        "max": [
-          0.375,
-          0.8999999761581421,
-          1.5617114305496216
-        ],
-        "size": [
-          0.75,
-          0.9574999772012234,
-          3.092922806739807
-        ]
-      },
-      "movingParts": [],
-      "bytes": 97524,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/battleship-lod1.glb"
-    },
-    {
-      "key": "battleship-lod2",
-      "id": "battleship",
-      "category": "naval",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 1976,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.375,
-          -0.057500001043081284,
-          -1.5312113761901855
-        ],
-        "max": [
-          0.375,
-          1.0099999904632568,
-          1.5617114305496216
-        ],
-        "size": [
-          0.75,
-          1.0674999915063381,
-          3.092922806739807
-        ]
-      },
-      "movingParts": [],
-      "bytes": 214600,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/battleship-lod2.glb"
-    },
-    {
-      "key": "carrier-lod1",
-      "id": "carrier",
-      "category": "naval",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 352,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.4535999894142151,
-          -0.0551999993622303,
-          -1.5750000476837158
-        ],
-        "max": [
-          0.4535999894142151,
-          0.8899999856948853,
-          1.5750000476837158
-        ],
-        "size": [
-          0.9071999788284302,
-          0.9451999850571156,
-          3.1500000953674316
-        ]
-      },
-      "movingParts": [],
-      "bytes": 39224,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/carrier-lod1.glb"
-    },
-    {
-      "key": "carrier-lod2",
-      "id": "carrier",
-      "category": "naval",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 640,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.4535999894142151,
-          -0.0551999993622303,
-          -1.5750000476837158
-        ],
-        "max": [
-          0.4535999894142151,
-          0.8899999856948853,
-          1.5750000476837158
-        ],
-        "size": [
-          0.9071999788284302,
-          0.9451999850571156,
-          3.1500000953674316
-        ]
-      },
-      "movingParts": [],
-      "bytes": 70328,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/carrier-lod2.glb"
-    },
-    {
-      "key": "submarine-lod1",
-      "id": "submarine",
-      "category": "naval",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 192,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.2800000011920929,
-          -0.07325317710638046,
-          -1.125
-        ],
-        "max": [
-          0.2800000011920929,
-          0.47999998927116394,
-          1.125
-        ],
-        "size": [
-          0.5600000023841858,
-          0.5532531663775444,
-          2.25
-        ]
-      },
-      "movingParts": [],
-      "bytes": 21920,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/submarine-lod1.glb"
-    },
-    {
-      "key": "submarine-lod2",
-      "id": "submarine",
-      "category": "naval",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 348,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.2800000011920929,
-          -0.09000000357627869,
-          -1.125
-        ],
-        "max": [
-          0.2800000011920929,
-          0.47999998927116394,
-          1.125
-        ],
-        "size": [
-          0.5600000023841858,
-          0.5699999928474426,
-          2.25
-        ]
-      },
-      "movingParts": [],
-      "bytes": 38772,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/submarine-lod2.glb"
-    },
-    {
-      "key": "transport_ship-lod1",
-      "id": "transport_ship",
-      "category": "naval",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 376,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.32499998807907104,
-          -0.0551999993622303,
-          -1.274999976158142
-        ],
-        "max": [
-          0.32499998807907104,
-          0.8899999856948853,
-          1.274999976158142
-        ],
-        "size": [
-          0.6499999761581421,
-          0.9451999850571156,
-          2.549999952316284
-        ]
-      },
-      "movingParts": [],
-      "bytes": 41824,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/transport_ship-lod1.glb"
-    },
-    {
-      "key": "transport_ship-lod2",
-      "id": "transport_ship",
-      "category": "naval",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 688,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.32499998807907104,
-          -0.0551999993622303,
-          -1.274999976158142
-        ],
-        "max": [
-          0.32499998807907104,
-          0.8899999856948853,
-          1.274999976158142
-        ],
-        "size": [
-          0.6499999761581421,
-          0.9451999850571156,
-          2.549999952316284
-        ]
-      },
-      "movingParts": [],
-      "bytes": 75520,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/transport_ship-lod2.glb"
-    },
-    {
-      "key": "hq-lod1",
-      "id": "hq",
-      "category": "hq",
-      "lod": 1,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 432,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.47999998927116394,
-          0.03545517846941948,
-          -0.9800000190734863
-        ],
-        "max": [
-          0.47999998927116394,
-          1.280751347541809,
-          0.8199999928474426
-        ],
-        "size": [
-          0.9599999785423279,
-          1.2452961690723896,
-          1.800000011920929
-        ]
-      },
-      "movingParts": [],
-      "bytes": 47860,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/hq-lod1.glb"
-    },
-    {
-      "key": "hq-lod2",
-      "id": "hq",
-      "category": "hq",
-      "lod": 2,
-      "preset": "generic",
-      "palette": "generic",
-      "triangles": 1044,
-      "meshes": 1,
-      "materials": 1,
-      "bounds": {
-        "min": [
-          -0.5,
-          0.010000002570450306,
-          -0.9800000190734863
-        ],
-        "max": [
-          0.5,
-          1.280751347541809,
-          0.9399999976158142
-        ],
-        "size": [
-          1,
-          1.2707513449713588,
-          1.9200000166893005
-        ]
-      },
-      "movingParts": [],
-      "bytes": 113928,
-      "pivot": [
-        0,
-        0,
-        0
-      ],
-      "seed": 1,
-      "version": 1,
-      "path": "/models/units/hq-lod2.glb"
-    }
-  ]
+    "version": 1,
+    "palettes": {
+        "generic": 16777215,
+        "GER": 12568255,
+        "SOV": 12766110,
+        "USA": 14275495,
+        "ENG": 12827545,
+        "FRA": 11912887,
+        "ITA": 14799283,
+        "JAP": 14337696
+    },
+    "entries": [
+        {
+            "key": "infantry-lod1",
+            "id": "infantry",
+            "category": "land",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 984,
+            "meshes": 5,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.49919459223747253, 0.007000000216066837, -0.22500000894069672],
+                "max": [0.570487916469574, 1.090000033378601, 0.39185288548469543],
+                "size": [1.0696825087070465, 1.0830000331625342, 0.6168528944253922]
+            },
+            "movingParts": ["leg_0_-1", "leg_0_1", "leg_1_-1", "leg_1_1"],
+            "bytes": 111248,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/infantry-lod1.glb"
+        },
+        {
+            "key": "infantry-lod2",
+            "id": "infantry",
+            "category": "land",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 3448,
+            "meshes": 5,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.5052028894424438, 0.007000000216066837, -0.24510565400123596],
+                "max": [0.5707848072052002, 1.090000033378601, 0.39185288548469543],
+                "size": [1.075987696647644, 1.0830000331625342, 0.6369585394859314]
+            },
+            "movingParts": ["leg_0_-1", "leg_0_1", "leg_1_-1", "leg_1_1"],
+            "bytes": 377196,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/infantry-lod2.glb"
+        },
+        {
+            "key": "militia-lod1",
+            "id": "militia",
+            "category": "land",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 540,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.25419458746910095, 0.007000000216066837, -0.22500000894069672],
+                "max": [0.32548788189888, 1.090000033378601, 0.27185291051864624],
+                "size": [0.579682469367981, 1.0830000331625342, 0.49685291945934296]
+            },
+            "movingParts": ["leg_0_-1", "leg_0_1"],
+            "bytes": 61428,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/militia-lod1.glb"
+        },
+        {
+            "key": "militia-lod2",
+            "id": "militia",
+            "category": "land",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 1924,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.26020288467407227, 0.007000000216066837, -0.24510565400123596],
+                "max": [0.325784832239151, 1.090000033378601, 0.27185291051864624],
+                "size": [0.5859877169132233, 1.0830000331625342, 0.5169585645198822]
+            },
+            "movingParts": ["leg_0_-1", "leg_0_1"],
+            "bytes": 210804,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/militia-lod2.glb"
+        },
+        {
+            "key": "garrison-lod1",
+            "id": "garrison",
+            "category": "land",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 528,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.25419458746910095, 0.007000000216066837, -0.22500000894069672],
+                "max": [0.32548788189888, 1.090000033378601, 0.27185291051864624],
+                "size": [0.579682469367981, 1.0830000331625342, 0.49685291945934296]
+            },
+            "movingParts": ["leg_0_-1", "leg_0_1"],
+            "bytes": 60100,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/garrison-lod1.glb"
+        },
+        {
+            "key": "garrison-lod2",
+            "id": "garrison",
+            "category": "land",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 1836,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.26020288467407227, 0.007000000216066837, -0.24510565400123596],
+                "max": [0.325784832239151, 1.090000033378601, 0.27185291051864624],
+                "size": [0.5859877169132233, 1.0830000331625342, 0.5169585645198822]
+            },
+            "movingParts": ["leg_0_-1", "leg_0_1"],
+            "bytes": 201300,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/garrison-lod2.glb"
+        },
+        {
+            "key": "mountain-lod1",
+            "id": "mountain",
+            "category": "land",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 540,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.25419458746910095, 0.007000000216066837, -0.2837499976158142],
+                "max": [0.32548788189888, 1.090000033378601, 0.27185291051864624],
+                "size": [0.579682469367981, 1.0830000331625342, 0.5556029081344604]
+            },
+            "movingParts": ["leg_0_-1", "leg_0_1"],
+            "bytes": 61428,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/mountain-lod1.glb"
+        },
+        {
+            "key": "mountain-lod2",
+            "id": "mountain",
+            "category": "land",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 1872,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.26020288467407227, 0.007000000216066837, -0.3021690547466278],
+                "max": [0.325784832239151, 1.090000033378601, 0.27185291051864624],
+                "size": [0.5859877169132233, 1.0830000331625342, 0.574021965265274]
+            },
+            "movingParts": ["leg_0_-1", "leg_0_1"],
+            "bytes": 205188,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/mountain-lod2.glb"
+        },
+        {
+            "key": "paratrooper-lod1",
+            "id": "paratrooper",
+            "category": "land",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 504,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.25419458746910095, 0.007000000216066837, -0.25874999165534973],
+                "max": [0.32548788189888, 1.100000023841858, 0.27185291051864624],
+                "size": [0.579682469367981, 1.093000023625791, 0.530602902173996]
+            },
+            "movingParts": ["leg_0_-1", "leg_0_1"],
+            "bytes": 57508,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/paratrooper-lod1.glb"
+        },
+        {
+            "key": "paratrooper-lod2",
+            "id": "paratrooper",
+            "category": "land",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 1736,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.26020288467407227, 0.007000000216066837, -0.28790318965911865],
+                "max": [0.325784832239151, 1.100000023841858, 0.27185291051864624],
+                "size": [0.5859877169132233, 1.093000023625791, 0.5597561001777649]
+            },
+            "movingParts": ["leg_0_-1", "leg_0_1"],
+            "bytes": 190504,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/paratrooper-lod2.glb"
+        },
+        {
+            "key": "marine-lod1",
+            "id": "marine",
+            "category": "land",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 516,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.25419458746910095, 0.007000000216066837, -0.22500000894069672],
+                "max": [0.32548788189888, 1.090000033378601, 0.27185291051864624],
+                "size": [0.579682469367981, 1.0830000331625342, 0.49685291945934296]
+            },
+            "movingParts": ["leg_0_-1", "leg_0_1"],
+            "bytes": 58832,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/marine-lod1.glb"
+        },
+        {
+            "key": "marine-lod2",
+            "id": "marine",
+            "category": "land",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 1824,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.26020288467407227, 0.007000000216066837, -0.24510565400123596],
+                "max": [0.325784832239151, 1.090000033378601, 0.27185291051864624],
+                "size": [0.5859877169132233, 1.0830000331625342, 0.5169585645198822]
+            },
+            "movingParts": ["leg_0_-1", "leg_0_1"],
+            "bytes": 200004,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/marine-lod2.glb"
+        },
+        {
+            "key": "engineer-lod1",
+            "id": "engineer",
+            "category": "land",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 504,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.25419458746910095, 0.007000000216066837, -0.22500000894069672],
+                "max": [0.32548788189888, 1.090000033378601, 0.27185291051864624],
+                "size": [0.579682469367981, 1.0830000331625342, 0.49685291945934296]
+            },
+            "movingParts": ["leg_0_-1", "leg_0_1"],
+            "bytes": 57504,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/engineer-lod1.glb"
+        },
+        {
+            "key": "engineer-lod2",
+            "id": "engineer",
+            "category": "land",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 1736,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.26020288467407227, 0.007000000216066837, -0.24510565400123596],
+                "max": [0.325784832239151, 1.090000033378601, 0.27185291051864624],
+                "size": [0.5859877169132233, 1.0830000331625342, 0.5169585645198822]
+            },
+            "movingParts": ["leg_0_-1", "leg_0_1"],
+            "bytes": 190500,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/engineer-lod2.glb"
+        },
+        {
+            "key": "cavalry-lod1",
+            "id": "cavalry",
+            "category": "land",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 648,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.22629165649414062, 0.004999999422580004, -0.6930495500564575],
+                "max": [0.22629165649414062, 1.5, 0.7389301657676697],
+                "size": [0.45258331298828125, 1.49500000057742, 1.4319797158241272]
+            },
+            "movingParts": [],
+            "bytes": 71248,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/cavalry-lod1.glb"
+        },
+        {
+            "key": "cavalry-lod2",
+            "id": "cavalry",
+            "category": "land",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 1828,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.23499999940395355, 0.004999999422580004, -0.6930495500564575],
+                "max": [0.23499999940395355, 1.5, 0.7664197683334351],
+                "size": [0.4699999988079071, 1.49500000057742, 1.4594693183898926]
+            },
+            "movingParts": [],
+            "bytes": 198624,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/cavalry-lod2.glb"
+        },
+        {
+            "key": "motorized-lod1",
+            "id": "motorized",
+            "category": "land",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 396,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.47999998927116394, 0.03545517846941948, -0.9800000190734863],
+                "max": [0.47999998927116394, 0.8550000190734863, 0.8199999928474426],
+                "size": [0.9599999785423279, 0.8195448406040668, 1.800000011920929]
+            },
+            "movingParts": [],
+            "bytes": 43984,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/motorized-lod1.glb"
+        },
+        {
+            "key": "motorized-lod2",
+            "id": "motorized",
+            "category": "land",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 984,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.5, 0.010000002570450306, -0.9800000190734863],
+                "max": [0.5, 0.8550000190734863, 0.9399999976158142],
+                "size": [1, 0.845000016503036, 1.9200000166893005]
+            },
+            "movingParts": [],
+            "bytes": 107456,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/motorized-lod2.glb"
+        },
+        {
+            "key": "mechanized-lod1",
+            "id": "mechanized",
+            "category": "land",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 504,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.5099999904632568, 0.03545517846941948, -0.9300000071525574],
+                "max": [0.5099999904632568, 0.8399999737739563, 0.8199999928474426],
+                "size": [1.0199999809265137, 0.8045447953045368, 1.75]
+            },
+            "movingParts": [],
+            "bytes": 55648,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/mechanized-lod1.glb"
+        },
+        {
+            "key": "mechanized-lod2",
+            "id": "mechanized",
+            "category": "land",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 1208,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.5099999904632568, 0.010000002570450306, -0.9300000071525574],
+                "max": [0.5099999904632568, 0.8399999737739563, 0.9399999976158142],
+                "size": [1.0199999809265137, 0.829999971203506, 1.8700000047683716]
+            },
+            "movingParts": [],
+            "bytes": 131680,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/mechanized-lod2.glb"
+        },
+        {
+            "key": "light_armor-lod1",
+            "id": "light_armor",
+            "category": "land",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 344,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.44749999046325684, 0.08127310127019882, -0.7250000238418579],
+                "max": [0.44749999046325684, 0.9399999976158142, 1.2035000324249268],
+                "size": [0.8949999809265137, 0.8587268963456154, 1.9285000562667847]
+            },
+            "movingParts": [],
+            "bytes": 38368,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/light_armor-lod1.glb"
+        },
+        {
+            "key": "light_armor-lod2",
+            "id": "light_armor",
+            "category": "land",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 1864,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.45750001072883606, 0.06599999964237213, -0.7250000238418579],
+                "max": [0.45750001072883606, 1, 1.2035000324249268],
+                "size": [0.9150000214576721, 0.9340000003576279, 1.9285000562667847]
+            },
+            "movingParts": ["track_-1", "track_1"],
+            "bytes": 204228,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/light_armor-lod2.glb"
+        },
+        {
+            "key": "medium_armor-lod1",
+            "id": "medium_armor",
+            "category": "land",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 344,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.5550000071525574, 0.08127310127019882, -0.875],
+                "max": [0.5550000071525574, 0.9399999976158142, 1.4524999856948853],
+                "size": [1.1100000143051147, 0.8587268963456154, 2.3274999856948853]
+            },
+            "movingParts": [],
+            "bytes": 38356,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/medium_armor-lod1.glb"
+        },
+        {
+            "key": "medium_armor-lod2",
+            "id": "medium_armor",
+            "category": "land",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 1864,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.5649999976158142, 0.06599999964237213, -0.875],
+                "max": [0.5649999976158142, 1, 1.4524999856948853],
+                "size": [1.1299999952316284, 0.9340000003576279, 2.3274999856948853]
+            },
+            "movingParts": ["track_-1", "track_1"],
+            "bytes": 204216,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/medium_armor-lod2.glb"
+        },
+        {
+            "key": "medium_armor-german-lod1",
+            "id": "medium_armor",
+            "category": "land",
+            "lod": 1,
+            "preset": "german",
+            "palette": "generic",
+            "triangles": 344,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.5550000071525574, 0.08127310127019882, -0.925000011920929],
+                "max": [0.5550000071525574, 0.9399999976158142, 1.535499930381775],
+                "size": [1.1100000143051147, 0.8587268963456154, 2.460499942302704]
+            },
+            "movingParts": [],
+            "bytes": 38372,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/medium_armor-german-lod1.glb"
+        },
+        {
+            "key": "medium_armor-german-lod2",
+            "id": "medium_armor",
+            "category": "land",
+            "lod": 2,
+            "preset": "german",
+            "palette": "generic",
+            "triangles": 1864,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.5649999976158142, 0.06599999964237213, -0.925000011920929],
+                "max": [0.5649999976158142, 1, 1.535499930381775],
+                "size": [1.1299999952316284, 0.9340000003576279, 2.460499942302704]
+            },
+            "movingParts": ["track_-1", "track_1"],
+            "bytes": 204236,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/medium_armor-german-lod2.glb"
+        },
+        {
+            "key": "medium_armor-soviet-lod1",
+            "id": "medium_armor",
+            "category": "land",
+            "lod": 1,
+            "preset": "soviet",
+            "palette": "generic",
+            "triangles": 308,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.5249000191688538, 0.08127310127019882, -0.824999988079071],
+                "max": [0.5249000191688538, 0.9656500220298767, 1.3695000410079956],
+                "size": [1.0498000383377075, 0.8843769207596779, 2.1945000290870667]
+            },
+            "movingParts": [],
+            "bytes": 34484,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/medium_armor-soviet-lod1.glb"
+        },
+        {
+            "key": "medium_armor-soviet-lod2",
+            "id": "medium_armor",
+            "category": "land",
+            "lod": 2,
+            "preset": "soviet",
+            "palette": "generic",
+            "triangles": 1904,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.5349000096321106, 0.06599999964237213, -0.824999988079071],
+                "max": [0.5349000096321106, 1, 1.3695000410079956],
+                "size": [1.0698000192642212, 0.9340000003576279, 2.1945000290870667]
+            },
+            "movingParts": ["track_-1", "track_1"],
+            "bytes": 208556,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/medium_armor-soviet-lod2.glb"
+        },
+        {
+            "key": "medium_armor-american-lod1",
+            "id": "medium_armor",
+            "category": "land",
+            "lod": 1,
+            "preset": "american",
+            "palette": "generic",
+            "triangles": 308,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.5679000020027161, 0.08127310127019882, -0.875],
+                "max": [0.5679000020027161, 1.0422999858856201, 1.4524999856948853],
+                "size": [1.1358000040054321, 0.9610268846154213, 2.3274999856948853]
+            },
+            "movingParts": [],
+            "bytes": 34472,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/medium_armor-american-lod1.glb"
+        },
+        {
+            "key": "medium_armor-american-lod2",
+            "id": "medium_armor",
+            "category": "land",
+            "lod": 2,
+            "preset": "american",
+            "palette": "generic",
+            "triangles": 1904,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.5778999924659729, 0.06599999964237213, -0.875],
+                "max": [0.5778999924659729, 1.0700000524520874, 1.4524999856948853],
+                "size": [1.1557999849319458, 1.0040000528097153, 2.3274999856948853]
+            },
+            "movingParts": ["track_-1", "track_1"],
+            "bytes": 208560,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/medium_armor-american-lod2.glb"
+        },
+        {
+            "key": "heavy_armor-lod1",
+            "id": "heavy_armor",
+            "category": "land",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 344,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.6323999762535095, 0.08127310127019882, -0.9649999737739563],
+                "max": [0.6323999762535095, 1.1799999475479126, 1.6018999814987183],
+                "size": [1.264799952507019, 1.0987268462777138, 2.5668999552726746]
+            },
+            "movingParts": [],
+            "bytes": 38368,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/heavy_armor-lod1.glb"
+        },
+        {
+            "key": "heavy_armor-lod2",
+            "id": "heavy_armor",
+            "category": "land",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 1864,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.6424000263214111, 0.06599999964237213, -0.9649999737739563],
+                "max": [0.6424000263214111, 1.2400000095367432, 1.6018999814987183],
+                "size": [1.2848000526428223, 1.174000009894371, 2.5668999552726746]
+            },
+            "movingParts": ["track_-1", "track_1"],
+            "bytes": 204244,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/heavy_armor-lod2.glb"
+        },
+        {
+            "key": "artillery-lod1",
+            "id": "artillery",
+            "category": "land",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 240,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.46000000834465027, 0.03081415221095085, -0.8403383493423462],
+                "max": [0.46000000834465027, 0.6371445059776306, 0.8030508160591125],
+                "size": [0.9200000166893005, 0.6063303537666798, 1.6433891654014587]
+            },
+            "movingParts": [],
+            "bytes": 27128,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/artillery-lod1.glb"
+        },
+        {
+            "key": "artillery-lod2",
+            "id": "artillery",
+            "category": "land",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 420,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.46000000834465027, -4.172325152040912e-9, -0.8403383493423462],
+                "max": [0.46000000834465027, 0.6371445059776306, 0.8030508160591125],
+                "size": [0.9200000166893005, 0.6371445101499558, 1.6433891654014587]
+            },
+            "movingParts": [],
+            "bytes": 46576,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/artillery-lod2.glb"
+        },
+        {
+            "key": "anti_tank-lod1",
+            "id": "anti_tank",
+            "category": "land",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 240,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.46000000834465027, 0.03081415221095085, -0.8403383493423462],
+                "max": [0.46000000834465027, 0.5071445107460022, 0.9425991773605347],
+                "size": [0.9200000166893005, 0.47633035853505135, 1.7829375267028809]
+            },
+            "movingParts": [],
+            "bytes": 27128,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/anti_tank-lod1.glb"
+        },
+        {
+            "key": "anti_tank-lod2",
+            "id": "anti_tank",
+            "category": "land",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 420,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.46000000834465027, -4.172325152040912e-9, -0.8403383493423462],
+                "max": [0.46000000834465027, 0.5071445107460022, 0.9425991773605347],
+                "size": [0.9200000166893005, 0.5071445149183273, 1.7829375267028809]
+            },
+            "movingParts": [],
+            "bytes": 46576,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/anti_tank-lod2.glb"
+        },
+        {
+            "key": "anti_air-lod1",
+            "id": "anti_air",
+            "category": "land",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 264,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.46000000834465027, 0.03081415221095085, -0.8403383493423462],
+                "max": [0.46000000834465027, 1.2720999717712402, 0.5971402525901794],
+                "size": [0.9200000166893005, 1.2412858195602894, 1.4374786019325256]
+            },
+            "movingParts": [],
+            "bytes": 29720,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/anti_air-lod1.glb"
+        },
+        {
+            "key": "anti_air-lod2",
+            "id": "anti_air",
+            "category": "land",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 468,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.46000000834465027, -4.172325152040912e-9, -0.8403383493423462],
+                "max": [0.46000000834465027, 1.2720999717712402, 0.5971402525901794],
+                "size": [0.9200000166893005, 1.2720999759435654, 1.4374786019325256]
+            },
+            "movingParts": [],
+            "bytes": 51760,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/anti_air-lod2.glb"
+        },
+        {
+            "key": "rocket_artillery-lod1",
+            "id": "rocket_artillery",
+            "category": "land",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 312,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.46000000834465027, 0.03081415221095085, -0.8403383493423462],
+                "max": [0.46000000834465027, 0.7842404842376709, 0.5111170411109924],
+                "size": [0.9200000166893005, 0.75342633202672, 1.3514553904533386]
+            },
+            "movingParts": [],
+            "bytes": 34912,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/rocket_artillery-lod1.glb"
+        },
+        {
+            "key": "rocket_artillery-lod2",
+            "id": "rocket_artillery",
+            "category": "land",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 660,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.46000000834465027, -4.172325152040912e-9, -0.8403383493423462],
+                "max": [0.46000000834465027, 0.7842404842376709, 0.5111170411109924],
+                "size": [0.9200000166893005, 0.784240488409996, 1.3514553904533386]
+            },
+            "movingParts": [],
+            "bytes": 72504,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/rocket_artillery-lod2.glb"
+        },
+        {
+            "key": "tank_destroyer-lod1",
+            "id": "tank_destroyer",
+            "category": "land",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 344,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.5550000071525574, 0.08127310127019882, -0.875],
+                "max": [0.5550000071525574, 0.8019999861717224, 1.4524999856948853],
+                "size": [1.1100000143051147, 0.7207268849015236, 2.3274999856948853]
+            },
+            "movingParts": [],
+            "bytes": 38356,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/tank_destroyer-lod1.glb"
+        },
+        {
+            "key": "tank_destroyer-lod2",
+            "id": "tank_destroyer",
+            "category": "land",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 1804,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.5649999976158142, 0.06599999964237213, -0.875],
+                "max": [0.5649999976158142, 0.8019999861717224, 1.4524999856948853],
+                "size": [1.1299999952316284, 0.7359999865293503, 2.3274999856948853]
+            },
+            "movingParts": ["track_-1", "track_1"],
+            "bytes": 197752,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/tank_destroyer-lod2.glb"
+        },
+        {
+            "key": "fighter-lod1",
+            "id": "fighter",
+            "category": "air",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 220,
+            "meshes": 2,
+            "materials": 1,
+            "bounds": {
+                "min": [-1.0399999618530273, 0.21777401864528656, -0.925000011920929],
+                "max": [1.0399999618530273, 0.5699999928474426, 1.0360000133514404],
+                "size": [2.0799999237060547, 0.35222597420215607, 1.9610000252723694]
+            },
+            "movingParts": ["prop_0"],
+            "bytes": 25880,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/fighter-lod1.glb"
+        },
+        {
+            "key": "fighter-lod2",
+            "id": "fighter",
+            "category": "air",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 428,
+            "meshes": 2,
+            "materials": 1,
+            "bounds": {
+                "min": [-1.0399999618530273, 0.06787218153476715, -0.925000011920929],
+                "max": [1.0399999618530273, 0.5721278190612793, 1.0360000133514404],
+                "size": [2.0799999237060547, 0.5042556375265121, 1.9610000252723694]
+            },
+            "movingParts": ["prop_0"],
+            "bytes": 48352,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/fighter-lod2.glb"
+        },
+        {
+            "key": "cas-lod1",
+            "id": "cas",
+            "category": "air",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 220,
+            "meshes": 2,
+            "materials": 1,
+            "bounds": {
+                "min": [-1.2200000286102295, 0.21347887814044952, -0.949999988079071],
+                "max": [1.2200000286102295, 0.5699999928474426, 1.0640000104904175],
+                "size": [2.440000057220459, 0.3565211147069931, 2.0139999985694885]
+            },
+            "movingParts": ["prop_0"],
+            "bytes": 25880,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/cas-lod1.glb"
+        },
+        {
+            "key": "cas-lod2",
+            "id": "cas",
+            "category": "air",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 628,
+            "meshes": 2,
+            "materials": 1,
+            "bounds": {
+                "min": [-1.2200000286102295, 0.06787218153476715, -0.949999988079071],
+                "max": [1.2200000286102295, 0.5721278190612793, 1.0640000104904175],
+                "size": [2.440000057220459, 0.5042556375265121, 2.0139999985694885]
+            },
+            "movingParts": ["prop_0"],
+            "bytes": 69952,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/cas-lod2.glb"
+        },
+        {
+            "key": "tactical_bomber-lod1",
+            "id": "tactical_bomber",
+            "category": "air",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 392,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-1.4199999570846558, 0.17040707170963287, -1.0750000476837158],
+                "max": [1.4199999570846558, 0.5699999928474426, 1.0750000476837158],
+                "size": [2.8399999141693115, 0.39959292113780975, 2.1500000953674316]
+            },
+            "movingParts": ["prop_0", "prop_1"],
+            "bytes": 45388,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/tactical_bomber-lod1.glb"
+        },
+        {
+            "key": "tactical_bomber-lod2",
+            "id": "tactical_bomber",
+            "category": "air",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 880,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-1.4199999570846558, 0.05465437099337578, -1.0750000476837158],
+                "max": [1.4199999570846558, 0.5699999928474426, 1.0750000476837158],
+                "size": [2.8399999141693115, 0.5153456218540668, 2.1500000953674316]
+            },
+            "movingParts": ["prop_0", "prop_1"],
+            "bytes": 98092,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/tactical_bomber-lod2.glb"
+        },
+        {
+            "key": "strategic_bomber-lod1",
+            "id": "strategic_bomber",
+            "category": "air",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 600,
+            "meshes": 5,
+            "materials": 1,
+            "bounds": {
+                "min": [-1.9500000476837158, 0.15311691164970398, -1.3250000476837158],
+                "max": [1.9500000476837158, 0.576291024684906, 1.3250000476837158],
+                "size": [3.9000000953674316, 0.423174113035202, 2.6500000953674316]
+            },
+            "movingParts": ["prop_0", "prop_1", "prop_2", "prop_3"],
+            "bytes": 69708,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/strategic_bomber-lod1.glb"
+        },
+        {
+            "key": "strategic_bomber-lod2",
+            "id": "strategic_bomber",
+            "category": "air",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 1304,
+            "meshes": 5,
+            "materials": 1,
+            "bounds": {
+                "min": [-1.9500000476837158, 0.05465437099337578, -1.3250000476837158],
+                "max": [1.9500000476837158, 0.576291024684906, 1.3250000476837158],
+                "size": [3.9000000953674316, 0.5216366536915302, 2.6500000953674316]
+            },
+            "movingParts": ["prop_0", "prop_1", "prop_2", "prop_3"],
+            "bytes": 145752,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/strategic_bomber-lod2.glb"
+        },
+        {
+            "key": "naval_bomber-lod1",
+            "id": "naval_bomber",
+            "category": "air",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 392,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-1.659999966621399, 0.17040707170963287, -1.100000023841858],
+                "max": [1.659999966621399, 0.5699999928474426, 1.100000023841858],
+                "size": [3.319999933242798, 0.39959292113780975, 2.200000047683716]
+            },
+            "movingParts": ["prop_0", "prop_1"],
+            "bytes": 45384,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/naval_bomber-lod1.glb"
+        },
+        {
+            "key": "naval_bomber-lod2",
+            "id": "naval_bomber",
+            "category": "air",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 780,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-1.659999966621399, 0.05465437099337578, -1.100000023841858],
+                "max": [1.659999966621399, 0.5699999928474426, 1.100000023841858],
+                "size": [3.319999933242798, 0.5153456218540668, 2.200000047683716]
+            },
+            "movingParts": ["prop_0", "prop_1"],
+            "bytes": 87292,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/naval_bomber-lod2.glb"
+        },
+        {
+            "key": "transport_plane-lod1",
+            "id": "transport_plane",
+            "category": "air",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 392,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-1.5499999523162842, 0.1424647867679596, -1.2100000381469727],
+                "max": [1.5499999523162842, 0.5926499962806702, 1.2100000381469727],
+                "size": [3.0999999046325684, 0.45018520951271057, 2.4200000762939453]
+            },
+            "movingParts": ["prop_0", "prop_1"],
+            "bytes": 45388,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/transport_plane-lod1.glb"
+        },
+        {
+            "key": "transport_plane-lod2",
+            "id": "transport_plane",
+            "category": "air",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 900,
+            "meshes": 3,
+            "materials": 1,
+            "bounds": {
+                "min": [-1.5499999523162842, 0.05465437099337578, -1.2100000381469727],
+                "max": [1.5499999523162842, 0.5926499962806702, 1.2100000381469727],
+                "size": [3.0999999046325684, 0.5379956252872944, 2.4200000762939453]
+            },
+            "movingParts": ["prop_0", "prop_1"],
+            "bytes": 100252,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/transport_plane-lod2.glb"
+        },
+        {
+            "key": "destroyer-lod1",
+            "id": "destroyer",
+            "category": "naval",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 532,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.1899999976158142, -0.03680000081658363, -1.0499999523162842],
+                "max": [0.1899999976158142, 0.8100000023841858, 1.0499999523162842],
+                "size": [0.3799999952316284, 0.8468000032007694, 2.0999999046325684]
+            },
+            "movingParts": [],
+            "bytes": 58668,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/destroyer-lod1.glb"
+        },
+        {
+            "key": "destroyer-lod2",
+            "id": "destroyer",
+            "category": "naval",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 1376,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.1899999976158142, -0.03680000081658363, -1.0499999523162842],
+                "max": [0.1899999976158142, 0.8100000023841858, 1.0499999523162842],
+                "size": [0.3799999952316284, 0.8468000032007694, 2.0999999046325684]
+            },
+            "movingParts": [],
+            "bytes": 149824,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/destroyer-lod2.glb"
+        },
+        {
+            "key": "light_cruiser-lod1",
+            "id": "light_cruiser",
+            "category": "naval",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 688,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.24500000476837158, -0.0414000004529953, -1.225000023841858],
+                "max": [0.24500000476837158, 0.8299999833106995, 1.225000023841858],
+                "size": [0.49000000953674316, 0.8713999837636948, 2.450000047683716]
+            },
+            "movingParts": [],
+            "bytes": 75520,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/light_cruiser-lod1.glb"
+        },
+        {
+            "key": "light_cruiser-lod2",
+            "id": "light_cruiser",
+            "category": "naval",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 1628,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.24500000476837158, -0.0414000004529953, -1.225000023841858],
+                "max": [0.24500000476837158, 0.8299999833106995, 1.225000023841858],
+                "size": [0.49000000953674316, 0.8713999837636948, 2.450000047683716]
+            },
+            "movingParts": [],
+            "bytes": 177044,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/light_cruiser-lod2.glb"
+        },
+        {
+            "key": "heavy_cruiser-lod1",
+            "id": "heavy_cruiser",
+            "category": "naval",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 892,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.28999999165534973, -0.04830000177025795, -1.3250000476837158],
+                "max": [0.28999999165534973, 0.8600000143051147, 1.3250000476837158],
+                "size": [0.5799999833106995, 0.9083000160753727, 2.6500000953674316]
+            },
+            "movingParts": [],
+            "bytes": 97556,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/heavy_cruiser-lod1.glb"
+        },
+        {
+            "key": "heavy_cruiser-lod2",
+            "id": "heavy_cruiser",
+            "category": "naval",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 1976,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.28999999165534973, -0.04830000177025795, -1.3250000476837158],
+                "max": [0.28999999165534973, 0.8600000143051147, 1.3250000476837158],
+                "size": [0.5799999833106995, 0.9083000160753727, 2.6500000953674316]
+            },
+            "movingParts": [],
+            "bytes": 214628,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/heavy_cruiser-lod2.glb"
+        },
+        {
+            "key": "battleship-lod1",
+            "id": "battleship",
+            "category": "naval",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 892,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.375, -0.057500001043081284, -1.5312113761901855],
+                "max": [0.375, 0.8999999761581421, 1.5617114305496216],
+                "size": [0.75, 0.9574999772012234, 3.092922806739807]
+            },
+            "movingParts": [],
+            "bytes": 97524,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/battleship-lod1.glb"
+        },
+        {
+            "key": "battleship-lod2",
+            "id": "battleship",
+            "category": "naval",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 1976,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.375, -0.057500001043081284, -1.5312113761901855],
+                "max": [0.375, 1.0099999904632568, 1.5617114305496216],
+                "size": [0.75, 1.0674999915063381, 3.092922806739807]
+            },
+            "movingParts": [],
+            "bytes": 214600,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/battleship-lod2.glb"
+        },
+        {
+            "key": "carrier-lod1",
+            "id": "carrier",
+            "category": "naval",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 352,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.4535999894142151, -0.0551999993622303, -1.5750000476837158],
+                "max": [0.4535999894142151, 0.8899999856948853, 1.5750000476837158],
+                "size": [0.9071999788284302, 0.9451999850571156, 3.1500000953674316]
+            },
+            "movingParts": [],
+            "bytes": 39224,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/carrier-lod1.glb"
+        },
+        {
+            "key": "carrier-lod2",
+            "id": "carrier",
+            "category": "naval",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 640,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.4535999894142151, -0.0551999993622303, -1.5750000476837158],
+                "max": [0.4535999894142151, 0.8899999856948853, 1.5750000476837158],
+                "size": [0.9071999788284302, 0.9451999850571156, 3.1500000953674316]
+            },
+            "movingParts": [],
+            "bytes": 70328,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/carrier-lod2.glb"
+        },
+        {
+            "key": "submarine-lod1",
+            "id": "submarine",
+            "category": "naval",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 192,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.2800000011920929, -0.07325317710638046, -1.125],
+                "max": [0.2800000011920929, 0.47999998927116394, 1.125],
+                "size": [0.5600000023841858, 0.5532531663775444, 2.25]
+            },
+            "movingParts": [],
+            "bytes": 21920,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/submarine-lod1.glb"
+        },
+        {
+            "key": "submarine-lod2",
+            "id": "submarine",
+            "category": "naval",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 348,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.2800000011920929, -0.09000000357627869, -1.125],
+                "max": [0.2800000011920929, 0.47999998927116394, 1.125],
+                "size": [0.5600000023841858, 0.5699999928474426, 2.25]
+            },
+            "movingParts": [],
+            "bytes": 38772,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/submarine-lod2.glb"
+        },
+        {
+            "key": "transport_ship-lod1",
+            "id": "transport_ship",
+            "category": "naval",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 376,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.32499998807907104, -0.0551999993622303, -1.274999976158142],
+                "max": [0.32499998807907104, 0.8899999856948853, 1.274999976158142],
+                "size": [0.6499999761581421, 0.9451999850571156, 2.549999952316284]
+            },
+            "movingParts": [],
+            "bytes": 41824,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/transport_ship-lod1.glb"
+        },
+        {
+            "key": "transport_ship-lod2",
+            "id": "transport_ship",
+            "category": "naval",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 688,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.32499998807907104, -0.0551999993622303, -1.274999976158142],
+                "max": [0.32499998807907104, 0.8899999856948853, 1.274999976158142],
+                "size": [0.6499999761581421, 0.9451999850571156, 2.549999952316284]
+            },
+            "movingParts": [],
+            "bytes": 75520,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/transport_ship-lod2.glb"
+        },
+        {
+            "key": "hq-lod1",
+            "id": "hq",
+            "category": "hq",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 432,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.47999998927116394, 0.03545517846941948, -0.9800000190734863],
+                "max": [0.47999998927116394, 1.280751347541809, 0.8199999928474426],
+                "size": [0.9599999785423279, 1.2452961690723896, 1.800000011920929]
+            },
+            "movingParts": [],
+            "bytes": 47860,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/hq-lod1.glb"
+        },
+        {
+            "key": "hq-lod2",
+            "id": "hq",
+            "category": "hq",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 1044,
+            "meshes": 1,
+            "materials": 1,
+            "bounds": {
+                "min": [-0.5, 0.010000002570450306, -0.9800000190734863],
+                "max": [0.5, 1.280751347541809, 0.9399999976158142],
+                "size": [1, 1.2707513449713588, 1.9200000166893005]
+            },
+            "movingParts": [],
+            "bytes": 113928,
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/hq-lod2.glb"
+        }
+    ]
 }
