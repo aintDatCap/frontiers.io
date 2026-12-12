@@ -10,7 +10,8 @@ import {
     type Palette,
     type TankPreset,
 } from './unit-models/registry';
-import { bodyPose, partPose, type Pose } from './unit-models/pose';
+import { bodyPose, partPose, combatCues, cueMatrix, type Pose } from './unit-models/pose';
+import { effectGeometry, effectMaterial } from './unit-models/combat-effects';
 export interface Miniature {
     unitId: number;
     provinceId: number;
@@ -36,6 +37,7 @@ export interface ModelView {
     enabled: boolean;
     effects: boolean;
     phase: number;
+    animating?: boolean;
 }
 export interface ModelDiagnostics {
     lod: 0 | ModelLod;
@@ -51,6 +53,7 @@ export interface ModelDiagnostics {
     errors: number;
     selectedModel?: string;
     selectedHit?: { x: number; y: number };
+    combatCues: number;
     domains: Record<Miniature['kind'], number>;
 }
 const empty = (): ModelDiagnostics => ({
@@ -65,6 +68,7 @@ const empty = (): ModelDiagnostics => ({
     fallbacks: 0,
     overflow: 0,
     errors: 0,
+    combatCues: 0,
     domains: { land: 0, air: 0, naval: 0, hq: 0 },
 });
 const mapRotation = new T.Matrix4().makeRotationX(Math.PI / 2);
@@ -93,6 +97,8 @@ export class UnitModelLayer {
     private shadow?: T.InstancedMesh;
     private markers?: T.InstancedMesh;
     private wake?: T.InstancedMesh;
+    private combatEffects?: T.InstancedMesh;
+    private combatSmoke?: T.InstancedMesh;
     private shadowTexture?: T.DataTexture;
     private hits: Hit[] = [];
     private prevCandidates?: readonly Miniature[];
@@ -208,7 +214,23 @@ export class UnitModelLayer {
                 }),
                 limits.stacks,
             );
-            for (const mesh of [this.shadow, this.markers, this.wake]) {
+            this.combatEffects = new T.InstancedMesh(
+                effectGeometry(),
+                effectMaterial('flash'),
+                limits.stacks * 2,
+            );
+            this.combatSmoke = new T.InstancedMesh(
+                effectGeometry(),
+                effectMaterial('smoke'),
+                limits.stacks * 2,
+            );
+            for (const mesh of [
+                this.shadow,
+                this.markers,
+                this.wake,
+                this.combatEffects,
+                this.combatSmoke,
+            ]) {
                 mesh.count = 0;
                 mesh.visible = false;
                 mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -240,6 +262,7 @@ export class UnitModelLayer {
             lod,
             v.effects,
             v.phase,
+            v.animating,
             this.revision,
         ].join(':');
         if (key === this.key && candidates === this.prevCandidates) return false;
@@ -254,7 +277,13 @@ export class UnitModelLayer {
                 m.visible = false;
             }
         }
-        for (const m of [this.shadow!, this.markers!, this.wake!]) {
+        for (const m of [
+            this.shadow!,
+            this.markers!,
+            this.wake!,
+            this.combatEffects!,
+            this.combatSmoke!,
+        ]) {
             m.count = 0;
             m.visible = false;
         }
@@ -294,6 +323,8 @@ export class UnitModelLayer {
             shadowCount = 0,
             markerCount = 0,
             wakeCount = 0,
+            combatCount = 0,
+            smokeCount = 0,
             drawCalls = 0,
             triangles = 0,
             instances = 0;
@@ -307,8 +338,8 @@ export class UnitModelLayer {
             let asset = this.cache.get(k);
             if (!asset) this.request(k);
             const fits = (a: ModelAsset) =>
-                triangles + a.entry.triangles <= limits.triangles - 4000 &&
-                drawCalls + (usedKeys.has(a.entry.key) ? 0 : a.parts.length) <= limits.batches - 3;
+                triangles + a.entry.triangles <= limits.triangles - 5000 &&
+                drawCalls + (usedKeys.has(a.entry.key) ? 0 : a.parts.length) <= limits.batches - 5;
             if (!asset || !fits(asset)) {
                 if (lod === 2) {
                     const cheap = modelKey(c.id, 1, c.preset),
@@ -346,16 +377,25 @@ export class UnitModelLayer {
                 .multiply(new T.Matrix4().makeRotationZ(c.heading))
                 .multiply(mapRotation)
                 .multiply(new T.Matrix4().makeScale(scale, scale, scale))
-                .multiply(bodyPose(c.kind, phase, pose, v.effects));
+                .multiply(bodyPose(c.kind, phase, pose, v.effects, c.id));
             tint.setHex(palettes[c.palette]);
             if (v.effects && c.organization < 25) tint.multiplyScalar(0.72);
             for (const [i, part] of asset.parts.entries()) {
                 const m = batch.meshes[i];
                 m.setMatrixAt(
                     index,
-                    temp.copy(worldMatrix).multiply(partPose(part, phase, pose, v.effects)),
+                    temp.copy(worldMatrix).multiply(partPose(part, phase, pose, v.effects, c.id)),
                 );
                 m.setColorAt(index, tint);
+            }
+            if (v.effects && v.animating !== false && pose === 'combat') {
+                for (const cue of combatCues(asset, phase)) {
+                    const flash = cue.kind === 'flash';
+                    const mesh = flash ? this.combatEffects! : this.combatSmoke!;
+                    const slot = flash ? combatCount++ : smokeCount++;
+                    mesh.setMatrixAt(slot, temp.copy(worldMatrix).multiply(cueMatrix(cue)));
+                    mesh.setColorAt(slot, tint.setHex(cue.color));
+                }
             }
             const sx = (pixels / v.zoom) * 0.36,
                 sy = (pixels / v.zoom) * 0.3;
@@ -430,6 +470,8 @@ export class UnitModelLayer {
             [this.shadow!, shadowCount],
             [this.markers!, markerCount],
             [this.wake!, wakeCount],
+            [this.combatEffects!, combatCount],
+            [this.combatSmoke!, smokeCount],
         ] as const) {
             finalize(mesh, count);
             if (count) {
@@ -444,6 +486,7 @@ export class UnitModelLayer {
         this.stats = {
             ...this.stats,
             submitted: active,
+            combatCues: combatCount + smokeCount,
             instances,
             triangles,
             drawCalls,
@@ -456,7 +499,13 @@ export class UnitModelLayer {
         this.disposed = true;
         this.root.removeFromParent();
         for (const b of this.batches.values()) for (const m of b.meshes) m.dispose();
-        for (const m of [this.shadow, this.markers, this.wake])
+        for (const m of [
+            this.shadow,
+            this.markers,
+            this.wake,
+            this.combatEffects,
+            this.combatSmoke,
+        ])
             if (m) {
                 m.dispose();
                 m.geometry.dispose();

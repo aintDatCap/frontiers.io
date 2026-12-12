@@ -11,6 +11,6 @@ export function land(s: Sculpt, id: Archetype, preset: TankPreset) {
     else if (id === 'cavalry') horse(s);
     else {
         const count = id === 'infantry' ? 2 : 1;
-        for (let i = 0; i < count; i++) figure(s, id, (i - (count - 1) / 2) * 0.58, i * 0.18, i);
+        for (let i = 0; i < count; i++) figure(s, id, (i - (count - 1) / 2) * 0.58, 0, i);
     }
 }

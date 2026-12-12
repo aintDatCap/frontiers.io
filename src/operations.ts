@@ -37,6 +37,12 @@ export interface OperationsState {
   airControl: Record<number, number>;
   navalControl: Record<number, number>;
 }
+// Presentation-only record of resolved hostile operations, not saved simulation state.
+const operationCombat = new WeakMap<World, { hour: number; targets: Map<number, number> }>();
+export function operationCombatTargets(w: World): ReadonlyMap<number, number> {
+  const events = operationCombat.get(w);
+  return events?.hour === w.hour ? events.targets : new Map();
+}
 export function ensureOperations(w: World): OperationsState {
   const extended = w as World & { operations?: OperationsState };
   return (extended.operations ??= { missions: {}, airControl: {}, navalControl: {} });
@@ -347,6 +353,8 @@ export function assignHQ(w: World, unitId: number, parentId: number | null): boo
 }
 export function hourlyOperations(w: World): void {
   const s = ensureOperations(w);
+  const targets = new Map<number, number>();
+  operationCombat.set(w, { hour: w.hour, targets });
   s.airControl = {};
   s.navalControl = {};
   for (const u of w.units)
@@ -474,6 +482,10 @@ export function hourlyOperations(w: World): void {
           continue;
         const victim = carrier ?? u,
           defense = strength(w, v);
+        if (defense > 0) {
+          targets.set(v.id, p.id);
+          targets.set(victim.id, p.id);
+        }
         victim.organization = clamp(victim.organization - defense * 0.3);
         const losses = applyPersonnelDamage(w, victim, defense * 0.04, 'combat');
         recordCombatAttribution(w, victim, losses, [
@@ -491,19 +503,23 @@ export function hourlyOperations(w: World): void {
       case 'air_interception':
       case 'air_superiority':
         s.airControl[p.id] = (s.airControl[p.id] ?? 0) + power;
+        if (power > 0 && enemies.some((v) => v.kind === 'air')) targets.set(u.id, p.id);
         for (const v of enemies.filter((v) => v.kind === 'air'))
           v.organization = clamp(v.organization - power * 0.2);
         break;
       case 'bombing':
+        if (power > 0) targets.set(u.id, p.id);
         for (const v of enemies.filter((v) => v.kind === 'land' || v.kind === 'hq'))
           v.organization = clamp(v.organization - power * 0.1);
         p.supply = clamp(p.supply - power * 0.1);
         break;
       case 'logistical_bombing':
+        if (power > 0) targets.set(u.id, p.id);
         p.infrastructure = clamp(p.infrastructure - power * 0.12);
         p.supply = clamp(p.supply - power * 0.35);
         break;
       case 'strategic_bombing': {
+        if (power > 0) targets.set(u.id, p.id);
         // IC is a province value; the ordinary economy recalculates national IC.
         const lost = Math.min(Math.max(0, p.ic), power * 0.05);
         p.ic -= lost;
@@ -513,10 +529,12 @@ export function hourlyOperations(w: World): void {
       }
       case 'naval_patrol':
         s.navalControl[p.id] = (s.navalControl[p.id] ?? 0) + power;
+        if (power > 0 && enemies.some((v) => v.kind === 'naval')) targets.set(u.id, p.id);
         for (const v of enemies.filter((v) => v.kind === 'naval'))
           v.organization = clamp(v.organization - power * 0.1);
         break;
       case 'convoy_raid':
+        if (power > 0 && enemyConvoys(w, u, p.id).length) targets.set(u.id, p.id);
         raidConvoys(w, u.tag, p.id, power);
         break;
       case 'airborne_assault':

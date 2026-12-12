@@ -34,53 +34,70 @@ export function figure(s: Sculpt, id: Archetype, x: number, z: number, n: number
     const lean = guard ? 0 : 0.025;
     const bagDepth = mountain ? 0.16 : para ? 0.135 : militia ? 0.07 : 0.105;
 
+    const legLoft = (sections: Section[], color: number, part: string) => {
+        const profile =
+            !s.detail && sections.length > 3
+                ? [
+                      sections[0],
+                      sections[Math.floor(sections.length / 2)],
+                      sections[sections.length - 1],
+                  ]
+                : sections;
+        s.vertical(profile, color, part);
+    };
+    // Opposite phase labels on the second figure share six instance batches.
     for (const side of [-1, 1]) {
-        const a = side * (mountain ? 0.104 : 0.087);
-        const stride = guard ? 0 : side * (n % 2 ? -0.07 : 0.075);
-        const kneeZ = stride * 0.58 + (mountain ? 0.023 : 0.012);
-        const part = 'leg_' + n + '_' + side;
-        const bootY = mountain ? 0.18 : para ? 0.155 : 0.14;
-        // Flat sole, shaped toe and narrow heel/ankle, all in one continuous loft.
-        s.vertical(
+        const a = side * (mountain ? 0.091 : 0.076);
+        const leg = 'leg_' + side * (n % 2 ? -1 : 1);
+        legLoft(
             [
-                profile(0, a, stride + 0.035, 0.061, 0.104),
-                profile(0.026, a, stride + 0.035, 0.065, 0.108),
-                profile(0.065, a, stride + 0.025, 0.064, 0.096),
-                profile(0.104, a, stride - 0.018, 0.05, 0.056),
-                profile(bootY, a, stride - 0.02, 0.048, 0.052),
-            ],
-            p.rubber,
-            part,
-        );
-        s.vertical(
-            [
-                profile(bootY - 0.025, a, stride - 0.02, 0.048, 0.051),
-                profile(0.205, a, stride * 0.78, para ? 0.067 : 0.055, 0.058),
-                profile(0.29, a, kneeZ, 0.058, 0.063),
-                profile(0.41, side * 0.084, stride * 0.2, 0.071, 0.077),
-                profile(0.53, side * 0.079, 0, 0.079, 0.085),
+                profile(0.295, a, 0, 0.044, 0.043),
+                profile(0.32, a, 0, 0.05, 0.049),
+                profile(0.41, a, 0, 0.056, 0.058),
+                profile(0.55, a, 0, 0.061, 0.065),
+                profile(0.58, a, 0, 0.054, 0.058),
             ],
             trousers,
-            part,
+            leg + '_thigh',
         );
-        if (s.detail && mountain)
-            s.vertical(
-                [
-                    profile(0.15, a, stride - 0.01, 0.054, 0.057),
-                    profile(0.205, a, stride * 0.78, 0.057, 0.06),
-                ],
-                p.cloth,
-                part,
-            );
+        legLoft(
+            [
+                profile(0.075, a, 0, 0.033, 0.037),
+                profile(0.135, a, 0, 0.04, 0.041),
+                profile(0.22, a, 0, 0.046, 0.047),
+                profile(0.31, a, 0, 0.046, 0.045),
+                profile(0.335, a, 0, 0.043, 0.043),
+            ],
+            trousers,
+            leg + '_shin',
+        );
+        const bootY = mountain ? 0.17 : para ? 0.145 : 0.13;
+        legLoft(
+            [
+                profile(0, a, 0.029, 0.043, 0.075),
+                profile(0.019, a, 0.029, 0.047, 0.079),
+                profile(0.051, a, 0.026, 0.045, 0.073),
+                profile(0.08, a, 0, 0.036, 0.046),
+                profile(0.103, a, 0, 0.033, 0.037),
+            ],
+            p.rubber,
+            leg + '_foot',
+        );
+        legLoft(
+            [profile(0.072, a, 0, 0.035, 0.039), profile(bootY, a, 0, 0.041, 0.042)],
+            p.rubber,
+            leg + '_shin',
+        );
     }
-    const coatBottom = mountain ? 0.445 : guard ? 0.455 : 0.48;
+    s.defaultPart = 'figure_body';
+    const coatBottom = mountain ? 0.495 : guard ? 0.505 : 0.515;
     s.vertical(
         [
             profile(coatBottom, 0, 0, 0.139, 0.1),
-            profile(0.535, 0, 0, 0.129, 0.098),
-            profile(0.61, 0, lean * 0.5, 0.122, 0.093),
-            profile(0.725, 0, lean, 0.16, 0.107),
-            profile(0.779, 0, lean, 0.155, 0.094),
+            profile(0.555, 0, 0, 0.115, 0.085),
+            profile(0.625, 0, lean * 0.5, 0.112, 0.083),
+            profile(0.725, 0, lean, 0.147, 0.098),
+            profile(0.779, 0, lean, 0.142, 0.087),
             profile(0.815, 0, lean, 0.07, 0.067),
         ],
         uniform,
@@ -95,8 +112,8 @@ export function figure(s: Sculpt, id: Archetype, x: number, z: number, n: number
         [
             profile(0.842, 0, headZ + 0.018, 0.042, 0.045),
             profile(0.875, 0, headZ + 0.013, 0.064, 0.065),
-            profile(0.926, 0, headZ, 0.076, 0.071),
-            profile(0.974, 0, headZ - 0.002, 0.07, 0.066),
+            profile(0.926, 0, headZ, 0.066, 0.064),
+            profile(0.974, 0, headZ - 0.002, 0.063, 0.06),
             profile(0.998, 0, headZ, 0.04, 0.044),
         ],
         p.skin,
@@ -123,13 +140,13 @@ export function figure(s: Sculpt, id: Archetype, x: number, z: number, n: number
         s.oval(0.143, 0.022, 0.098, cap, x, 0.964, z + headZ + 0.06);
     } else {
         const helmet = para ? 0x656f60 : marine ? 0x546356 : p.steel;
-        const rim = para ? 0.092 : 0.106;
+        const rim = para ? 0.082 : 0.092;
         s.vertical(
             [
                 profile(0.948, 0, headZ, rim, rim * 1.03),
                 profile(0.966, 0, headZ, rim, rim * 1.05),
-                profile(0.991, 0, headZ - 0.012, 0.085, 0.085),
-                profile(1.042, 0, headZ - 0.012, 0.064, 0.067),
+                profile(0.991, 0, headZ - 0.012, 0.076, 0.076),
+                profile(1.042, 0, headZ - 0.012, 0.058, 0.06),
                 profile(1.061, 0, headZ - 0.012, 0.026, 0.027),
             ],
             helmet,
@@ -188,40 +205,37 @@ export function figure(s: Sculpt, id: Archetype, x: number, z: number, n: number
         if (!militia) s.oval(0.09, 0.115, 0.075, p.cloth, x + 0.135, 0.535, z - 0.064);
     }
 
-    const low = engineer || militia || (id === 'infantry' && n % 2 !== 0);
-    const leftHand = guard ? at(0.1, 0.62, 0.16) : at(-0.095, low ? 0.54 : 0.61, 0.178);
-    const rightHand = guard ? at(0.145, 0.76, 0.145) : at(0.085, low ? 0.59 : 0.71, 0.188);
+    s.defaultPart = 'figure_arms';
+    // Forward, low-ready pose: hands and carried visual prop stay together.
+    const leftHand = at(0.065, 0.675, 0.3);
+    const rightHand = at(0.065, 0.72, 0.12);
     for (const side of [-1, 1]) {
         const hand = side < 0 ? leftHand : rightHand;
-        const elbow = at(side * 0.198, side < 0 ? 0.585 : 0.63, 0.055);
-        const shoulder = at(side * 0.133, 0.753, lean);
+        const shoulder = at(side * 0.125, 0.75, lean);
+        const elbow = at(side * 0.15, 0.625, 0.11);
         const wrist = mix(elbow, hand, 0.88);
-        const forearm = mix(elbow, wrist, 0.48);
         s.limb(
             [
-                section(shoulder, 0.058, 0.067),
-                section(mix(shoulder, elbow, 0.44), 0.063, 0.058),
-                section(elbow, 0.052, 0.05),
-                section(forearm, 0.046, 0.043),
-                section(marine ? mix(elbow, wrist, 0.57) : wrist, 0.037, 0.036),
+                section(shoulder, 0.047, 0.05),
+                section(mix(shoulder, elbow, 0.45), 0.051, 0.047),
+                section(elbow, 0.041, 0.04),
+                section(wrist, 0.03, 0.031),
             ],
             uniform,
         );
-        if (marine) s.tube(mix(elbow, wrist, 0.53), wrist, 0.038, 0.034, p.skin);
-        s.oval(0.077, 0.064, 0.075, p.skin, ...hand);
+        s.oval(0.061, 0.052, 0.062, p.skin, ...hand);
     }
-    // A single continuous, non-functional carried silhouette passes through both hands.
-    const butt = mix(leftHand, rightHand, -0.76);
-    const middle = mix(leftHand, rightHand, 1.23);
-    const tip = mix(leftHand, rightHand, 2.0);
+    const butt = mix(rightHand, leftHand, -0.55);
+    const tip = mix(rightHand, leftHand, 2);
     s.limb(
         [
-            section(butt, 0.027, 0.032),
-            section(mix(leftHand, rightHand, -0.27), 0.032, 0.028),
-            section(leftHand, 0.022, 0.022),
-            section(middle, 0.016, 0.017),
+            section(butt, 0.022, 0.027),
+            section(rightHand, 0.023, 0.024),
+            section(leftHand, 0.016, 0.016),
         ],
         p.earth,
     );
-    s.tube(mix(leftHand, rightHand, 0.92), tip, 0.018, 0.012, p.dark);
+    s.tube(mix(rightHand, leftHand, 0.8), tip, 0.013, 0.009, p.dark);
+    s.anchor(tip, [0, -0.25, 1]);
+    s.defaultPart = 'body';
 }

@@ -16,6 +16,8 @@ function wheel(
     width: number,
     side: number,
 ) {
+    const previous = s.defaultPart;
+    s.defaultPart = z > 0.1 ? 'wheel_front' : z < -0.1 ? 'wheel_rear' : 'wheel_axle';
     const a = width / 2;
     const profile = [
         [0, -a],
@@ -47,6 +49,21 @@ function wheel(
             radius * 0.18,
             darkOlive,
         );
+    if (s.detail) {
+        for (let k = 0; k < 3; k++) {
+            const a = (k * Math.PI * 2) / 3;
+            s.oval(
+                radius * 0.1,
+                radius * 0.14,
+                radius * 0.14,
+                darkOlive,
+                outer + side * 0.014,
+                y + Math.cos(a) * radius * 0.43,
+                z + Math.sin(a) * radius * 0.43,
+            );
+        }
+    }
+    s.defaultPart = previous;
 }
 
 function capsulePath(radius: number, halfStraight: number, segments: number, cy: number) {
@@ -74,7 +91,6 @@ function track(
     radius: number,
     side: number,
     wheels: number,
-    animated: boolean,
 ) {
     const halfStraight = length / 2 - radius,
         cy = radius;
@@ -93,7 +109,8 @@ function track(
     const endR = radius * 0.76;
     for (const end of [-1, 1]) {
         const zz = z + end * halfStraight;
-        s.tube([x - width * 0.47, cy, zz], [x + width * 0.47, cy, zz], endR, endR, rim);
+        const part = end === 1 ? 'wheel_track_front' : 'wheel_track_rear';
+        s.tube([x - width * 0.47, cy, zz], [x + width * 0.47, cy, zz], endR, endR, rim, part);
         if (s.detail)
             s.tube(
                 [x + side * width * 0.44, cy, zz],
@@ -101,6 +118,7 @@ function track(
                 endR * 0.48,
                 endR * 0.43,
                 darkOlive,
+                part,
             );
     }
     const count = s.detail ? wheels : Math.max(2, Math.floor(wheels * 0.6));
@@ -123,19 +141,7 @@ function track(
         const count = Math.max(5, Math.round(halfStraight * 12));
         for (let i = 0; i < count; i++) {
             const zz = z - halfStraight * 0.83 + ((i + 0.5) * halfStraight * 1.66) / count;
-            s.box(
-                width * 0.99,
-                0.013,
-                0.025,
-                0x64695e,
-                x,
-                2 * radius - 0.003,
-                zz,
-                0,
-                0,
-                0,
-                animated ? 'track_' + side : 'body',
-            );
+            s.box(width * 0.99, 0.013, 0.025, 0x64695e, x, 2 * radius - 0.003, zz, 0, 0, 0, 'body');
         }
     }
 }
@@ -238,7 +244,7 @@ export function tank(s: Sculpt, id: Archetype, preset: TankPreset) {
     const roof = base + upper;
     s.block(w * 0.77, radius * 1.12, l * 0.78, darkOlive, 0, radius * 1.55, 0, 0.035);
     for (const side of [-1, 1]) {
-        track(s, side * beltX, 0, l, beltWidth, radius, side, heavy ? 6 : light ? 4 : 5, true);
+        track(s, side * beltX, 0, l, beltWidth, radius, side, heavy ? 6 : light ? 4 : 5);
         // Fenders are real surfaces attached to the hull; leave the tread ends visible.
         s.block(
             beltWidth * 0.96,
@@ -256,7 +262,15 @@ export function tank(s: Sculpt, id: Archetype, preset: TankPreset) {
         // Low fixed casemate integrated into the upper hull.
         s.armor(w * 0.8, 0.21, l * 0.61, roof - 0.035, -l * 0.075, p.olive, 0.065);
         s.block(w * 0.18, 0.14, 0.13, darkOlive, 0, roof + 0.095, l * 0.2, 0.02);
-        s.tube([0, roof + 0.095, l * 0.18], [0, roof + 0.11, l * 0.77], 0.057, 0.029, p.steel);
+        s.tube(
+            [0, roof + 0.095, l * 0.18],
+            [0, roof + 0.11, l * 0.77],
+            0.057,
+            0.029,
+            p.steel,
+            'recoil_front',
+        );
+        s.anchor([0, roof + 0.11, l * 0.77], [0, 0, 1], 'recoil_front');
         if (s.detail)
             s.block(w * 0.23, 0.025, l * 0.12, darkOlive, 0, roof + 0.176, -l * 0.15, 0.008);
     } else {
@@ -298,6 +312,12 @@ export function tank(s: Sculpt, id: Archetype, preset: TankPreset) {
             0.05,
             0.026,
             p.steel,
+            'recoil_front',
+        );
+        s.anchor(
+            [0, midY + 0.018, l * (heavy ? 0.85 : light ? 0.69 : 0.79)],
+            [0, 0, 1],
+            'recoil_front',
         );
         if (s.detail) {
             const hx = -tw * 0.17;
@@ -411,7 +431,7 @@ export function truck(s: Sculpt, id: Archetype) {
         s.tube([side * 0.22, radius, front], [side * 0.43, radius, front], 0.053, 0.053, p.steel);
         wheel(s, side * 0.408, radius, front, radius, 0.17, side);
         fender(s, side * 0.38, radius, front, radius, 0.25);
-        if (half) track(s, side * 0.38, -0.43, 0.96, 0.22, 0.17, side, 4, false);
+        if (half) track(s, side * 0.38, -0.43, 0.96, 0.22, 0.17, side, 4);
         else {
             s.tube([side * 0.22, radius, rear], [side * 0.43, radius, rear], 0.053, 0.053, p.steel);
             wheel(s, side * 0.408, radius, rear, radius, 0.17, side);
@@ -543,7 +563,9 @@ export function gun(s: Sculpt, id: Archetype) {
                 0.043,
                 0.026,
                 p.steel,
+                'recoil_up',
             );
+            s.anchor([side * 0.075, y + 0.55, 0.52], [0, 0.7, 0.7], 'recoil_up');
         }
         if (s.detail) s.block(0.26, 0.11, 0.1, p.olive, 0, y + 0.04, -0.08, 0.025);
     } else if (rocket) {
@@ -552,6 +574,7 @@ export function gun(s: Sculpt, id: Archetype) {
         for (let i = 0; i < (s.detail ? 6 : 4); i++) {
             const x = -0.235 + (i * 0.47) / (s.detail ? 5 : 3);
             s.tube([x, y - 0.065, -0.27], [x, y + 0.17, 0.45], 0.038, 0.037, p.steel);
+            if (i === 1 || i === (s.detail ? 4 : 2)) s.anchor([x, y + 0.17, 0.45], [0, 0.32, 1]);
         }
         if (s.detail)
             for (const z of [-0.17, 0.23])
@@ -559,7 +582,15 @@ export function gun(s: Sculpt, id: Archetype) {
     } else {
         s.block(0.24, Math.max(0.12, y - base + 0.07), 0.27, p.olive, 0, (y + base) / 2, 0, 0.025);
         s.block(at ? 0.19 : 0.24, 0.13, 0.32, p.steel, 0, y, 0.04, 0.025);
-        s.tube([0, y, 0.04], [0, y + 0.035, at ? 0.9 : 0.75], at ? 0.047 : 0.066, 0.032, p.steel);
+        s.tube(
+            [0, y, 0.04],
+            [0, y + 0.035, at ? 0.9 : 0.75],
+            at ? 0.047 : 0.066,
+            0.032,
+            p.steel,
+            'recoil_front',
+        );
+        s.anchor([0, y + 0.035, at ? 0.9 : 0.75], [0, 0, 1], 'recoil_front');
         // Shield silhouette with clipped corners and sloped wings.
         const width = at ? 0.48 : 0.56,
             h = at ? 0.26 : 0.33;

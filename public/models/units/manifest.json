@@ -18,16 +18,37 @@
             "lod": 1,
             "preset": "generic",
             "palette": "generic",
-            "triangles": 1432,
-            "meshes": 5,
+            "triangles": 1376,
+            "meshes": 8,
             "materials": 1,
             "bounds": {
-                "min": [-0.5398881435394287, -8.328152345368409e-17, -0.2304326742887497],
-                "max": [0.5580443739891052, 1.0609999895095825, 0.3961249887943268],
-                "size": [1.097932517528534, 1.0609999895095825, 0.6265576630830765]
+                "min": [-0.47656649351119995, -2.0861513246560834e-17, -0.2304326742887497],
+                "max": [0.47656649351119995, 1.0609999895095825, 0.4821828007698059],
+                "size": [0.9531329870223999, 1.0609999895095825, 0.7126154750585556]
             },
-            "movingParts": ["leg_0_-1", "leg_0_1", "leg_1_-1", "leg_1_1"],
-            "bytes": 52000,
+            "movingParts": [
+                "leg_-1_thigh",
+                "leg_-1_shin",
+                "leg_-1_foot",
+                "leg_1_thigh",
+                "leg_1_shin",
+                "leg_1_foot",
+                "figure_body",
+                "figure_arms"
+            ],
+            "combatAnchors": [
+                {
+                    "part": "figure_arms",
+                    "position": [-0.22499999999999998, 0.6300000000000001, 0.48],
+                    "direction": [0, -0.25, 1]
+                },
+                {
+                    "part": "figure_arms",
+                    "position": [0.355, 0.6300000000000001, 0.48],
+                    "direction": [0, -0.25, 1]
+                }
+            ],
+            "bytes": 58224,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -40,16 +61,37 @@
             "lod": 2,
             "preset": "generic",
             "palette": "generic",
-            "triangles": 4360,
-            "meshes": 5,
+            "triangles": 4768,
+            "meshes": 8,
             "materials": 1,
             "bounds": {
-                "min": [-0.5398881435394287, -8.524511787898697e-17, -0.23936092853546143],
-                "max": [0.5582264065742493, 1.0609999895095825, 0.40366461873054504],
-                "size": [1.098114550113678, 1.0609999895095825, 0.6430255472660065]
+                "min": [-0.47656649351119995, -2.2277565391551587e-17, -0.23936092853546143],
+                "max": [0.47656649351119995, 1.0609999895095825, 0.4821828007698059],
+                "size": [0.9531329870223999, 1.0609999895095825, 0.7215437293052673]
             },
-            "movingParts": ["leg_0_-1", "leg_0_1", "leg_1_-1", "leg_1_1"],
-            "bytes": 141540,
+            "movingParts": [
+                "leg_-1_thigh",
+                "leg_-1_shin",
+                "leg_-1_foot",
+                "leg_1_thigh",
+                "leg_1_shin",
+                "leg_1_foot",
+                "figure_body",
+                "figure_arms"
+            ],
+            "combatAnchors": [
+                {
+                    "part": "figure_arms",
+                    "position": [-0.22499999999999998, 0.6300000000000001, 0.48],
+                    "direction": [0, -0.25, 1]
+                },
+                {
+                    "part": "figure_arms",
+                    "position": [0.355, 0.6300000000000001, 0.48],
+                    "direction": [0, -0.25, 1]
+                }
+            ],
+            "bytes": 161180,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -62,16 +104,32 @@
             "lod": 1,
             "preset": "generic",
             "palette": "generic",
-            "triangles": 708,
-            "meshes": 3,
+            "triangles": 680,
+            "meshes": 8,
             "materials": 1,
             "bounds": {
-                "min": [-0.2499251812696457, -4.44237182535481e-17, -0.1826217770576477],
-                "max": [0.2680443823337555, 1.0470000505447388, 0.2161249965429306],
-                "size": [0.5179695636034012, 1.0470000505447388, 0.3987467736005783]
+                "min": [-0.18656650185585022, -2.0861513246560834e-17, -0.1826217770576477],
+                "max": [0.18656650185585022, 1.0470000505447388, 0.4821828007698059],
+                "size": [0.37313300371170044, 1.0470000505447388, 0.6648045778274536]
             },
-            "movingParts": ["leg_0_-1", "leg_0_1"],
-            "bytes": 26040,
+            "movingParts": [
+                "leg_-1_thigh",
+                "leg_-1_shin",
+                "leg_-1_foot",
+                "leg_1_thigh",
+                "leg_1_shin",
+                "leg_1_foot",
+                "figure_body",
+                "figure_arms"
+            ],
+            "combatAnchors": [
+                {
+                    "part": "figure_arms",
+                    "position": [0.065, 0.6300000000000001, 0.48],
+                    "direction": [0, -0.25, 1]
+                }
+            ],
+            "bytes": 33044,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -84,16 +142,32 @@
             "lod": 2,
             "preset": "generic",
             "palette": "generic",
-            "triangles": 2048,
-            "meshes": 3,
+            "triangles": 2252,
+            "meshes": 8,
             "materials": 1,
             "bounds": {
-                "min": [-0.2499251812696457, -4.638731267885098e-17, -0.188573956489563],
-                "max": [0.26822638511657715, 1.0470000505447388, 0.22366462647914886],
-                "size": [0.5181515663862228, 1.0470000505447388, 0.41223858296871185]
+                "min": [-0.18656650185585022, -2.2277565391551587e-17, -0.188573956489563],
+                "max": [0.18656650185585022, 1.0470000505447388, 0.4821828007698059],
+                "size": [0.37313300371170044, 1.0470000505447388, 0.6707567572593689]
             },
-            "movingParts": ["leg_0_-1", "leg_0_1"],
-            "bytes": 68664,
+            "movingParts": [
+                "leg_-1_thigh",
+                "leg_-1_shin",
+                "leg_-1_foot",
+                "leg_1_thigh",
+                "leg_1_shin",
+                "leg_1_foot",
+                "figure_body",
+                "figure_arms"
+            ],
+            "combatAnchors": [
+                {
+                    "part": "figure_arms",
+                    "position": [0.065, 0.6300000000000001, 0.48],
+                    "direction": [0, -0.25, 1]
+                }
+            ],
+            "bytes": 82348,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -106,16 +180,32 @@
             "lod": 1,
             "preset": "generic",
             "palette": "generic",
-            "triangles": 740,
-            "meshes": 3,
+            "triangles": 712,
+            "meshes": 8,
             "materials": 1,
             "bounds": {
-                "min": [-0.23822982609272003, -2.777037222242626e-17, -0.2304326742887497],
-                "max": [0.24899452924728394, 1.0609999895095825, 0.19939292967319489],
-                "size": [0.48722435534000397, 1.0609999895095825, 0.4298256039619446]
+                "min": [-0.18668469786643982, -2.0861513246560834e-17, -0.2304326742887497],
+                "max": [0.18668469786643982, 1.0609999895095825, 0.4821828007698059],
+                "size": [0.37336939573287964, 1.0609999895095825, 0.7126154750585556]
             },
-            "movingParts": ["leg_0_-1", "leg_0_1"],
-            "bytes": 27684,
+            "movingParts": [
+                "leg_-1_thigh",
+                "leg_-1_shin",
+                "leg_-1_foot",
+                "leg_1_thigh",
+                "leg_1_shin",
+                "leg_1_foot",
+                "figure_body",
+                "figure_arms"
+            ],
+            "combatAnchors": [
+                {
+                    "part": "figure_arms",
+                    "position": [0.065, 0.6300000000000001, 0.48],
+                    "direction": [0, -0.25, 1]
+                }
+            ],
+            "bytes": 34684,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -128,16 +218,32 @@
             "lod": 2,
             "preset": "generic",
             "palette": "generic",
-            "triangles": 2220,
-            "meshes": 3,
+            "triangles": 2424,
+            "meshes": 8,
             "materials": 1,
             "bounds": {
-                "min": [-0.23822982609272003, -2.973396664772914e-17, -0.23936092853546143],
-                "max": [0.24899452924728394, 1.0609999895095825, 0.2019312083721161],
-                "size": [0.48722435534000397, 1.0609999895095825, 0.4412921369075775]
+                "min": [-0.18668469786643982, -2.2277565391551587e-17, -0.23936092853546143],
+                "max": [0.18668469786643982, 1.0609999895095825, 0.4821828007698059],
+                "size": [0.37336939573287964, 1.0609999895095825, 0.7215437293052673]
             },
-            "movingParts": ["leg_0_-1", "leg_0_1"],
-            "bytes": 73740,
+            "movingParts": [
+                "leg_-1_thigh",
+                "leg_-1_shin",
+                "leg_-1_foot",
+                "leg_1_thigh",
+                "leg_1_shin",
+                "leg_1_foot",
+                "figure_body",
+                "figure_arms"
+            ],
+            "combatAnchors": [
+                {
+                    "part": "figure_arms",
+                    "position": [0.065, 0.6300000000000001, 0.48],
+                    "direction": [0, -0.25, 1]
+                }
+            ],
+            "bytes": 87428,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -150,16 +256,32 @@
             "lod": 1,
             "preset": "generic",
             "palette": "generic",
-            "triangles": 752,
-            "meshes": 3,
+            "triangles": 724,
+            "meshes": 8,
             "materials": 1,
             "bounds": {
-                "min": [-0.24988813698291779, -4.44237182535481e-17, -0.3055640757083893],
-                "max": [0.2702285945415497, 1.0470000505447388, 0.2161249965429306],
-                "size": [0.5201167315244675, 1.0470000505447388, 0.5216890722513199]
+                "min": [-0.18656650185585022, -2.0861513246560834e-17, -0.3055640757083893],
+                "max": [0.18656650185585022, 1.0470000505447388, 0.4821828007698059],
+                "size": [0.37313300371170044, 1.0470000505447388, 0.7877468764781952]
             },
-            "movingParts": ["leg_0_-1", "leg_0_1"],
-            "bytes": 28040,
+            "movingParts": [
+                "leg_-1_thigh",
+                "leg_-1_shin",
+                "leg_-1_foot",
+                "leg_1_thigh",
+                "leg_1_shin",
+                "leg_1_foot",
+                "figure_body",
+                "figure_arms"
+            ],
+            "combatAnchors": [
+                {
+                    "part": "figure_arms",
+                    "position": [0.065, 0.6300000000000001, 0.48],
+                    "direction": [0, -0.25, 1]
+                }
+            ],
+            "bytes": 35040,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -172,16 +294,32 @@
             "lod": 2,
             "preset": "generic",
             "palette": "generic",
-            "triangles": 2372,
-            "meshes": 3,
+            "triangles": 2504,
+            "meshes": 8,
             "materials": 1,
             "bounds": {
-                "min": [-0.24988813698291779, -4.638731267885098e-17, -0.3191690444946289],
-                "max": [0.27065980434417725, 1.0470000505447388, 0.22366462647914886],
-                "size": [0.520547941327095, 1.0470000505447388, 0.5428336709737778]
+                "min": [-0.18656650185585022, -2.2277565391551587e-17, -0.3191690444946289],
+                "max": [0.18656650185585022, 1.0470000505447388, 0.4821828007698059],
+                "size": [0.37313300371170044, 1.0470000505447388, 0.8013518452644348]
             },
-            "movingParts": ["leg_0_-1", "leg_0_1"],
-            "bytes": 79044,
+            "movingParts": [
+                "leg_-1_thigh",
+                "leg_-1_shin",
+                "leg_-1_foot",
+                "leg_1_thigh",
+                "leg_1_shin",
+                "leg_1_foot",
+                "figure_body",
+                "figure_arms"
+            ],
+            "combatAnchors": [
+                {
+                    "part": "figure_arms",
+                    "position": [0.065, 0.6300000000000001, 0.48],
+                    "direction": [0, -0.25, 1]
+                }
+            ],
+            "bytes": 89412,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -194,16 +332,32 @@
             "lod": 1,
             "preset": "generic",
             "palette": "generic",
-            "triangles": 728,
-            "meshes": 3,
+            "triangles": 700,
+            "meshes": 8,
             "materials": 1,
             "bounds": {
-                "min": [-0.24988813698291779, -4.44237182535481e-17, -0.2714134156703949],
-                "max": [0.2702285945415497, 1.0609999895095825, 0.2161249965429306],
-                "size": [0.5201167315244675, 1.0609999895095825, 0.4875384122133255]
+                "min": [-0.18656650185585022, -2.0861513246560834e-17, -0.2714134156703949],
+                "max": [0.18656650185585022, 1.0609999895095825, 0.4821828007698059],
+                "size": [0.37313300371170044, 1.0609999895095825, 0.7535962164402008]
             },
-            "movingParts": ["leg_0_-1", "leg_0_1"],
-            "bytes": 27536,
+            "movingParts": [
+                "leg_-1_thigh",
+                "leg_-1_shin",
+                "leg_-1_foot",
+                "leg_1_thigh",
+                "leg_1_shin",
+                "leg_1_foot",
+                "figure_body",
+                "figure_arms"
+            ],
+            "combatAnchors": [
+                {
+                    "part": "figure_arms",
+                    "position": [0.065, 0.6300000000000001, 0.48],
+                    "direction": [0, -0.25, 1]
+                }
+            ],
+            "bytes": 34540,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -216,16 +370,32 @@
             "lod": 2,
             "preset": "generic",
             "palette": "generic",
-            "triangles": 2176,
-            "meshes": 3,
+            "triangles": 2380,
+            "meshes": 8,
             "materials": 1,
             "bounds": {
-                "min": [-0.24988813698291779, -4.638731267885098e-17, -0.282892644405365],
-                "max": [0.27065980434417725, 1.0609999895095825, 0.22366462647914886],
-                "size": [0.520547941327095, 1.0609999895095825, 0.5065572708845139]
+                "min": [-0.18656650185585022, -2.2277565391551587e-17, -0.282892644405365],
+                "max": [0.18656650185585022, 1.0609999895095825, 0.4821828007698059],
+                "size": [0.37313300371170044, 1.0609999895095825, 0.7650754451751709]
             },
-            "movingParts": ["leg_0_-1", "leg_0_1"],
-            "bytes": 69008,
+            "movingParts": [
+                "leg_-1_thigh",
+                "leg_-1_shin",
+                "leg_-1_foot",
+                "leg_1_thigh",
+                "leg_1_shin",
+                "leg_1_foot",
+                "figure_body",
+                "figure_arms"
+            ],
+            "combatAnchors": [
+                {
+                    "part": "figure_arms",
+                    "position": [0.065, 0.6300000000000001, 0.48],
+                    "direction": [0, -0.25, 1]
+                }
+            ],
+            "bytes": 82696,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -238,16 +408,32 @@
             "lod": 1,
             "preset": "generic",
             "palette": "generic",
-            "triangles": 776,
-            "meshes": 3,
+            "triangles": 700,
+            "meshes": 8,
             "materials": 1,
             "bounds": {
-                "min": [-0.24988813698291779, -4.44237182535481e-17, -0.2304326742887497],
-                "max": [0.2702285945415497, 1.0609999895095825, 0.2161249965429306],
-                "size": [0.5201167315244675, 1.0609999895095825, 0.4465576708316803]
+                "min": [-0.18656650185585022, -2.0861513246560834e-17, -0.2304326742887497],
+                "max": [0.18656650185585022, 1.0609999895095825, 0.4821828007698059],
+                "size": [0.37313300371170044, 1.0609999895095825, 0.7126154750585556]
             },
-            "movingParts": ["leg_0_-1", "leg_0_1"],
-            "bytes": 29692,
+            "movingParts": [
+                "leg_-1_thigh",
+                "leg_-1_shin",
+                "leg_-1_foot",
+                "leg_1_thigh",
+                "leg_1_shin",
+                "leg_1_foot",
+                "figure_body",
+                "figure_arms"
+            ],
+            "combatAnchors": [
+                {
+                    "part": "figure_arms",
+                    "position": [0.065, 0.6300000000000001, 0.48],
+                    "direction": [0, -0.25, 1]
+                }
+            ],
+            "bytes": 34532,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -260,16 +446,32 @@
             "lod": 2,
             "preset": "generic",
             "palette": "generic",
-            "triangles": 2200,
-            "meshes": 3,
+            "triangles": 2324,
+            "meshes": 8,
             "materials": 1,
             "bounds": {
-                "min": [-0.24988813698291779, -4.638731267885098e-17, -0.23936092853546143],
-                "max": [0.27065980434417725, 1.0609999895095825, 0.22366462647914886],
-                "size": [0.520547941327095, 1.0609999895095825, 0.4630255550146103]
+                "min": [-0.18656650185585022, -2.2277565391551587e-17, -0.23936092853546143],
+                "max": [0.18656650185585022, 1.0609999895095825, 0.4821828007698059],
+                "size": [0.37313300371170044, 1.0609999895095825, 0.7215437293052673]
             },
-            "movingParts": ["leg_0_-1", "leg_0_1"],
-            "bytes": 70520,
+            "movingParts": [
+                "leg_-1_thigh",
+                "leg_-1_shin",
+                "leg_-1_foot",
+                "leg_1_thigh",
+                "leg_1_shin",
+                "leg_1_foot",
+                "figure_body",
+                "figure_arms"
+            ],
+            "combatAnchors": [
+                {
+                    "part": "figure_arms",
+                    "position": [0.065, 0.6300000000000001, 0.48],
+                    "direction": [0, -0.25, 1]
+                }
+            ],
+            "bytes": 80700,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -282,16 +484,32 @@
             "lod": 1,
             "preset": "generic",
             "palette": "generic",
-            "triangles": 780,
-            "meshes": 3,
+            "triangles": 752,
+            "meshes": 8,
             "materials": 1,
             "bounds": {
-                "min": [-0.2499251812696457, -4.44237182535481e-17, -0.2304326742887497],
-                "max": [0.2680443823337555, 1.0609999895095825, 0.2161249965429306],
-                "size": [0.5179695636034012, 1.0609999895095825, 0.4465576708316803]
+                "min": [-0.19750000536441803, -2.0861513246560834e-17, -0.2304326742887497],
+                "max": [0.18656650185585022, 1.0609999895095825, 0.4821828007698059],
+                "size": [0.38406650722026825, 1.0609999895095825, 0.7126154750585556]
             },
-            "movingParts": ["leg_0_-1", "leg_0_1"],
-            "bytes": 30508,
+            "movingParts": [
+                "leg_-1_thigh",
+                "leg_-1_shin",
+                "leg_-1_foot",
+                "leg_1_thigh",
+                "leg_1_shin",
+                "leg_1_foot",
+                "figure_body",
+                "figure_arms"
+            ],
+            "combatAnchors": [
+                {
+                    "part": "figure_arms",
+                    "position": [0.065, 0.6300000000000001, 0.48],
+                    "direction": [0, -0.25, 1]
+                }
+            ],
+            "bytes": 37516,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -304,16 +522,32 @@
             "lod": 2,
             "preset": "generic",
             "palette": "generic",
-            "triangles": 2340,
-            "meshes": 3,
+            "triangles": 2544,
+            "meshes": 8,
             "materials": 1,
             "bounds": {
-                "min": [-0.2499251812696457, -4.638731267885098e-17, -0.23936092853546143],
-                "max": [0.26822638511657715, 1.0609999895095825, 0.22366462647914886],
-                "size": [0.5181515663862228, 1.0609999895095825, 0.4630255550146103]
+                "min": [-0.19750000536441803, -2.2277565391551587e-17, -0.23936092853546143],
+                "max": [0.18656650185585022, 1.0609999895095825, 0.4821828007698059],
+                "size": [0.38406650722026825, 1.0609999895095825, 0.7215437293052673]
             },
-            "movingParts": ["leg_0_-1", "leg_0_1"],
-            "bytes": 83528,
+            "movingParts": [
+                "leg_-1_thigh",
+                "leg_-1_shin",
+                "leg_-1_foot",
+                "leg_1_thigh",
+                "leg_1_shin",
+                "leg_1_foot",
+                "figure_body",
+                "figure_arms"
+            ],
+            "combatAnchors": [
+                {
+                    "part": "figure_arms",
+                    "position": [0.065, 0.6300000000000001, 0.48],
+                    "direction": [0, -0.25, 1]
+                }
+            ],
+            "bytes": 97216,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -326,16 +560,31 @@
             "lod": 1,
             "preset": "generic",
             "palette": "generic",
-            "triangles": 1304,
-            "meshes": 1,
+            "triangles": 1480,
+            "meshes": 13,
             "materials": 1,
             "bounds": {
-                "min": [-0.27740415930747986, -9.646186565621834e-17, -0.6716270446777344],
+                "min": [-0.27740415930747986, -8.171981307462887e-17, -0.6716270446777344],
                 "max": [0.27740415930747986, 1.5299999713897705, 0.8349999785423279],
                 "size": [0.5548083186149597, 1.5299999713897705, 1.5066270232200623]
             },
-            "movingParts": [],
-            "bytes": 40700,
+            "movingParts": [
+                "horse_body",
+                "horse_front_-1_thigh",
+                "horse_front_-1_shin",
+                "horse_front_-1_foot",
+                "horse_rear_-1_thigh",
+                "horse_rear_-1_shin",
+                "horse_rear_-1_foot",
+                "horse_front_1_thigh",
+                "horse_front_1_shin",
+                "horse_front_1_foot",
+                "horse_rear_1_thigh",
+                "horse_rear_1_shin",
+                "horse_rear_1_foot"
+            ],
+            "combatAnchors": [],
+            "bytes": 61880,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -348,16 +597,31 @@
             "lod": 2,
             "preset": "generic",
             "palette": "generic",
-            "triangles": 3284,
-            "meshes": 1,
+            "triangles": 3588,
+            "meshes": 13,
             "materials": 1,
             "bounds": {
-                "min": [-0.28349998593330383, -9.76702309473705e-17, -0.6736468076705933],
+                "min": [-0.28349998593330383, -8.270161028728031e-17, -0.6736468076705933],
                 "max": [0.28349998593330383, 1.5299999713897705, 0.8349999785423279],
                 "size": [0.5669999718666077, 1.5299999713897705, 1.5086467862129211]
             },
-            "movingParts": [],
-            "bytes": 101944,
+            "movingParts": [
+                "horse_body",
+                "horse_front_-1_thigh",
+                "horse_front_-1_shin",
+                "horse_front_-1_foot",
+                "horse_rear_-1_thigh",
+                "horse_rear_-1_shin",
+                "horse_rear_-1_foot",
+                "horse_front_1_thigh",
+                "horse_front_1_shin",
+                "horse_front_1_foot",
+                "horse_rear_1_thigh",
+                "horse_rear_1_shin",
+                "horse_rear_1_foot"
+            ],
+            "combatAnchors": [],
+            "bytes": 128536,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -371,15 +635,16 @@
             "preset": "generic",
             "palette": "generic",
             "triangles": 904,
-            "meshes": 1,
+            "meshes": 3,
             "materials": 1,
             "bounds": {
                 "min": [-0.5080000162124634, 0.009299266152083874, -0.9925000071525574],
                 "max": [0.5080000162124634, 0.8500000238418579, 0.8769999742507935],
                 "size": [1.0160000324249268, 0.840700757689774, 1.8694999814033508]
             },
-            "movingParts": [],
-            "bytes": 50436,
+            "movingParts": ["wheel_front", "wheel_rear"],
+            "combatAnchors": [],
+            "bytes": 52528,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -392,16 +657,17 @@
             "lod": 2,
             "preset": "generic",
             "palette": "generic",
-            "triangles": 2584,
-            "meshes": 1,
+            "triangles": 3784,
+            "meshes": 3,
             "materials": 1,
             "bounds": {
-                "min": [-0.5109999775886536, 2.38418573772492e-9, -0.9925000071525574],
-                "max": [0.5109999775886536, 0.8500000238418579, 0.8769999742507935],
-                "size": [1.0219999551773071, 0.8500000214576722, 1.8694999814033508]
+                "min": [-0.5164999961853027, 2.38418573772492e-9, -0.9925000071525574],
+                "max": [0.5164999961853027, 0.8500000238418579, 0.8769999742507935],
+                "size": [1.0329999923706055, 0.8500000214576722, 1.8694999814033508]
             },
-            "movingParts": [],
-            "bytes": 134028,
+            "movingParts": ["wheel_front", "wheel_rear"],
+            "combatAnchors": [],
+            "bytes": 165856,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -415,15 +681,16 @@
             "preset": "generic",
             "palette": "generic",
             "triangles": 1000,
-            "meshes": 1,
+            "meshes": 4,
             "materials": 1,
             "bounds": {
                 "min": [-0.5049999952316284, 0, -0.9725000262260437],
                 "max": [0.5049999952316284, 0.8270000219345093, 0.8769999742507935],
                 "size": [1.0099999904632568, 0.8270000219345093, 1.8495000004768372]
             },
-            "movingParts": [],
-            "bytes": 59488,
+            "movingParts": ["wheel_front", "wheel_track_rear", "wheel_track_front"],
+            "combatAnchors": [],
+            "bytes": 62680,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -436,16 +703,17 @@
             "lod": 2,
             "preset": "generic",
             "palette": "generic",
-            "triangles": 3272,
-            "meshes": 1,
+            "triangles": 3872,
+            "meshes": 4,
             "materials": 1,
             "bounds": {
-                "min": [-0.5109999775886536, 0, -0.9725000262260437],
-                "max": [0.5109999775886536, 0.8270000219345093, 0.8769999742507935],
-                "size": [1.0219999551773071, 0.8270000219345093, 1.8495000004768372]
+                "min": [-0.5164999961853027, 0, -0.9725000262260437],
+                "max": [0.5164999961853027, 0.8270000219345093, 0.8769999742507935],
+                "size": [1.0329999923706055, 0.8270000219345093, 1.8495000004768372]
             },
-            "movingParts": [],
-            "bytes": 181412,
+            "movingParts": ["wheel_front", "wheel_track_rear", "wheel_track_front"],
+            "combatAnchors": [],
+            "bytes": 199488,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -459,15 +727,22 @@
             "preset": "generic",
             "palette": "generic",
             "triangles": 616,
-            "meshes": 1,
+            "meshes": 4,
             "materials": 1,
             "bounds": {
                 "min": [-0.4027999937534332, 0, -0.7149999737739563],
                 "max": [0.4027999937534332, 0.7929999828338623, 0.9872612953186035],
                 "size": [0.8055999875068665, 0.7929999828338623, 1.7022612690925598]
             },
-            "movingParts": [],
-            "bytes": 38464,
+            "movingParts": ["wheel_track_rear", "wheel_track_front", "recoil_front"],
+            "combatAnchors": [
+                {
+                    "part": "recoil_front",
+                    "position": [0, 0.695, 0.9866999999999999],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "bytes": 41824,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -481,15 +756,22 @@
             "preset": "generic",
             "palette": "generic",
             "triangles": 2256,
-            "meshes": 3,
+            "meshes": 4,
             "materials": 1,
             "bounds": {
                 "min": [-0.4044719934463501, 0, -0.7149999737739563],
                 "max": [0.4044719934463501, 0.8220000267028809, 0.9872612953186035],
                 "size": [0.8089439868927002, 0.8220000267028809, 1.7022612690925598]
             },
-            "movingParts": ["track_-1", "track_1"],
-            "bytes": 126324,
+            "movingParts": ["wheel_track_rear", "wheel_track_front", "recoil_front"],
+            "combatAnchors": [
+                {
+                    "part": "recoil_front",
+                    "position": [0, 0.695, 0.9866999999999999],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "bytes": 127660,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -503,15 +785,22 @@
             "preset": "generic",
             "palette": "generic",
             "triangles": 664,
-            "meshes": 1,
+            "meshes": 4,
             "materials": 1,
             "bounds": {
                 "min": [-0.5299999713897705, 0, -0.875],
                 "max": [0.5299999713897705, 0.8980000019073486, 1.3828915357589722],
                 "size": [1.059999942779541, 0.8980000019073486, 2.257891535758972]
             },
-            "movingParts": [],
-            "bytes": 40396,
+            "movingParts": ["wheel_track_rear", "wheel_track_front", "recoil_front"],
+            "combatAnchors": [
+                {
+                    "part": "recoil_front",
+                    "position": [0, 0.7688000000000001, 1.3825],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "bytes": 43740,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -525,15 +814,22 @@
             "preset": "generic",
             "palette": "generic",
             "triangles": 2440,
-            "meshes": 3,
+            "meshes": 4,
             "materials": 1,
             "bounds": {
                 "min": [-0.5321999788284302, 0, -0.875],
                 "max": [0.5321999788284302, 0.9269999861717224, 1.3828915357589722],
                 "size": [1.0643999576568604, 0.9269999861717224, 2.257891535758972]
             },
-            "movingParts": ["track_-1", "track_1"],
-            "bytes": 135840,
+            "movingParts": ["wheel_track_rear", "wheel_track_front", "recoil_front"],
+            "combatAnchors": [
+                {
+                    "part": "recoil_front",
+                    "position": [0, 0.7688000000000001, 1.3825],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "bytes": 137148,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -547,15 +843,22 @@
             "preset": "german",
             "palette": "generic",
             "triangles": 632,
-            "meshes": 1,
+            "meshes": 4,
             "materials": 1,
             "bounds": {
                 "min": [-0.5299999713897705, 0, -0.925000011920929],
                 "max": [0.5299999713897705, 0.8980000019073486, 1.4618772268295288],
                 "size": [1.059999942779541, 0.8980000019073486, 2.3868772387504578]
             },
-            "movingParts": [],
-            "bytes": 37776,
+            "movingParts": ["wheel_track_rear", "wheel_track_front", "recoil_front"],
+            "combatAnchors": [
+                {
+                    "part": "recoil_front",
+                    "position": [0, 0.7688000000000001, 1.4615000000000002],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "bytes": 41140,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -569,15 +872,22 @@
             "preset": "german",
             "palette": "generic",
             "triangles": 2464,
-            "meshes": 3,
+            "meshes": 4,
             "materials": 1,
             "bounds": {
                 "min": [-0.5321999788284302, 0, -0.925000011920929],
                 "max": [0.5321999788284302, 0.9269999861717224, 1.4618772268295288],
                 "size": [1.0643999576568604, 0.9269999861717224, 2.3868772387504578]
             },
-            "movingParts": ["track_-1", "track_1"],
-            "bytes": 138376,
+            "movingParts": ["wheel_track_rear", "wheel_track_front", "recoil_front"],
+            "combatAnchors": [
+                {
+                    "part": "recoil_front",
+                    "position": [0, 0.7688000000000001, 1.4615000000000002],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "bytes": 139724,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -591,15 +901,22 @@
             "preset": "soviet",
             "palette": "generic",
             "triangles": 648,
-            "meshes": 1,
+            "meshes": 4,
             "materials": 1,
             "bounds": {
                 "min": [-0.5088000297546387, 0, -0.8199999928474426],
                 "max": [0.5087999701499939, 0.8859999775886536, 1.2960689067840576],
                 "size": [1.0175999999046326, 0.8859999775886536, 2.1160688996315002]
             },
-            "movingParts": [],
-            "bytes": 37656,
+            "movingParts": ["wheel_track_rear", "wheel_track_front", "recoil_front"],
+            "combatAnchors": [
+                {
+                    "part": "recoil_front",
+                    "position": [0, 0.7688000000000001, 1.2956],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "bytes": 41004,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -613,15 +930,22 @@
             "preset": "soviet",
             "palette": "generic",
             "triangles": 2456,
-            "meshes": 3,
+            "meshes": 4,
             "materials": 1,
             "bounds": {
                 "min": [-0.5109120011329651, 0, -0.8199999928474426],
                 "max": [0.5109120011329651, 0.9269999861717224, 1.2960689067840576],
                 "size": [1.0218240022659302, 0.9269999861717224, 2.1160688996315002]
             },
-            "movingParts": ["track_-1", "track_1"],
-            "bytes": 134436,
+            "movingParts": ["wheel_track_rear", "wheel_track_front", "recoil_front"],
+            "combatAnchors": [
+                {
+                    "part": "recoil_front",
+                    "position": [0, 0.7688000000000001, 1.2956],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "bytes": 135760,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -635,15 +959,18 @@
             "preset": "american",
             "palette": "generic",
             "triangles": 648,
-            "meshes": 1,
+            "meshes": 4,
             "materials": 1,
             "bounds": {
                 "min": [-0.5511999726295471, 0, -0.875],
                 "max": [0.5511999726295471, 1.0160000324249268, 1.3828915357589722],
                 "size": [1.1023999452590942, 1.0160000324249268, 2.257891535758972]
             },
-            "movingParts": [],
-            "bytes": 33608,
+            "movingParts": ["wheel_track_rear", "wheel_track_front", "recoil_front"],
+            "combatAnchors": [
+                { "part": "recoil_front", "position": [0, 0.8624, 1.3825], "direction": [0, 0, 1] }
+            ],
+            "bytes": 36940,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -657,15 +984,18 @@
             "preset": "american",
             "palette": "generic",
             "triangles": 2456,
-            "meshes": 3,
+            "meshes": 4,
             "materials": 1,
             "bounds": {
                 "min": [-0.55348801612854, 0, -0.875],
                 "max": [0.55348801612854, 1.0570000410079956, 1.3828915357589722],
                 "size": [1.10697603225708, 1.0570000410079956, 2.257891535758972]
             },
-            "movingParts": ["track_-1", "track_1"],
-            "bytes": 129240,
+            "movingParts": ["wheel_track_rear", "wheel_track_front", "recoil_front"],
+            "combatAnchors": [
+                { "part": "recoil_front", "position": [0, 0.8624, 1.3825], "direction": [0, 0, 1] }
+            ],
+            "bytes": 130544,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -679,15 +1009,22 @@
             "preset": "generic",
             "palette": "generic",
             "triangles": 632,
-            "meshes": 1,
+            "meshes": 4,
             "materials": 1,
             "bounds": {
                 "min": [-0.6401500105857849, 0, -0.9649999737739563],
                 "max": [0.6401500105857849, 1.097599983215332, 1.6408263444900513],
                 "size": [1.2803000211715698, 1.097599983215332, 2.6058263182640076]
             },
-            "movingParts": [],
-            "bytes": 37768,
+            "movingParts": ["wheel_track_rear", "wheel_track_front", "recoil_front"],
+            "combatAnchors": [
+                {
+                    "part": "recoil_front",
+                    "position": [0, 0.9424000000000001, 1.6404999999999998],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "bytes": 41136,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -701,15 +1038,22 @@
             "preset": "generic",
             "palette": "generic",
             "triangles": 2624,
-            "meshes": 3,
+            "meshes": 4,
             "materials": 1,
             "bounds": {
                 "min": [-0.6430410146713257, 0, -0.9649999737739563],
                 "max": [0.6430410146713257, 1.1266000270843506, 1.6408263444900513],
                 "size": [1.2860820293426514, 1.1266000270843506, 2.6058263182640076]
             },
-            "movingParts": ["track_-1", "track_1"],
-            "bytes": 144732,
+            "movingParts": ["wheel_track_rear", "wheel_track_front", "recoil_front"],
+            "combatAnchors": [
+                {
+                    "part": "recoil_front",
+                    "position": [0, 0.9424000000000001, 1.6404999999999998],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "bytes": 146072,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -723,15 +1067,22 @@
             "preset": "generic",
             "palette": "generic",
             "triangles": 392,
-            "meshes": 1,
+            "meshes": 3,
             "materials": 1,
             "bounds": {
                 "min": [-0.4194999933242798, -0.0004999988013878465, -0.8650000095367432],
                 "max": [0.4194999933242798, 0.6675999760627747, 0.7515755295753479],
                 "size": [0.8389999866485596, 0.6680999748641625, 1.616575539112091]
             },
-            "movingParts": [],
-            "bytes": 20936,
+            "movingParts": ["wheel_axle", "recoil_front"],
+            "combatAnchors": [
+                {
+                    "part": "recoil_front",
+                    "position": [0, 0.46499999999999997, 0.75],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "bytes": 23228,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -744,16 +1095,23 @@
             "lod": 2,
             "preset": "generic",
             "palette": "generic",
-            "triangles": 1200,
-            "meshes": 1,
+            "triangles": 1800,
+            "meshes": 3,
             "materials": 1,
             "bounds": {
-                "min": [-0.43050000071525574, -0.0005000000237487257, -0.8650000095367432],
-                "max": [0.43050000071525574, 0.6675999760627747, 0.7515755295753479],
-                "size": [0.8610000014305115, 0.6680999760865234, 1.616575539112091]
+                "min": [-0.43799999356269836, -0.0005000000237487257, -0.8650000095367432],
+                "max": [0.43799999356269836, 0.6675999760627747, 0.7515755295753479],
+                "size": [0.8759999871253967, 0.6680999760865234, 1.616575539112091]
             },
-            "movingParts": [],
-            "bytes": 62656,
+            "movingParts": ["wheel_axle", "recoil_front"],
+            "combatAnchors": [
+                {
+                    "part": "recoil_front",
+                    "position": [0, 0.46499999999999997, 0.75],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "bytes": 79788,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -767,15 +1125,18 @@
             "preset": "generic",
             "palette": "generic",
             "triangles": 392,
-            "meshes": 1,
+            "meshes": 3,
             "materials": 1,
             "bounds": {
                 "min": [-0.4194999933242798, -0.0004999988013878465, -0.8650000095367432],
                 "max": [0.4194999933242798, 0.5072000026702881, 0.9013012647628784],
                 "size": [0.8389999866485596, 0.5077000014716759, 1.7663012742996216]
             },
-            "movingParts": [],
-            "bytes": 20936,
+            "movingParts": ["wheel_axle", "recoil_front"],
+            "combatAnchors": [
+                { "part": "recoil_front", "position": [0, 0.355, 0.9], "direction": [0, 0, 1] }
+            ],
+            "bytes": 23216,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -788,16 +1149,19 @@
             "lod": 2,
             "preset": "generic",
             "palette": "generic",
-            "triangles": 1200,
-            "meshes": 1,
+            "triangles": 1800,
+            "meshes": 3,
             "materials": 1,
             "bounds": {
-                "min": [-0.43050000071525574, -0.0005000000237487257, -0.8650000095367432],
-                "max": [0.43050000071525574, 0.5072000026702881, 0.9013012647628784],
-                "size": [0.8610000014305115, 0.5077000026940368, 1.7663012742996216]
+                "min": [-0.43650001287460327, -0.0005000000237487257, -0.8650000095367432],
+                "max": [0.43650001287460327, 0.5072000026702881, 0.9013012647628784],
+                "size": [0.8730000257492065, 0.5077000026940368, 1.7663012742996216]
             },
-            "movingParts": [],
-            "bytes": 62224,
+            "movingParts": ["wheel_axle", "recoil_front"],
+            "combatAnchors": [
+                { "part": "recoil_front", "position": [0, 0.355, 0.9], "direction": [0, 0, 1] }
+            ],
+            "bytes": 79344,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -811,15 +1175,23 @@
             "preset": "generic",
             "palette": "generic",
             "triangles": 456,
-            "meshes": 1,
+            "meshes": 3,
             "materials": 1,
             "bounds": {
                 "min": [-0.4194999933242798, -0.0004999988013878465, -0.8650000095367432],
                 "max": [0.4194999933242798, 1.067691683769226, 0.5390526056289673],
                 "size": [0.8389999866485596, 1.068191682570614, 1.4040526151657104]
             },
-            "movingParts": [],
-            "bytes": 21460,
+            "movingParts": ["wheel_axle", "recoil_up"],
+            "combatAnchors": [
+                {
+                    "part": "recoil_up",
+                    "position": [-0.075, 1.05, 0.52],
+                    "direction": [0, 0.7, 0.7]
+                },
+                { "part": "recoil_up", "position": [0.075, 1.05, 0.52], "direction": [0, 0.7, 0.7] }
+            ],
+            "bytes": 23820,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -832,16 +1204,24 @@
             "lod": 2,
             "preset": "generic",
             "palette": "generic",
-            "triangles": 1292,
-            "meshes": 1,
+            "triangles": 1892,
+            "meshes": 3,
             "materials": 1,
             "bounds": {
-                "min": [-0.43050000071525574, -0.0005000000237487257, -0.8650000095367432],
-                "max": [0.43050000071525574, 1.067691683769226, 0.5390526056289673],
-                "size": [0.8610000014305115, 1.0681916837929748, 1.4040526151657104]
+                "min": [-0.43549999594688416, -0.0005000000237487257, -0.8650000095367432],
+                "max": [0.43549999594688416, 1.067691683769226, 0.5390526056289673],
+                "size": [0.8709999918937683, 1.0681916837929748, 1.4040526151657104]
             },
-            "movingParts": [],
-            "bytes": 63780,
+            "movingParts": ["wheel_axle", "recoil_up"],
+            "combatAnchors": [
+                {
+                    "part": "recoil_up",
+                    "position": [-0.075, 1.05, 0.52],
+                    "direction": [0, 0.7, 0.7]
+                },
+                { "part": "recoil_up", "position": [0.075, 1.05, 0.52], "direction": [0, 0.7, 0.7] }
+            ],
+            "bytes": 80984,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -855,15 +1235,27 @@
             "preset": "generic",
             "palette": "generic",
             "triangles": 428,
-            "meshes": 1,
+            "meshes": 2,
             "materials": 1,
             "bounds": {
                 "min": [-0.4194999933242798, -0.0004999988013878465, -0.8650000095367432],
                 "max": [0.4194999933242798, 0.7351738810539246, 0.46148037910461426],
                 "size": [0.8389999866485596, 0.7356738798553124, 1.3264803886413574]
             },
-            "movingParts": [],
-            "bytes": 21808,
+            "movingParts": ["wheel_axle"],
+            "combatAnchors": [
+                {
+                    "part": "body",
+                    "position": [-0.07833333333333334, 0.7000000000000001, 0.45],
+                    "direction": [0, 0.32, 1]
+                },
+                {
+                    "part": "body",
+                    "position": [0.07833333333333331, 0.7000000000000001, 0.45],
+                    "direction": [0, 0.32, 1]
+                }
+            ],
+            "bytes": 23088,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -876,16 +1268,28 @@
             "lod": 2,
             "preset": "generic",
             "palette": "generic",
-            "triangles": 1276,
-            "meshes": 1,
+            "triangles": 1876,
+            "meshes": 2,
             "materials": 1,
             "bounds": {
-                "min": [-0.43050000071525574, -0.0005000000237487257, -0.8650000095367432],
-                "max": [0.43050000071525574, 0.7351738810539246, 0.46148037910461426],
-                "size": [0.8610000014305115, 0.7356738810776733, 1.3264803886413574]
+                "min": [-0.43799999356269836, -0.0005000000237487257, -0.8650000095367432],
+                "max": [0.43799999356269836, 0.7351738810539246, 0.46148037910461426],
+                "size": [0.8759999871253967, 0.7356738810776733, 1.3264803886413574]
             },
-            "movingParts": [],
-            "bytes": 64344,
+            "movingParts": ["wheel_axle"],
+            "combatAnchors": [
+                {
+                    "part": "body",
+                    "position": [-0.141, 0.7000000000000001, 0.45],
+                    "direction": [0, 0.32, 1]
+                },
+                {
+                    "part": "body",
+                    "position": [0.14100000000000001, 0.7000000000000001, 0.45],
+                    "direction": [0, 0.32, 1]
+                }
+            ],
+            "bytes": 80452,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -899,15 +1303,22 @@
             "preset": "generic",
             "palette": "generic",
             "triangles": 640,
-            "meshes": 1,
+            "meshes": 4,
             "materials": 1,
             "bounds": {
                 "min": [-0.5299999713897705, 0, -0.875],
                 "max": [0.5299999713897705, 0.7609999775886536, 1.3479212522506714],
                 "size": [1.059999942779541, 0.7609999775886536, 2.2229212522506714]
             },
-            "movingParts": [],
-            "bytes": 39536,
+            "movingParts": ["wheel_track_rear", "wheel_track_front", "recoil_front"],
+            "combatAnchors": [
+                {
+                    "part": "recoil_front",
+                    "position": [0, 0.6960000000000001, 1.3475000000000001],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "bytes": 42888,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -921,15 +1332,22 @@
             "preset": "generic",
             "palette": "generic",
             "triangles": 2360,
-            "meshes": 3,
+            "meshes": 4,
             "materials": 1,
             "bounds": {
                 "min": [-0.5321999788284302, 0, -0.875],
                 "max": [0.5321999788284302, 0.7745000123977661, 1.3479212522506714],
                 "size": [1.0643999576568604, 0.7745000123977661, 2.2229212522506714]
             },
-            "movingParts": ["track_-1", "track_1"],
-            "bytes": 133272,
+            "movingParts": ["wheel_track_rear", "wheel_track_front", "recoil_front"],
+            "combatAnchors": [
+                {
+                    "part": "recoil_front",
+                    "position": [0, 0.6960000000000001, 1.3475000000000001],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "bytes": 134600,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -951,7 +1369,11 @@
                 "size": [1.9199999570846558, 0.39658188819885254, 2.06003999710083]
             },
             "movingParts": ["prop_0"],
-            "bytes": 13364,
+            "combatAnchors": [
+                { "part": "body", "position": [-0.2112, 0.28775, 0.3468], "direction": [0, 0, 1] },
+                { "part": "body", "position": [0.2112, 0.28775, 0.3468], "direction": [0, 0, 1] }
+            ],
+            "bytes": 13536,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -973,7 +1395,11 @@
                 "size": [1.9199999570846558, 0.5438243970274925, 2.06003999710083]
             },
             "movingParts": ["prop_0"],
-            "bytes": 21752,
+            "combatAnchors": [
+                { "part": "body", "position": [-0.2112, 0.28775, 0.3468], "direction": [0, 0, 1] },
+                { "part": "body", "position": [0.2112, 0.28775, 0.3468], "direction": [0, 0, 1] }
+            ],
+            "bytes": 21924,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -995,7 +1421,19 @@
                 "size": [2.440000057220459, 0.681822033599019, 2.113960027694702]
             },
             "movingParts": ["prop_0"],
-            "bytes": 14660,
+            "combatAnchors": [
+                {
+                    "part": "body",
+                    "position": [-0.26839999999999997, 0.27872, 0.3278],
+                    "direction": [0, 0, 1]
+                },
+                {
+                    "part": "body",
+                    "position": [0.26839999999999997, 0.27872, 0.3278],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "bytes": 14860,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1017,7 +1455,19 @@
                 "size": [2.440000057220459, 0.7068220339715481, 2.113960027694702]
             },
             "movingParts": ["prop_0"],
-            "bytes": 31640,
+            "combatAnchors": [
+                {
+                    "part": "body",
+                    "position": [-0.26839999999999997, 0.27872, 0.3278],
+                    "direction": [0, 0, 1]
+                },
+                {
+                    "part": "body",
+                    "position": [0.26839999999999997, 0.27872, 0.3278],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "bytes": 31840,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1039,7 +1489,10 @@
                 "size": [2.8399999141693115, 0.5144519209861755, 2.211060047149658]
             },
             "movingParts": ["prop_0", "prop_1"],
-            "bytes": 24380,
+            "combatAnchors": [
+                { "part": "body", "position": [0, 0.159008, 0.129], "direction": [0, -1, 0] }
+            ],
+            "bytes": 24476,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1061,7 +1514,10 @@
                 "size": [2.8399999141693115, 0.6320978850126266, 2.211060047149658]
             },
             "movingParts": ["prop_0", "prop_1"],
-            "bytes": 44120,
+            "combatAnchors": [
+                { "part": "body", "position": [0, 0.159008, 0.129], "direction": [0, -1, 0] }
+            ],
+            "bytes": 44216,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1083,7 +1539,14 @@
                 "size": [3.9000000953674316, 0.5773337334394455, 2.725260019302368]
             },
             "movingParts": ["prop_0", "prop_1", "prop_2", "prop_3"],
-            "bytes": 40808,
+            "combatAnchors": [
+                {
+                    "part": "body",
+                    "position": [0, 0.12598400000000004, 0.159],
+                    "direction": [0, -1, 0]
+                }
+            ],
+            "bytes": 40916,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1105,7 +1568,14 @@
                 "size": [3.9000000953674316, 0.7000416498631239, 2.725260019302368]
             },
             "movingParts": ["prop_0", "prop_1", "prop_2", "prop_3"],
-            "bytes": 71796,
+            "combatAnchors": [
+                {
+                    "part": "body",
+                    "position": [0, 0.12598400000000004, 0.159],
+                    "direction": [0, -1, 0]
+                }
+            ],
+            "bytes": 71904,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1127,7 +1597,14 @@
                 "size": [3.4600000381469727, 0.4753580689430237, 2.200000047683716]
             },
             "movingParts": ["prop_0", "prop_1"],
-            "bytes": 25304,
+            "combatAnchors": [
+                {
+                    "part": "body",
+                    "position": [0, 0.17139200000000002, 0.132],
+                    "direction": [0, -1, 0]
+                }
+            ],
+            "bytes": 25408,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1149,7 +1626,14 @@
                 "size": [3.4600000381469727, 0.5162834525108337, 2.200000047683716]
             },
             "movingParts": ["prop_0", "prop_1"],
-            "bytes": 42572,
+            "combatAnchors": [
+                {
+                    "part": "body",
+                    "position": [0, 0.17139200000000002, 0.132],
+                    "direction": [0, -1, 0]
+                }
+            ],
+            "bytes": 42680,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1171,7 +1655,8 @@
                 "size": [3.0999999046325684, 0.5949067920446396, 2.4887280464172363]
             },
             "movingParts": ["prop_0", "prop_1"],
-            "bytes": 23728,
+            "combatAnchors": [],
+            "bytes": 23760,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1193,7 +1678,8 @@
                 "size": [3.0999999046325684, 0.6629463862627745, 2.4887280464172363]
             },
             "movingParts": ["prop_0", "prop_1"],
-            "bytes": 41356,
+            "combatAnchors": [],
+            "bytes": 41384,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1207,15 +1693,22 @@
             "preset": "generic",
             "palette": "generic",
             "triangles": 552,
-            "meshes": 1,
+            "meshes": 2,
             "materials": 1,
             "bounds": {
                 "min": [-0.1850000023841858, -0.05249999836087227, -1.1399999856948853],
                 "max": [0.1850000023841858, 0.8180000185966492, 1.1399999856948853],
                 "size": [0.3700000047683716, 0.8705000169575214, 2.2799999713897705]
             },
-            "movingParts": [],
-            "bytes": 30820,
+            "movingParts": ["recoil_front"],
+            "combatAnchors": [
+                {
+                    "part": "recoil_front",
+                    "position": [0.024253499999999997, 0.22388307, 0.9548639999999999],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "bytes": 32084,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1229,15 +1722,22 @@
             "preset": "generic",
             "palette": "generic",
             "triangles": 1456,
-            "meshes": 1,
+            "meshes": 2,
             "materials": 1,
             "bounds": {
                 "min": [-0.1850000023841858, -0.05249999836087227, -1.1399999856948853],
                 "max": [0.1850000023841858, 0.8180000185966492, 1.1399999856948853],
                 "size": [0.3700000047683716, 0.8705000169575214, 2.2799999713897705]
             },
-            "movingParts": [],
-            "bytes": 88668,
+            "movingParts": ["recoil_front"],
+            "combatAnchors": [
+                {
+                    "part": "recoil_front",
+                    "position": [0.024253499999999997, 0.22388307, 0.9548639999999999],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "bytes": 89932,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1251,15 +1751,27 @@
             "preset": "generic",
             "palette": "generic",
             "triangles": 732,
-            "meshes": 1,
+            "meshes": 2,
             "materials": 1,
             "bounds": {
                 "min": [-0.25, -0.06300000101327896, -1.2599999904632568],
                 "max": [0.25, 0.9399999976158142, 1.2599999904632568],
                 "size": [0.5, 1.0029999986290932, 2.5199999809265137]
             },
-            "movingParts": [],
-            "bytes": 40016,
+            "movingParts": ["recoil_front"],
+            "combatAnchors": [
+                {
+                    "part": "recoil_front",
+                    "position": [0.033925, 0.2725785, 1.1904],
+                    "direction": [0, 0, 1]
+                },
+                {
+                    "part": "recoil_front",
+                    "position": [0.033925, 0.36057849999999997, 0.7997999999999998],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "bytes": 41364,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1273,15 +1785,27 @@
             "preset": "generic",
             "palette": "generic",
             "triangles": 1856,
-            "meshes": 1,
+            "meshes": 2,
             "materials": 1,
             "bounds": {
                 "min": [-0.25, -0.06300000101327896, -1.2599999904632568],
                 "max": [0.25, 0.9399999976158142, 1.2599999904632568],
                 "size": [0.5, 1.0029999986290932, 2.5199999809265137]
             },
-            "movingParts": [],
-            "bytes": 112068,
+            "movingParts": ["recoil_front"],
+            "combatAnchors": [
+                {
+                    "part": "recoil_front",
+                    "position": [0.033925, 0.2725785, 1.1904],
+                    "direction": [0, 0, 1]
+                },
+                {
+                    "part": "recoil_front",
+                    "position": [0.033925, 0.36057849999999997, 0.7997999999999998],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "bytes": 113412,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1295,15 +1819,27 @@
             "preset": "generic",
             "palette": "generic",
             "triangles": 832,
-            "meshes": 1,
+            "meshes": 2,
             "materials": 1,
             "bounds": {
                 "min": [-0.29499998688697815, -0.07349999994039536, -1.3600000143051147],
                 "max": [0.29499998688697815, 1.0260000228881836, 1.3600000143051147],
                 "size": [0.5899999737739563, 1.099500022828579, 2.7200000286102295]
             },
-            "movingParts": [],
-            "bytes": 45188,
+            "movingParts": ["recoil_front"],
+            "combatAnchors": [
+                {
+                    "part": "recoil_front",
+                    "position": [0.0400315, 0.31438263, 1.286176],
+                    "direction": [0, 0, 1]
+                },
+                {
+                    "part": "recoil_front",
+                    "position": [0.0400315, 0.40238263, 0.8781760000000001],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "bytes": 46528,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1317,15 +1853,27 @@
             "preset": "generic",
             "palette": "generic",
             "triangles": 2096,
-            "meshes": 1,
+            "meshes": 2,
             "materials": 1,
             "bounds": {
                 "min": [-0.29499998688697815, -0.07349999994039536, -1.3600000143051147],
                 "max": [0.29499998688697815, 1.0260000228881836, 1.3600000143051147],
                 "size": [0.5899999737739563, 1.099500022828579, 2.7200000286102295]
             },
-            "movingParts": [],
-            "bytes": 124916,
+            "movingParts": ["recoil_front"],
+            "combatAnchors": [
+                {
+                    "part": "recoil_front",
+                    "position": [0.0400315, 0.31438263, 1.286176],
+                    "direction": [0, 0, 1]
+                },
+                {
+                    "part": "recoil_front",
+                    "position": [0.0400315, 0.40238263, 0.8781760000000001],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "bytes": 126268,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1339,15 +1887,27 @@
             "preset": "generic",
             "palette": "generic",
             "triangles": 956,
-            "meshes": 1,
+            "meshes": 2,
             "materials": 1,
             "bounds": {
                 "min": [-0.38999998569488525, -0.08924999833106995, -1.5702160596847534],
                 "max": [0.38999998569488525, 1.287000060081482, 1.539716124534607],
                 "size": [0.7799999713897705, 1.3762500584125519, 3.1099321842193604]
             },
-            "movingParts": [],
-            "bytes": 51396,
+            "movingParts": ["recoil_front"],
+            "combatAnchors": [
+                {
+                    "part": "recoil_front",
+                    "position": [0, 0.39123822, 1.5392439999999998],
+                    "direction": [0, 0, 1]
+                },
+                {
+                    "part": "recoil_front",
+                    "position": [0, 0.47923822, 1.081744],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "bytes": 52716,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1361,15 +1921,27 @@
             "preset": "generic",
             "palette": "generic",
             "triangles": 2556,
-            "meshes": 1,
+            "meshes": 2,
             "materials": 1,
             "bounds": {
                 "min": [-0.38999998569488525, -0.08924999833106995, -1.5702160596847534],
                 "max": [0.38999998569488525, 1.287000060081482, 1.539716124534607],
                 "size": [0.7799999713897705, 1.3762500584125519, 3.1099321842193604]
             },
-            "movingParts": [],
-            "bytes": 158848,
+            "movingParts": ["recoil_front"],
+            "combatAnchors": [
+                {
+                    "part": "recoil_front",
+                    "position": [0, 0.39123822, 1.5392439999999998],
+                    "direction": [0, 0, 1]
+                },
+                {
+                    "part": "recoil_front",
+                    "position": [0, 0.47923822, 1.081744],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "bytes": 160176,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1391,7 +1963,8 @@
                 "size": [0.8691999912261963, 1.0474999770522118, 3.1500000953674316]
             },
             "movingParts": [],
-            "bytes": 33264,
+            "combatAnchors": [],
+            "bytes": 33296,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1413,7 +1986,8 @@
                 "size": [0.8691999912261963, 1.0474999770522118, 3.1500000953674316]
             },
             "movingParts": [],
-            "bytes": 71144,
+            "combatAnchors": [],
+            "bytes": 71176,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1435,7 +2009,8 @@
                 "size": [0.5040000081062317, 0.6030000001192093, 2.25]
             },
             "movingParts": [],
-            "bytes": 11952,
+            "combatAnchors": [],
+            "bytes": 11984,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1457,7 +2032,8 @@
                 "size": [0.5040000081062317, 0.6030000001192093, 2.25]
             },
             "movingParts": [],
-            "bytes": 32932,
+            "combatAnchors": [],
+            "bytes": 32964,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1479,7 +2055,8 @@
                 "size": [0.6499999761581421, 0.7776220366358757, 2.549999952316284]
             },
             "movingParts": [],
-            "bytes": 26620,
+            "combatAnchors": [],
+            "bytes": 26652,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1501,7 +2078,8 @@
                 "size": [0.6499999761581421, 0.7776220366358757, 2.549999952316284]
             },
             "movingParts": [],
-            "bytes": 81544,
+            "combatAnchors": [],
+            "bytes": 81572,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1515,15 +2093,16 @@
             "preset": "generic",
             "palette": "generic",
             "triangles": 968,
-            "meshes": 1,
+            "meshes": 3,
             "materials": 1,
             "bounds": {
                 "min": [-0.5080000162124634, 0.009299266152083874, -0.9850000143051147],
                 "max": [0.5080000162124634, 1.3010436296463013, 0.8769999742507935],
                 "size": [1.0160000324249268, 1.2917443634942174, 1.8619999885559082]
             },
-            "movingParts": [],
-            "bytes": 56932,
+            "movingParts": ["wheel_front", "wheel_rear"],
+            "combatAnchors": [],
+            "bytes": 59028,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,
@@ -1536,16 +2115,17 @@
             "lod": 2,
             "preset": "generic",
             "palette": "generic",
-            "triangles": 2672,
-            "meshes": 1,
+            "triangles": 3872,
+            "meshes": 3,
             "materials": 1,
             "bounds": {
-                "min": [-0.5109999775886536, 2.38418573772492e-9, -0.9850000143051147],
-                "max": [0.5109999775886536, 1.3010436296463013, 0.8769999742507935],
-                "size": [1.0219999551773071, 1.3010436272621155, 1.8619999885559082]
+                "min": [-0.5164999961853027, 2.38418573772492e-9, -0.9850000143051147],
+                "max": [0.5164999961853027, 1.3010436296463013, 0.8769999742507935],
+                "size": [1.0329999923706055, 1.3010436272621155, 1.8619999885559082]
             },
-            "movingParts": [],
-            "bytes": 144560,
+            "movingParts": ["wheel_front", "wheel_rear"],
+            "combatAnchors": [],
+            "bytes": 176392,
             "pivot": [0, 0, 0],
             "seed": 1,
             "version": 1,

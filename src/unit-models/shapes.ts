@@ -13,8 +13,23 @@ export const paint = {
     deck: 0x92816a,
     white: 0xbec1b4,
 };
+export type CombatAnchor = {
+    part: string;
+    position: [number, number, number];
+    direction: [number, number, number];
+};
 export class Sculpt {
+    readonly anchors: CombatAnchor[] = [];
+    anchor(
+        position: CombatAnchor['position'],
+        direction: CombatAnchor['direction'],
+        part = this.defaultPart,
+    ) {
+        this.anchors.push({ part, position, direction });
+    }
+
     private parts = new Map<string, T.BufferGeometry[]>();
+    defaultPart = 'body';
     constructor(readonly detail: boolean) {}
     get segments() {
         return this.detail ? 10 : 6;
@@ -28,7 +43,7 @@ export class Sculpt {
         rx = 0,
         ry = 0,
         rz = 0,
-        part = 'body',
+        part = this.defaultPart,
     ) {
         const geo = g.index ? g.toNonIndexed() : g.clone();
         g.dispose();
@@ -68,7 +83,7 @@ export class Sculpt {
         rx = 0,
         ry = 0,
         rz = 0,
-        part = 'body',
+        part = this.defaultPart,
     ) {
         this.add(new T.BoxGeometry(w, h, l), c, x, y, z, rx, ry, rz, part);
     }
@@ -83,7 +98,7 @@ export class Sculpt {
         rx = 0,
         ry = 0,
         rz = 0,
-        part = 'body',
+        part = this.defaultPart,
     ) {
         const g = new T.SphereGeometry(1, this.detail ? 10 : 6, this.detail ? 6 : 3);
         g.scale(w / 2, h / 2, l / 2);
@@ -95,7 +110,7 @@ export class Sculpt {
         r1: number,
         r2: number,
         c: number,
-        part = 'body',
+        part = this.defaultPart,
     ) {
         const start = new T.Vector3(...a),
             end = new T.Vector3(...b),
@@ -111,7 +126,7 @@ export class Sculpt {
     loft(
         rings: { z: number; points: [number, number][] }[],
         c: number,
-        part = 'body',
+        part = this.defaultPart,
         flat = false,
         axis: 'z' | 'y' = 'z',
     ) {
@@ -155,7 +170,11 @@ export class Sculpt {
         } else this.add(g, c, 0, 0, 0, axis === 'y' ? -Math.PI / 2 : 0, 0, 0, part);
     }
     // Elliptical sections from bottom to top: height, center X/Z, radii X/Z.
-    vertical(sections: [number, number, number, number, number][], c: number, part = 'body') {
+    vertical(
+        sections: [number, number, number, number, number][],
+        c: number,
+        part = this.defaultPart,
+    ) {
         this.loft(
             sections.map(([y, x, z, rx, rz]) => ({
                 z: y,
@@ -180,7 +199,7 @@ export class Sculpt {
         y: number,
         z: number,
         bevel = 0.035,
-        part = 'body',
+        part = this.defaultPart,
     ) {
         if (!this.detail && Math.min(w, h, l) < 0.085) {
             this.box(w, h, l, c, x, y, z, 0, 0, 0, part);
@@ -220,7 +239,7 @@ export class Sculpt {
         );
     }
     // Continuous swept volume for bent limbs, with no overlapping cylinder end caps.
-    limb(sections: [number, number, number, number, number][], c: number, part = 'body') {
+    limb(sections: [number, number, number, number, number][], c: number, part = this.defaultPart) {
         const centers = sections.map(([x, y, z]) => new T.Vector3(x, y, z));
         const count = this.segments;
         const positions: number[] = [],
@@ -331,6 +350,7 @@ export class Sculpt {
             mesh.name = name;
             group.add(mesh);
         }
+        group.userData.combatAnchors = this.anchors;
         return group;
     }
 }

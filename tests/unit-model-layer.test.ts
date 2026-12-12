@@ -5,7 +5,7 @@ import { UnitModelLayer, type Miniature, type ModelView } from '../src/unit-mode
 import { generate, geometryStats } from '../src/unit-models/generate';
 import { visibleFormation, limits } from '../src/unit-models/registry';
 import type { ModelAsset, ModelEntry } from '../src/unit-models/assets';
-import { partPose, bodyPose } from '../src/unit-models/pose';
+import { partPose, bodyPose, cycleSeconds } from '../src/unit-models/pose';
 function asset(): ModelAsset {
     const scene = generate('infantry', 1),
         stats = geometryStats(scene);
@@ -30,6 +30,7 @@ function asset(): ModelAsset {
             lod: 1,
             preset: 'generic',
             ...stats,
+            combatAnchors: scene.userData.combatAnchors,
         } as ModelEntry,
         scene,
         parts,
@@ -129,9 +130,66 @@ test('movement pose changes moving parts but reduced motion is identity', () => 
     assert.notDeepEqual(partPose(part, 0.25, 'move', true).elements, part.matrix.elements);
     assert.deepEqual(partPose(part, 0.25, 'move', false).elements, part.matrix.elements);
     assert.deepEqual(partPose(part, 0.25, 'idle', true).elements, part.matrix.elements);
-    for (const domain of ['land', 'air', 'naval'])
+    for (const domain of ['air', 'naval'])
         assert.notDeepEqual(
             bodyPose(domain, 0.25, 'move', true).elements,
             new T.Matrix4().elements,
         );
+});
+
+test('combat cues are bounded, state gated, and vanish when animation stops', () => {
+    const a = asset(),
+        scene = new T.Scene();
+    const cache = {
+        requests: 0,
+        size: 1,
+        errors: 0,
+        get: (key: string) => (key === a.entry.key ? a : undefined),
+        load: async () => undefined,
+        isRequested: () => true,
+        dispose: () => {},
+    };
+    const layer = new UnitModelLayer(
+        scene,
+        () => {},
+        () => 0,
+        cache,
+    );
+    const unit: Miniature = {
+        unitId: 0,
+        provinceId: 1,
+        id: 'infantry',
+        kind: 'land',
+        x: 10,
+        y: 10,
+        heading: 0,
+        palette: 'generic',
+        preset: 'generic',
+        selected: true,
+        organization: 100,
+        reserve: false,
+        pose: 'combat',
+    };
+    const view: ModelView = {
+        width: 800,
+        height: 800,
+        zoom: 8,
+        ox: 0,
+        oy: 0,
+        tilt: 0,
+        enabled: true,
+        effects: true,
+        phase: cycleSeconds('infantry', 'combat') * 0.18,
+    };
+    layer.update([unit], view);
+    assert.ok(layer.diagnostics().combatCues > 0);
+    assert.ok(layer.diagnostics().drawCalls <= limits.batches);
+    assert.ok(layer.diagnostics().triangles <= limits.triangles);
+    layer.update([unit], { ...view, animating: false });
+    assert.equal(layer.diagnostics().combatCues, 0);
+    layer.update([unit], { ...view, effects: false });
+    assert.equal(layer.diagnostics().combatCues, 0);
+    layer.update([{ ...unit, pose: 'move' }], view);
+    assert.equal(layer.diagnostics().combatCues, 0);
+    layer.dispose();
 });

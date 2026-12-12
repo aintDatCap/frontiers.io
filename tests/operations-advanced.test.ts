@@ -8,6 +8,7 @@ import {
   hourlyOperations,
   orderMission,
   missionDistance,
+  operationCombatTargets,
 } from '../src/operations';
 
 function fixture(): World {
@@ -189,4 +190,16 @@ test('airborne assault needs paratroopers and transport aircraft, cancels if car
   assert.equal(u.province, 2);
   assert.equal(province(w, 2).controller, 'AAA');
   assert.equal(atWar(w, 'AAA', 'BBB'), true);
+});
+
+
+test('presentation combat events describe resolved missions only and expire next hour', () => {
+  const w = fixture(), u = unit(w, 'air', ['bomber']);
+  assert.equal(operationCombatTargets(w).size, 0);
+  assert.equal(orderMission(w, u.id, 2, 'bombing'), true);
+  assert.equal(operationCombatTargets(w).size, 0);
+  advance(w, 1);
+  assert.equal(operationCombatTargets(w).get(u.id), 2);
+  w.hour++;
+  assert.equal(operationCombatTargets(w).size, 0);
 });

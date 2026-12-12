@@ -11,7 +11,8 @@ import {
     type Palette,
     type TankPreset,
 } from './registry';
-import { bodyPose, partPose, type Pose } from './pose';
+import { bodyPose, partPose, combatCues, cueMatrix, cycleSeconds, type Pose } from './pose';
+import { effectGeometry, effectMaterial } from './combat-effects';
 const by = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
 const select = (id: string) => by<HTMLSelectElement>(id);
 const input = (id: string) => by<HTMLInputElement>(id);
@@ -42,6 +43,8 @@ let entries: ModelEntry[] = [];
 let current: T.Group | undefined,
     assets: ModelAsset[] = [],
     helpers: T.Object3D[] = [];
+const cueGeometries = { flash: effectGeometry(), smoke: effectGeometry() };
+let playAt = 0;
 let revision = 0,
     playing = false,
     frame = 0,
@@ -121,20 +124,49 @@ function makeModel(asset: ModelAsset, color: number, wire = false, unlit = false
         mesh.matrix.copy(part.matrix);
         model.add(mesh);
     }
+    for (const kind of ['flash', 'smoke'] as const) {
+        for (let i = 0; i < 2; i++) {
+            const mesh = new T.Mesh(cueGeometries[kind], effectMaterial(kind));
+            mesh.name = 'cue_' + kind;
+            mesh.matrixAutoUpdate = false;
+            mesh.matrix.makeScale(0, 0, 0);
+            mesh.visible = false;
+            model.add(mesh);
+        }
+    }
     return model;
+}
+function poseModel(model: T.Object3D, asset: ModelAsset, normalized: number, animation: Pose) {
+    const seconds = normalized * cycleSeconds(asset.entry.id, animation);
+    const body = bodyPose(asset.entry.category, seconds, animation, true, asset.entry.id);
+    for (const [j, part] of asset.parts.entries()) {
+        const mesh = model.children[j];
+        mesh.matrix.copy(body).multiply(partPose(part, seconds, animation, true, asset.entry.id));
+        mesh.matrixWorldNeedsUpdate = true;
+    }
+    const cues = animation === 'combat' ? combatCues(asset, seconds) : [];
+    for (const kind of ['flash', 'smoke'] as const) {
+        const list = cues.filter((c) => c.kind === kind);
+        const meshes = model.children.filter((m) => m.name === 'cue_' + kind);
+        for (const [i, mesh] of meshes.entries()) {
+            const cue = list[i];
+            mesh.visible = !!cue;
+            if (!cue) {
+                mesh.matrix.makeScale(0, 0, 0);
+                mesh.matrixWorldNeedsUpdate = true;
+            }
+            if (cue && mesh instanceof T.Mesh && mesh.material instanceof T.ShaderMaterial) {
+                mesh.matrix.copy(body).multiply(cueMatrix(cue));
+                mesh.matrixWorldNeedsUpdate = true;
+                mesh.material.uniforms.cueColor.value.setHex(cue.color);
+            }
+        }
+    }
 }
 function applyPose() {
     current?.children.forEach((g, i) => {
-        const a = assets[i];
-        if (!a) return;
-        g.children.forEach((m, j) => {
-            m.matrix.copy(
-                bodyPose(a.entry.category, phase(), pose(), true).multiply(
-                    partPose(a.parts[j], phase(), pose(), true),
-                ),
-            );
-            m.matrixWorldNeedsUpdate = true;
-        });
+        const asset = assets[i];
+        if (asset) poseModel(g, asset, phase(), pose());
     });
 }
 function cameraView(angle: 'front' | 'rear' | 'side' | 'map' = 'front', mapSize = false) {
@@ -348,7 +380,7 @@ async function sheet() {
     }
 }
 // Diagnostic exports use the same GLB loader and renderer as the studio.
-async function captureReview(key: string) {
+async function captureReview(key: string, animation: Pose = 'idle', normalized = 0) {
     if (sheetBusy) throw Error('A capture is already in progress');
     const asset = await cache.load(key);
     if (!asset) throw Error('Missing ' + key);
@@ -368,6 +400,7 @@ async function captureReview(key: string) {
     for (const helper of helpers) helper.visible = false;
     scene.add(model);
     try {
+        poseModel(model, asset, normalized, animation);
         model.updateMatrixWorld(true);
         setSize(1024, 1024, 3.4);
         const center = new T.Box3().setFromObject(model).getCenter(new T.Vector3());
@@ -408,12 +441,83 @@ async function captureReview(key: string) {
         resize();
     }
 }
+// Fixed camera and normalized phases make loop seams directly comparable.
+async function captureAnimation(
+    key: string,
+    animation: Pose,
+    phases: number[],
+    view: 'side' | 'front' | 'map',
+) {
+    if (sheetBusy) throw Error('A capture is already in progress');
+    const asset = await cache.load(key);
+    if (!asset) throw Error('Missing ' + key);
+    sheetBusy = true;
+    const previous = current,
+        oldPosition = camera.position.clone(),
+        oldQuaternion = camera.quaternion.clone(),
+        oldZoom = camera.zoom,
+        oldBackground = scene.background,
+        oldFloorVisible = floor.visible,
+        oldFloorColor = floor.material.color.clone(),
+        oldFloorY = floor.position.y;
+    if (previous) previous.visible = false;
+    for (const helper of helpers) helper.visible = false;
+    const model = makeModel(asset, palettes.generic);
+    model.scale.setScalar(2.15 / asset.extent);
+    scene.add(model);
+    try {
+        model.updateMatrixWorld(true);
+        const center = new T.Box3().setFromObject(model).getCenter(new T.Vector3());
+        setSize(384, 384, 3.05);
+        background(
+            view === 'map' ? (asset.entry.category === 'naval' ? 'water' : 'terrain') : 'neutral',
+        );
+        floor.visible = false;
+        const offset =
+            view === 'side'
+                ? new T.Vector3(4, 0.6, 1.15)
+                : view === 'map'
+                  ? new T.Vector3(0, 5, 2.887)
+                  : new T.Vector3(3, 2.15, 4);
+        camera.position.copy(center).add(offset);
+        camera.lookAt(center);
+        camera.zoom =
+            view === 'map' ? ((asset.entry.lod === 1 ? 32 : 54) * 3.05) / (384 * 2.15) : 1;
+        camera.updateProjectionMatrix();
+        return phases.map((p) => {
+            poseModel(model, asset, p, animation);
+            render();
+            return renderer.domElement.toDataURL('image/png').split(',')[1];
+        });
+    } finally {
+        scene.remove(model);
+        model.traverse((o) => {
+            if (o instanceof T.Mesh) (o.material as T.Material).dispose();
+        });
+        if (previous) previous.visible = true;
+        for (const helper of helpers) helper.visible = true;
+        scene.background = oldBackground;
+        floor.visible = oldFloorVisible;
+        floor.material.color.copy(oldFloorColor);
+        floor.position.y = oldFloorY;
+        camera.position.copy(oldPosition);
+        camera.quaternion.copy(oldQuaternion);
+        camera.zoom = oldZoom;
+        sheetBusy = false;
+        resize();
+    }
+}
 if (new URLSearchParams(location.search).has('review'))
-    Object.assign(window, { captureMiniatureReview: captureReview });
+    Object.assign(window, {
+        captureMiniatureReview: captureReview,
+        captureMiniatureAnimation: captureAnimation,
+    });
 
 function animate(t: number) {
     if (!playing) return;
-    input('phase').value = String((t / 1100) % 1);
+    const seconds = Math.max(0, t - playAt) / 1000;
+    const duration = cycleSeconds(select('model').value, pose());
+    input('phase').value = String((seconds / duration) % 1);
     applyPose();
     render();
     frame = requestAnimationFrame(animate);
@@ -478,11 +582,14 @@ button('sheet').onclick = () => void sheet();
 button('play').onclick = () => {
     playing = !playing;
     button('play').textContent = playing ? 'Pause' : 'Play';
-    if (playing) frame = requestAnimationFrame(animate);
-    else cancelAnimationFrame(frame);
+    if (playing) {
+        playAt = performance.now() - phase() * cycleSeconds(select('model').value, pose()) * 1000;
+        frame = requestAnimationFrame(animate);
+    } else cancelAnimationFrame(frame);
 };
 button('restart').onclick = () => {
     input('phase').value = '0';
+    playAt = performance.now();
     applyPose();
     render();
 };
@@ -495,6 +602,7 @@ window.addEventListener(
         controls.dispose();
         clear();
         cache.dispose();
+        Object.values(cueGeometries).forEach((g) => g.dispose());
         floor.geometry.dispose();
         floor.material.dispose();
         renderer.dispose();

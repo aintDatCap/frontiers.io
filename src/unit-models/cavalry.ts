@@ -1,6 +1,5 @@
 import { Sculpt, paint as p } from './shapes';
 type XY = [number, number];
-type S = [number, number, number, number, number];
 
 const coat = 0x806447;
 const mane = 0x504438;
@@ -16,6 +15,7 @@ function ellipse(s: Sculpt, x: number, y: number, rx: number, ry: number): XY[] 
 // A standing warhorse and seated rider, built as original stylized lofts.
 // The horse is grounded at the sole; the rider's weight sits on the saddle.
 export function horse(s: Sculpt) {
+    s.defaultPart = 'horse_body';
     // Broad barrel, chest, withers and rounded hindquarters in one silhouette.
     const torso = [
         [-0.5, 0.07, 0.13, 0.72],
@@ -90,34 +90,36 @@ export function horse(s: Sculpt) {
         for (const front of [true, false]) {
             const x = side * 0.145,
                 z = front ? 0.31 : -0.31;
-            const stance = side * (front ? 0.037 : -0.055);
-            const hoofZ = z + stance + (front ? 0.026 : 0.065);
-            const upper: S[] = front
-                ? [
-                      [side * 0.092, 0.74, z - 0.045, 0.088, 0.1],
-                      [x, 0.52, z + 0.015, 0.063, 0.068],
-                      [x, 0.34, z + 0.022, 0.044, 0.046],
-                  ]
-                : [
-                      [side * 0.102, 0.74, z - 0.012, 0.104, 0.128],
-                      [x, 0.54, z + 0.055, 0.072, 0.078],
-                      [x, 0.28, z - 0.09 + stance * 0.5, 0.042, 0.047],
-                  ];
-            s.limb(
+            const key = 'horse_' + (front ? 'front' : 'rear') + '_' + side;
+            s.vertical(
                 [
-                    ...upper,
-                    [x, 0.17, hoofZ - 0.028, 0.029, 0.034],
-                    [x, 0.075, hoofZ - 0.016, 0.03, 0.035],
+                    [0.36, x, z, 0.038, 0.04],
+                    [0.385, x, z, 0.045, 0.046],
+                    [0.52, x, z, front ? 0.061 : 0.077, front ? 0.065 : 0.09],
+                    [0.7, x, z, front ? 0.083 : 0.098, front ? 0.085 : 0.11],
+                    [0.75, x * 0.8, z, 0.069, 0.08],
                 ],
                 coat,
+                key + '_thigh',
             );
             s.vertical(
                 [
-                    [0, x, hoofZ + 0.006, 0.045, 0.064],
-                    [0.025, x, hoofZ + 0.002, 0.047, 0.064],
-                    [0.078, x, hoofZ - 0.013, 0.039, 0.047],
+                    [0.065, x, z, 0.029, 0.031],
+                    [0.17, x, z, 0.029, 0.033],
+                    [0.32, x, z, 0.036, 0.037],
+                    [0.41, x, z, 0.039, 0.041],
+                ],
+                coat,
+                key + '_shin',
+            );
+            s.vertical(
+                [
+                    [0, x, z + 0.013, 0.039, 0.052],
+                    [0.026, x, z + 0.01, 0.042, 0.054],
+                    [0.087, x, z, 0.033, 0.038],
                 ],
                 mane,
+                key + '_foot',
             );
         }
     }
@@ -139,7 +141,7 @@ export function horse(s: Sculpt) {
             };
         }),
         0x92836a,
-        'body',
+        'horse_body',
         false,
     );
     s.oval(0.31, 0.115, 0.39, saddle, 0, 0.9, -0.025);
@@ -224,4 +226,5 @@ export function horse(s: Sculpt) {
         );
         s.tube([-0.069, 1.04, 0.74], [0.069, 1.04, 0.74], 0.013, 0.013, mane);
     }
+    s.defaultPart = 'body';
 }

@@ -18,7 +18,7 @@ import {
 } from './unit-models/registry';
 import type { Miniature } from './unit-model-layer';
 import { battleDetails } from './military';
-import type { OperationsState } from './operations';
+import { operationCombatTargets, type OperationsState } from './operations';
 
 function storedModelPreference(key: string, fallback: boolean) {
     try {
@@ -77,6 +77,8 @@ export class WarMap {
     private modelCandidates: Miniature[] = [];
     private modelAnimationUntil = 0;
     private modelWorldHour = -1;
+    private modelPhase = 0;
+    private modelPhaseAt = 0;
     private modelControls?: HTMLElement;
     private modelHeadings = new Map<number, number>();
     private portAnchors = new Map<number, readonly [number, number] | null>();
@@ -510,14 +512,14 @@ export class WarMap {
     private miniature(
         u: Unit,
         p: Province,
-        combat: boolean,
+        combatTarget: number | undefined,
         missionTarget: number | undefined,
         mission: boolean,
     ): Miniature | undefined {
         const point = u.kind === 'naval' ? this.portAnchor(p) : ([mapX(p.x), mapY(p.y)] as const);
         if (!point) return;
         const [x, y] = point,
-            target = this.ps.get(u.order[0] ?? missionTarget ?? -1);
+            target = this.ps.get(combatTarget ?? u.order[0] ?? missionTarget ?? -1);
         let heading = this.modelHeadings.get(u.id) ?? ((u.id * 0.61803398875) % 1) * Math.PI * 2;
         if (target) {
             let dx = mapX(target.x) - x;
@@ -543,7 +545,7 @@ export class WarMap {
             selected: u.id === this.unit,
             organization: u.organization,
             reserve: !!u.reserve,
-            pose: combat ? 'combat' : moving ? 'move' : 'idle',
+            pose: combatTarget !== undefined ? 'combat' : moving ? 'move' : 'idle',
         };
     }
     private get tilt() {
@@ -665,13 +667,18 @@ export class WarMap {
     private renderTerrain(moving = false, now = 0) {
         this.app.canvas.dataset.mapZoom = this.zoom.toFixed(3);
         this.app.canvas.dataset.mapOffsetX = this.ox.toFixed(3);
-        const phase =
+        const active =
             this.modelEffects &&
             this.miniatureEnabled &&
             this.zoom >= 8 &&
-            (moving || now < this.modelAnimationUntil)
-                ? now / 1000
-                : this.world.hour * 0.2;
+            this.modelCandidates.some((c) => c.pose !== 'idle') &&
+            (moving || now < this.modelAnimationUntil);
+        if (active && now > 0) {
+            if (this.modelPhaseAt)
+                this.modelPhase += Math.min(0.1, Math.max(0, (now - this.modelPhaseAt) / 1000));
+            this.modelPhaseAt = now;
+        } else this.modelPhaseAt = 0;
+        const phase = this.modelPhase;
         this.terrainScene?.setModels(this.modelCandidates, {
             width: this.app.screen.width,
             height: this.app.screen.height,
@@ -682,6 +689,7 @@ export class WarMap {
             enabled: this.miniatureEnabled,
             effects: this.modelEffects,
             phase,
+            animating: active,
         });
         this.terrainScene?.setView(
             this.app.screen.width,
@@ -748,6 +756,7 @@ export class WarMap {
         canvas.dataset.unitModelSubmitted = String(terrain?.models.submitted ?? 0);
         canvas.dataset.unitModelSelected = terrain?.models.selectedModel ?? '';
         canvas.dataset.unitModelSelectedHit = JSON.stringify(terrain?.models.selectedHit ?? null);
+        canvas.dataset.unitModelCombatCues = String(terrain?.models.combatCues ?? 0);
         canvas.dataset.unitModelDomains = JSON.stringify(terrain?.models.domains ?? {});
         canvas.dataset.unitModelLoads = String(terrain?.models.cacheLoads ?? 0);
         canvas.dataset.unitModelFallbacks = String(terrain?.models.fallbacks ?? 0);
@@ -1081,9 +1090,21 @@ export class WarMap {
         this.modelCandidates = [];
         this.counterHits = [];
         const miniatures = !!this.terrainScene && this.miniatureEnabled && this.zoom >= 8;
-        const engaged = miniatures
-            ? new Set(battleDetails(this.world).flatMap((b) => [...b.attackers, ...b.defenders]))
-            : undefined;
+        // Only actual frontline participants animate combat; reserves do not fire.
+        const engaged = new Map<number, number>();
+        if (miniatures) {
+            for (const [id, target] of operationCombatTargets(this.world)) engaged.set(id, target);
+            const units = new Map(this.world.units.map((u) => [u.id, u]));
+            for (const battle of battleDetails(this.world)) {
+                const attackers = battle.kind === 'land' ? battle.attackerFront : battle.attackers;
+                const defenders = battle.kind === 'land' ? battle.defenderFront : battle.defenders;
+                for (const id of attackers) engaged.set(id, battle.target);
+                const opponent = attackers
+                    .map((id) => units.get(id))
+                    .find((u) => u && u.province !== battle.target);
+                for (const id of defenders) engaged.set(id, opponent?.province ?? battle.target);
+            }
+        }
         const missions = miniatures
             ? (this.world as World & { operations?: OperationsState }).operations?.missions
             : undefined;
@@ -1161,7 +1182,17 @@ export class WarMap {
         }
         for (const list of groups.values()) {
             const u =
-                (miniatures ? representative(list, this.unit, this.world.player) : undefined) ??
+                (miniatures
+                    ? representative(
+                          list.some((u) => u.id === this.unit)
+                              ? list
+                              : list.some((u) => engaged.has(u.id))
+                                ? list.filter((u) => engaged.has(u.id))
+                                : list,
+                          this.unit,
+                          this.world.player,
+                      )
+                    : undefined) ??
                 list.find((u) => u.id === this.unit) ??
                 list.find((u) => u.tag === this.world.player && u.kind !== 'hq') ??
                 list[0];
@@ -1171,7 +1202,7 @@ export class WarMap {
                 ? this.miniature(
                       u,
                       p,
-                      engaged?.has(u.id) ?? false,
+                      engaged.get(u.id),
                       missions?.[u.id]?.target,
                       !!missions?.[u.id],
                   )
@@ -1251,7 +1282,7 @@ export class WarMap {
                 this.modelEffects &&
                 this.modelCandidates.some((c) => c.pose !== 'idle')
             )
-                this.modelAnimationUntil = performance.now() + 240;
+                this.modelAnimationUntil = performance.now() + 1800;
             this.modelWorldHour = this.world.hour;
         }
         const plans = ensurePlans(this.world);

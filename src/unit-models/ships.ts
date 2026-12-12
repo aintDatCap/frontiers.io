@@ -183,7 +183,10 @@ function turret(
             w * 0.055,
             w * 0.033,
             p.dark,
+            heading > 0 ? 'recoil_front' : 'body',
         );
+        if (heading > 0 && i === Math.floor(barrels / 2))
+            s.anchor([x, y + height * 0.57, z + w * 0.96], [0, 0, 1], 'recoil_front');
     }
     if (s.detail)
         s.block(

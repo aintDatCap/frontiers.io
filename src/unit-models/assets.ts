@@ -9,6 +9,7 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import type { Archetype, ModelLod, TankPreset } from './registry';
+import type { CombatAnchor } from './shapes';
 export interface ModelEntry {
     key: string;
     id: Archetype;
@@ -22,6 +23,7 @@ export interface ModelEntry {
     bytes: number;
     bounds: { min: number[]; max: number[]; size: number[] };
     movingParts: string[];
+    combatAnchors: CombatAnchor[];
     pivot: number[];
     seed: number;
     version: number;
@@ -121,22 +123,6 @@ export class AssetCache {
                 o.geometry.computeBoundingBox();
                 const bounds = o.geometry.boundingBox!;
                 const center = bounds.getCenter(new Vector3());
-                if (o.name.startsWith('leg_')) {
-                    // Legs articulate at the hip, not at the middle of the shin.
-                    // Estimate the joint from the uppermost cross section of the baked mesh.
-                    const positions = o.geometry.getAttribute('position');
-                    const threshold = bounds.max.y - (bounds.max.y - bounds.min.y) * 0.13;
-                    const hip = new Vector3();
-                    let count = 0;
-                    for (let i = 0; i < positions.count; i++) {
-                        if (positions.getY(i) < threshold) continue;
-                        hip.x += positions.getX(i);
-                        hip.y += positions.getY(i);
-                        hip.z += positions.getZ(i);
-                        count++;
-                    }
-                    if (count) center.copy(hip.multiplyScalar(1 / count));
-                }
                 parts.push({
                     name: o.name,
                     geometry: o.geometry,

@@ -57,6 +57,7 @@ for (const id of Object.keys(catalog) as Archetype[]) {
                 preset,
                 palette: 'generic',
                 ...stats,
+                combatAnchors: model.userData.combatAnchors,
                 bytes: read.byteLength,
                 pivot: [0, 0, 0],
                 seed: 1,

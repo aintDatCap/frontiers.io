@@ -198,6 +198,14 @@ export function aircraft(s: Sculpt, id: Archetype) {
         }
     }
 
+    if (id === 'fighter' || id === 'cas') {
+        // Symbolic wing-root firing cues, independent of equipment statistics.
+        for (const side of [-1, 1]) s.anchor([side * span * 0.22, wy, wz + root * 0.42], [0, 0, 1]);
+    } else if (id !== 'transport_plane') {
+        // Abstract release cue for bomber silhouettes, below the fuselage.
+        s.anchor([0, y - h * 0.48, l * 0.06], [0, -1, 0]);
+    }
+
     if (id === 'cas') {
         // Fixed wheel spats on the low gull-wing elbows remain readable at LOD1.
         for (const side of [-1, 1]) {
