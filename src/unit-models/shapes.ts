@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 export const paint = {
     olive: 0x6c755d,
     steel: 0x696e70,
@@ -174,7 +174,11 @@ export class Sculpt {
             const geo = mergeGeometries(list);
             list.forEach((g) => g.dispose());
             if (!geo) throw Error('geometry merge failed');
-            const mesh = new T.Mesh(geo, material);
+            // Reuse vertices only when position, normal and paint all agree.
+            // This preserves deliberately hard edges and reduces GLB/GPU vertex storage.
+            const indexed = mergeVertices(geo, 1e-6);
+            geo.dispose();
+            const mesh = new T.Mesh(indexed, material);
             mesh.name = name;
             group.add(mesh);
         }
