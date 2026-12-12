@@ -1,0 +1,60 @@
+{
+    "url": "http://127.0.0.1:5173/",
+    "driver": "Chrome SwiftShader",
+    "viewport": "1440x900",
+    "results": [
+        {
+            "mode": "miniatures",
+            "idle": {
+                "fps": 60.4,
+                "p95Ms": 16.8,
+                "draws": 0
+            },
+            "pan": {
+                "fps": 19.8,
+                "p95Ms": 83.3,
+                "draws": 430
+            },
+            "initial": {
+                "gl": {
+                    "draws": 115,
+                    "buffers": 71,
+                    "textures": 88,
+                    "contexts": 2
+                },
+                "map": {
+                    "mapZoom": "31.031",
+                    "mapOffsetX": "-21111.030",
+                    "mapLod": "tactical",
+                    "provinceOpacity": "1.000",
+                    "provincePaths": "276",
+                    "borderBuilds": "9",
+                    "terrainTriangles": "8742",
+                    "terrainRenders": "12",
+                    "pixiRenders": "13",
+                    "terrainResolution": "1"
+                }
+            },
+            "final": {
+                "gl": {
+                    "draws": 547,
+                    "buffers": 73,
+                    "textures": 89,
+                    "contexts": 2
+                },
+                "map": {
+                    "mapZoom": "31.031",
+                    "mapOffsetX": "-21248.505",
+                    "mapLod": "tactical",
+                    "provinceOpacity": "1.000",
+                    "provincePaths": "273",
+                    "borderBuilds": "34",
+                    "terrainTriangles": "8742",
+                    "terrainRenders": "61",
+                    "pixiRenders": "63",
+                    "terrainResolution": "1"
+                }
+            }
+        }
+    ]
+}

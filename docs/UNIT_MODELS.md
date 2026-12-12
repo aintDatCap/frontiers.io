@@ -126,16 +126,20 @@ Suggested independent commits: baseline and studio/generator foundation; four re
 
 Completion requires every item below, not merely a prototype or proposed patch:
 
-- [ ] Model Studio runs and all required controls work.
-- [ ] All 32 archetypes have valid distinct LOD 1/2 models, registry and exported assets; all current brigade IDs and newly introduced supported types mapped, with fallback.
-- [ ] National palette presets and three distinct medium tank presets (both LODs) work; all outputs deterministic and offline.
-- [ ] Every land/air/naval/HQ domain renders in real campaigns at proper positions and scales; no models below 8×, detailed models from 20×, transition stable, NATO option persists.
+- [x] Model Studio runs and all required controls work.
+- [x] All 32 archetypes have valid distinct LOD 1/2 models, registry and exported assets; all current brigade IDs and newly introduced supported types mapped, with fallback.
+- [x] National palette presets and three distinct medium tank presets (both LODs) work; all outputs deterministic and offline.
+- [x] Every land/air/naval/HQ domain renders in real campaigns at proper positions and scales; no models below 8×, detailed models from 20×, transition stable, NATO option persists.
 - [ ] Selected unit and mixed stacks remain identifiable/selectable; order, fog, visibility, camera, map modes, scenario/load/restart and save compatibility verified.
 - [ ] Motion/heading and restrained state-dependent effects functional for every domain, no invented state, reduced motion and idle/on-demand rendering preserved.
-- [ ] Visual review of actual exported assets for both LODs, contact sheets and in-map screenshot examples (land, air and sea, multiple zoom levels, selected and crowded stacks). Fix visibly poor silhouettes or materials instead of counting placeholders.
-- [ ] Unit tests cover registry exhaustiveness, bounds/pivots, deterministic output, LOD transitions, stack priority, fallback, fog filtering, caps and resource disposal. Validate exports (finite vertices/normals, triangle indices, mesh and material counts, no invalid bounds or assets).
-- [ ] Browser E2E covers studio, asset load failure, thresholds, all domains, click/order, counters-only toggle, animation setting, fog, theme/mode changes, 48× camera, restart and no WebGL/shader errors; existing map tests still pass.
+- [x] Visual review of actual exported assets for both LODs, contact sheets and in-map screenshot examples (land, air and sea, multiple zoom levels, selected and crowded stacks). Fix visibly poor silhouettes or materials instead of counting placeholders.
+- [x] Unit tests cover registry exhaustiveness, bounds/pivots, deterministic output, LOD transitions, stack priority, fallback, fog filtering, caps and resource disposal. Validate exports (finite vertices/normals, triangle indices, mesh and material counts, no invalid bounds or assets).
+- [x] Browser E2E covers studio, asset load failure, thresholds, all domains, click/order, counters-only toggle, animation setting, fog, theme/mode changes, 48× camera, restart and no WebGL/shader errors; existing map tests still pass.
 - [ ] Benchmark documented with actual data, budgets and comparisons; no material strategic performance regression, no extra low-zoom model draws, idle rendering preserved, dense view bounded.
 - [ ] Build, tests and formatting pass; document generation, catalog mapping, coordinates, LOD config, diagnostics, usage, performance and known limitations; all own changes in focused commits.
 
 Run npm run format:check, npm test, npm run build, PLAYWRIGHT_CHANNEL=chrome npm run test:browser (or configured Chromium), and relevant new asset/benchmark commands. Preserve other agent work: inspect git status/diffs before every commit, stage explicit paths/hunks only; use isolated worktree for comparison if useful. If an unrelated concurrent change breaks validation, record exact failure, validate own changes against a compatible snapshot and do not claim the combined repository passes. Do not stop at the four prototypes, a partial catalog, passing compilation alone, or a proposed roadmap. The user expects the whole implementation, validation and commits in this task. If a genuine external blocker makes a requirement impossible, exhaust feasible alternatives (procedural geometry first), complete all independent work and report exact remaining item and required user action rather than pretending it is done. No need to install Blender unless a specific demonstrated blocker cannot be solved with the existing pipeline.
+
+## Implementation results (2026-12-12)
+
+See [Military Miniatures implementation and QA](unit-model-review/README.md) for the actual catalog, before/after screenshots, 280-view contact sheet, test and benchmark results, implementation decisions and remaining limits. The checklist is deliberately not fully marked: exhaustive live-state transitions, variant-specific save/load/restart resource profiling, repeated hardware/dense tactical benchmarks and the unrelated repository-wide formatting failure remain outside the verified completion scope. The existing campaign and map E2E tests pass.

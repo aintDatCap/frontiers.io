@@ -1,0 +1,18 @@
+{
+    "url": "http://127.0.0.1:4197/",
+    "idle": {
+        "frames": 151,
+        "fps": 60.3,
+        "p95Ms": 16.7,
+        "draws": 0,
+        "panRangePx": 0
+    },
+    "moving": {
+        "frames": 63,
+        "fps": 25.1,
+        "p95Ms": 50,
+        "draws": 349,
+        "panRangePx": 513
+    },
+    "zoom": "2.309"
+}
