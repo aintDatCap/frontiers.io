@@ -1,0 +1,160 @@
+import * as T from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { AssetCache,fetchManifest,type ModelAsset,type ModelEntry } from './assets';
+import { catalog,modelKey,palettes,tankPresets,type Archetype,type ModelLod,type Palette,type TankPreset } from './registry';
+import { bodyPose,partPose,type Pose } from './pose';
+const by=<E extends HTMLElement>(id:string)=>document.getElementById(id) as E;
+const select=(id:string)=>by<HTMLSelectElement>(id);
+const input=(id:string)=>by<HTMLInputElement>(id);
+const button=(id:string)=>by<HTMLButtonElement>(id);
+const viewport=by('viewport'), status=by('status'), stats=by('stats');
+const renderer=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setPixelRatio(1);viewport.prepend(renderer.domElement);
+const scene=new T.Scene(),camera=new T.OrthographicCamera(-2,2,2,-2,.01,100);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=false;
+const light=new T.HemisphereLight(0xfff4df,0x68706b,2.1),sun=new T.DirectionalLight(0xffecd4,2.6);
+sun.position.set(-3,6,4);scene.add(light,sun);
+const floor=new T.Mesh(new T.PlaneGeometry(200,200),new T.MeshStandardMaterial({color:0x39464a,roughness:1}));
+floor.rotation.x=-Math.PI/2;floor.position.y=-.12;scene.add(floor);
+const cache=new AssetCache();let entries:ModelEntry[]=[];
+let current:T.Group|undefined,assets:ModelAsset[]=[],helpers:T.Object3D[]=[];
+let revision=0,playing=false,frame=0,compare=false,sheetBusy=false;
+const phase=()=>Number(input('phase').value);
+const palette=()=>palettes[select('palette').value as Palette]??palettes.generic;
+const pose=()=>select('animation').value as Pose;
+const lod=()=>Number(select('lod').value) as 0|ModelLod;
+const render=()=>renderer.render(scene,camera);
+controls.addEventListener('change',()=>{if(!sheetBusy)render();});
+function setSize(w:number,h:number,extent=3.0){
+ const a=w/h;camera.left=-extent*a/2;camera.right=extent*a/2;camera.top=extent/2;camera.bottom=-extent/2;camera.updateProjectionMatrix();renderer.setSize(w,h,false);
+}
+function resize(){if(sheetBusy)return;const w=Math.max(1,viewport.clientWidth),h=Math.max(1,viewport.clientHeight);setSize(w,h);render();}
+const observer=new ResizeObserver(resize);observer.observe(viewport);
+function background(name=select('background').value){
+ const color=name==='terrain'?0x777e60:name==='water'?0x416578:0x39464a;
+ scene.background=new T.Color(color);floor.material.color.setHex(color);floor.position.y=name==='water'?0:-.02;
+}
+function lighting(){const value=select('lighting').value;
+ light.intensity=value==='studio'?3.1:value==='side'?1.0:2.1;
+ sun.intensity=value==='studio'?1.5:2.6;
+ sun.position.set(value==='side'?5:-3,value==='side'?2:6,4);
+}
+function clear(){
+ for(const h of helpers){scene.remove(h);if(h instanceof T.Box3Helper||h instanceof T.AxesHelper){h.geometry.dispose();(h.material as T.Material).dispose();}}
+ helpers=[];
+ if(current){current.traverse(o=>{if(o instanceof T.Mesh)(o.material as T.Material).dispose();});scene.remove(current);}
+ current=undefined;assets=[];
+}
+function makeModel(asset:ModelAsset,color:number,wire=false,unlit=false){
+ const model=new T.Group();
+ for(const part of asset.parts){
+  const material=unlit?new T.MeshBasicMaterial({vertexColors:true,wireframe:wire,color}):new T.MeshStandardMaterial({vertexColors:true,wireframe:wire,color,roughness:.92,metalness:.04});
+  const mesh=new T.Mesh(part.geometry,material);mesh.name=part.name;mesh.matrixAutoUpdate=false;mesh.matrix.copy(part.matrix);model.add(mesh);
+ }
+ return model;
+}
+function applyPose(){
+ current?.children.forEach((g,i)=>{
+  const a=assets[i];if(!a)return;
+  g.children.forEach((m,j)=>{m.matrix.copy(bodyPose(a.entry.category,phase(),pose(),true).multiply(partPose(a.parts[j],phase(),pose(),true)));m.matrixWorldNeedsUpdate=true;});
+ });
+}
+function cameraView(angle:'front'|'rear'|'side'|'map'='front',mapSize=false){
+ const center=current?new T.Box3().setFromObject(current).getCenter(new T.Vector3()):new T.Vector3();
+ controls.target.copy(center);
+ const points={front:[3,2.15,4],rear:[-3,2.1,-4],side:[4,.8,0],map:[0,5,2.887]} as const;
+ camera.position.set(points[angle][0],points[angle][1],points[angle][2]).add(center);camera.zoom=mapSize?Math.min(.85,(lod()===1?32:56)*3/Math.max(1,viewport.clientHeight)/2.15):1;
+ camera.updateProjectionMatrix();controls.update();render();
+}
+function updateStats(){
+ stats.textContent=assets.map(a=>{const e=a.entry;return [e.key,'Triangles  '+e.triangles.toLocaleString(),'Meshes     '+e.meshes,'Materials  '+e.materials,'Size       '+e.bounds.size.map(n=>n.toFixed(2)).join(' × '),'Pivot      '+e.pivot.join(', '),'GLB        '+(e.bytes/1024).toFixed(1)+' KiB','Moving     '+(e.movingParts.join(', ')||'—')].join('\n');}).join('\n\n');
+}
+function modelOptions(){
+ const domain=select('domain').value,old=select('model').value;
+ select('model').replaceChildren(...(Object.keys(catalog) as Archetype[]).filter(id=>domain==='all'||catalog[id]===domain).map(id=>new Option(id.replaceAll('_',' '),id)));
+ if(Array.from(select('model').options).some(o=>o.value===old))select('model').value=old;
+ else select('model').selectedIndex=0;
+}
+function presetOptions(){
+ const old=select('preset').value;
+ select('preset').replaceChildren(...(select('model').value==='medium_armor'?tankPresets:['generic']).map(p=>new Option(p,p)));
+ if(Array.from(select('preset').options).some(o=>o.value===old))select('preset').value=old;
+}
+async function refresh(reset=false){
+ const rev=++revision,id=select('model').value as Archetype,preset=select('preset').value as TankPreset;
+ clear();by('counter').hidden=lod()!==0;by('title').textContent=id.replaceAll('_',' ')+' / '+(compare?'LOD 1 + 2':'LOD '+lod());
+ if(lod()===0&&!compare){status.textContent='Strategic representation';stats.textContent='Counter only';render();return;}
+ by('counter').hidden=true;status.textContent='Loading exported GLB…';
+ const models=await Promise.all((compare?[1,2] as const:[lod()||2]).map(l=>cache.load(modelKey(id,l,preset))));
+ if(rev!==revision)return;
+ if(models.some(a=>!a)){status.textContent='Asset unavailable — counter fallback';by('counter').hidden=false;render();return;}
+ assets=models as ModelAsset[];current=new T.Group();
+ for(const [i,a] of assets.entries()){
+  const m=makeModel(a,palette(),input('wire').checked,input('unlit').checked);
+  m.scale.setScalar((compare?1.12:2.15)/a.extent);m.position.x=compare?(i===0?-.75:.75):0;
+  current.add(m);
+ }
+ scene.add(current);current.updateMatrixWorld(true);
+ if(input('bounds').checked){
+  for(const model of current.children){const helper=new T.Box3Helper(new T.Box3().setFromObject(model),0xe0c08e);scene.add(helper);helpers.push(helper);const axes=new T.AxesHelper(.4);axes.position.copy(model.position);scene.add(axes);helpers.push(axes);}
+ }
+ applyPose();updateStats();status.textContent='Loaded · '+assets.length+' exported model'+(assets.length===1?'':'s');if(reset)cameraView();else render();
+}
+function download(canvas:HTMLCanvasElement,name:string){
+ canvas.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);},'image/png');
+}
+async function sheet(){
+ if(sheetBusy)return;sheetBusy=true;button('sheet').disabled=true;playing=false;cancelAnimationFrame(frame);
+ const domain=select('domain').value,list=entries.filter(e=>domain==='all'||e.category===domain);
+ const cellW=210,cellH=150,cols=8,output=document.createElement('canvas');
+ output.width=cellW*cols;output.height=cellH*Math.ceil(list.length*4/cols);const ctx=output.getContext('2d')!;
+ ctx.fillStyle='#192628';ctx.fillRect(0,0,output.width,output.height);
+ const previous=current;const oldZoom=camera.zoom,oldPosition=camera.position.clone(),oldTarget=controls.target.clone();
+ if(previous)previous.visible=false;for(const h of helpers)h.visible=false;by('counter').hidden=true;
+ try{
+  setSize(cellW,cellH-32,3.0);
+  for(const [i,e] of list.entries()){
+   status.textContent='Contact sheet '+(i+1)+' / '+list.length;
+   const a=await cache.load(e.key);if(!a)throw Error('Missing '+e.key);
+   const model=makeModel(a,palette());model.scale.setScalar(2.15/a.extent);scene.add(model);
+   for(const [j,angle] of (['front','side','rear','map'] as const).entries()){
+    background(j===3?(e.category==='naval'?'water':'terrain'):'neutral');
+    const points={front:[3,2.15,4],rear:[-3,2.1,-4],side:[4,.8,0],map:[0,5,2.887]} as const;
+    const center=new T.Box3().setFromObject(model).getCenter(new T.Vector3());camera.position.set(points[angle][0],points[angle][1],points[angle][2]).add(center);camera.lookAt(center);camera.zoom=j===3?((e.lod===1?32:56)*3/(cellH-32)/2.15):1;camera.updateProjectionMatrix();render();
+    const k=i*4+j,x=k%cols*cellW,y=Math.floor(k/cols)*cellH;
+    ctx.drawImage(renderer.domElement,x,y,cellW,cellH-32);
+    ctx.fillStyle='#e2e4d7';ctx.font='11px monospace';ctx.fillText(e.key,x+5,y+cellH-19,cellW-10);ctx.fillStyle='#a5b8af';ctx.fillText(angle+' · '+e.triangles+' tri',x+5,y+cellH-6);
+   }
+   scene.remove(model);model.traverse(o=>{if(o instanceof T.Mesh)(o.material as T.Material).dispose();});
+   if(i%4===0)await new Promise<void>(r=>requestAnimationFrame(()=>r()));
+  }
+  download(output,'military-miniatures-'+domain+'-contact-sheet.png');status.textContent='Contact sheet generated · '+list.length+' GLBs / '+list.length*4+' views';
+ }catch(e){status.textContent=String(e);}
+ finally{sheetBusy=false;button('sheet').disabled=false;if(previous)previous.visible=true;for(const h of helpers)h.visible=true;by('counter').hidden=lod()!==0||compare;camera.zoom=oldZoom;camera.position.copy(oldPosition);controls.target.copy(oldTarget);background();resize();controls.update();render();}
+}
+function animate(t:number){if(!playing)return;input('phase').value=String((t/1100)%1);applyPose();render();frame=requestAnimationFrame(animate);}
+async function init(){
+ try{
+  entries=(await fetchManifest()).entries;select('palette').replaceChildren(...Object.keys(palettes).map(p=>new Option(p,p)));
+  modelOptions();presetOptions();background();lighting();resize();await refresh(true);
+ }catch(e){status.textContent=String(e);}
+}
+select('domain').onchange=()=>{modelOptions();presetOptions();void refresh(true);};
+select('model').onchange=()=>{presetOptions();void refresh(true);};
+for(const id of ['palette','preset','lod'])select(id).onchange=()=>{if(id==='lod')compare=false;void refresh(id==='lod');};
+for(const id of ['wire','bounds','unlit'])input(id).onchange=()=>void refresh();
+select('background').onchange=()=>{background();render();};
+select('lighting').onchange=()=>{lighting();render();};
+select('animation').onchange=()=>{applyPose();render();};
+input('phase').oninput=()=>{applyPose();render();};
+button('compare').onclick=()=>{compare=!compare;void refresh(true);};
+button('reset').onclick=()=>cameraView();
+button('map-angle').onclick=()=>cameraView('map');
+button('map-size').onclick=()=>cameraView('map',true);
+button('shot').onclick=()=>{render();download(renderer.domElement,'miniature-'+select('model').value+'-lod'+lod()+'.png');};
+button('sheet').onclick=()=>void sheet();
+button('play').onclick=()=>{playing=!playing;button('play').textContent=playing?'Pause':'Play';if(playing)frame=requestAnimationFrame(animate);else cancelAnimationFrame(frame);};
+button('restart').onclick=()=>{input('phase').value='0';applyPose();render();};
+window.addEventListener('pagehide',()=>{playing=false;cancelAnimationFrame(frame);observer.disconnect();controls.dispose();clear();cache.dispose();floor.geometry.dispose();floor.material.dispose();renderer.dispose();},{once:true});
+void init();
