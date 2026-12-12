@@ -811,6 +811,7 @@ export class WarMap {
     }
     const visible = this.visibleIds;
     const groups = new Map<string, Unit[]>();
+    const selectedProvince = this.world.units.find((u) => u.id === this.unit)?.province;
     for (const u of this.world.units) {
       if (u.strength <= 0 || (visible && !visible.has(u.province) && u.tag !== this.world.player))
         continue;
@@ -818,15 +819,15 @@ export class WarMap {
       if (!p || !viewport(p) || (this.zoom < 0.9 && u.id !== this.unit)) continue;
       const [x, y] = this.xy(p);
       const key =
-        u.id === this.unit
-          ? 'selected'
-          : mapLod(this.zoom) === 'strategic'
-            ? u.tag +
+        mapLod(this.zoom) === 'strategic'
+          ? u.province === selectedProvince
+            ? 'selected'
+            : u.tag +
               ':' +
               Math.floor((x * this.zoom) / 36) +
               ':' +
               Math.floor((y * this.scaleY) / 36)
-            : String(u.province);
+          : String(u.province);
       const list = groups.get(key) ?? [];
       list.push(u);
       groups.set(key, list);
@@ -874,6 +875,7 @@ export class WarMap {
         } else g.circle(0, 0, pixels * 0.25).stroke({ color: 0x18272c, width: 1.2 });
       }
       g.visible = true;
+      if (u.id === this.unit) this.unitsLayer.setChildIndex(g, this.unitsLayer.children.length - 1);
       g.position.set(x, y);
       g.scale.set(1 / this.zoom, 1 / this.scaleY);
       if (list.length > 1 && this.zoom >= 0.9)
