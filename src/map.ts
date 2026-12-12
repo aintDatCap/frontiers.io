@@ -5,6 +5,8 @@ import { ensureStrategy } from './strategy';
 import { ensurePlans, visibleProvinceIds } from './plans';
 import { MAP_WIDTH as W, MAP_HEIGHT as H, mapX, mapY, rasterColumn } from './map-raster';
 import { TerrainScene, cameraTilt, projectSurfaceY, unprojectSurfaceY } from './terrain-scene';
+import { MapBorders, MAX_MAP_ZOOM, type BorderPath } from './map-borders';
+import { smoothstep } from './terrain-material';
 
 export type MapMode =
   | 'political'
@@ -25,14 +27,12 @@ const terrain: Record<string, number> = {
   jungle: 0x326b53,
   marsh: 0x65746a,
 };
-const shade = (n: number, v: number) =>
-  (Math.round(((n >>> 16) & 255) * v) << 16) |
-  (Math.round(((n >>> 8) & 255) * v) << 8) |
-  Math.round((n & 255) * v);
 export class WarMap {
   app = new Application();
   scene = new Container();
   overlay = new Graphics();
+  private borderLayer = new Graphics();
+  private borders!: MapBorders;
   labels = new Container();
   unitsLayer = new Graphics();
   base!: Sprite;
@@ -64,7 +64,6 @@ export class WarMap {
   private lastOverlay = 0;
   private lastPalette = '';
   private disposed = false;
-  private outlineCache = new Map<number, number[]>();
   private labelBoxes: { x: number; y: number; w: number; h: number }[] = [];
   private countryLabels: { p: Province; name: string; tag: string; count: number }[] = [];
   private countryKey = '';
@@ -102,11 +101,12 @@ export class WarMap {
         this.pixels[y * this.canvas.width + x] = this.raster.ids[sy * this.raster.width + sx] ?? -1;
       }
     }
+    this.borders = new MapBorders(this.pixels, this.canvas.width, this.canvas.height);
     this.texture = Texture.from(this.canvas);
     this.base = new Sprite(this.texture);
     this.base.width = W;
     this.base.height = H;
-    this.scene.addChild(this.base, this.labels, this.overlay, this.unitsLayer);
+    this.scene.addChild(this.base, this.borderLayer, this.labels, this.overlay, this.unitsLayer);
     this.app.stage.addChild(this.scene);
     try {
       this.terrainScene = await TerrainScene.create(host, this.canvas, this.world, this.raster);
@@ -268,7 +268,7 @@ export class WarMap {
   }
   private clampZoom(z: number) {
     const fit = Math.min(this.app.screen.width / W, this.app.screen.height / H);
-    return Math.max(Math.max(fit, 0.08), Math.min(18, z));
+    return Math.max(Math.max(fit, 0.08), Math.min(MAX_MAP_ZOOM, z));
   }
   private refreshOverlay(force = false) {
     const now = performance.now();
@@ -333,9 +333,14 @@ export class WarMap {
   pick(x: number, y: number) {
     const [gx, gy] = this.groundPoint(x, y);
     if (gx < 0 || gx >= W || gy < 0 || gy >= H) return;
-    const col = rasterColumn(gx, this.raster.width),
-      row = Math.floor((gy / H) * this.raster.height);
-    return this.ps.get(this.raster.ids[row * this.raster.width + col]);
+    // A resampled imported raster may contain provinces too small for the
+    // display texture; retain its full-resolution picking in that case.
+    if (this.raster.width !== this.canvas.width || this.raster.height !== this.canvas.height) {
+      const col = rasterColumn(gx, this.raster.width);
+      const row = Math.floor((gy / H) * this.raster.height);
+      return this.ps.get(this.raster.ids[row * this.raster.width + col]);
+    }
+    return this.ps.get(this.borders.pick(gx, gy));
   }
   focus(id: number, z = this.zoom) {
     const p = this.ps.get(id);
@@ -361,6 +366,7 @@ export class WarMap {
     this.drawOverlay();
   }
   private renderTerrain() {
+    this.app.canvas.dataset.mapZoom = this.zoom.toFixed(3);
     this.terrainScene?.setView(
       this.app.screen.width,
       this.app.screen.height,
@@ -368,7 +374,7 @@ export class WarMap {
       this.ox,
       this.oy,
       this.tilt,
-      this.mode === 'political' || this.mode === 'terrain',
+      this.mode,
     );
   }
   transform() {
@@ -433,17 +439,8 @@ export class WarMap {
     }
   }
   redraw() {
-    const palette = new Map<number, number>(),
-      border = new Map<number, number>(),
-      nationBorder = new Map<number, number>(),
-      controllers = new Map<number, string>();
-    for (const p of this.world.provinces) {
-      const base = this.color(p);
-      palette.set(p.id, base);
-      border.set(p.id, shade(base, p.terrain === 'sea' ? 0.95 : 0.83));
-      nationBorder.set(p.id, shade(base, 0.6));
-      controllers.set(p.id, p.controller);
-    }
+    const palette = new Map<number, number>();
+    for (const p of this.world.provinces) palette.set(p.id, this.color(p));
     const countryKey = this.world.provinces.map((p) => p.controller).join(',');
     if (countryKey !== this.countryKey) {
       this.countryKey = countryKey;
@@ -459,52 +456,21 @@ export class WarMap {
       return;
     }
     this.lastPalette = key;
-    const width = this.canvas.width,
-      height = this.canvas.height,
-      buf = this.image.data,
+    const buf = this.image.data,
       ids = this.pixels;
     const maxId = Math.max(...this.ps.keys(), 0),
       useDense = maxId < 1000000;
-    const lut = useDense ? new Int32Array(maxId + 1).fill(terrain.sea) : null,
-      bLut = useDense ? new Int32Array(maxId + 1).fill(terrain.sea) : null,
-      nLut = useDense ? new Int32Array(maxId + 1).fill(terrain.sea) : null;
-    const cLut = useDense ? new Int32Array(maxId + 1) : null,
-      tags = new Map<string, number>();
-    if (lut && bLut && nLut && cLut)
-      for (const p of this.world.provinces) {
-        if (p.id < 0) continue;
-        lut[p.id] = palette.get(p.id)!;
-        bLut[p.id] = border.get(p.id)!;
-        nLut[p.id] = nationBorder.get(p.id)!;
-        if (!tags.has(p.controller)) tags.set(p.controller, tags.size + 1);
-        cLut[p.id] = tags.get(p.controller)!;
-      }
-    for (let y = 0; y < height; y++)
-      for (let x = 0; x < width; x++) {
-        const i = y * width + x,
-          id = ids[i],
-          r = x + 1 < width ? ids[i + 1] : id,
-          b = y + 1 < height ? ids[i + width] : id;
-        let c = terrain.sea;
-        if (id >= 0) {
-          const edge = r !== id || b !== id,
-            national =
-              edge &&
-              (cLut
-                ? cLut[id] !== cLut[r] || cLut[id] !== cLut[b]
-                : controllers.get(id) !== controllers.get(r) ||
-                  controllers.get(id) !== controllers.get(b));
-          c =
-            (national ? nLut?.[id] : edge ? bLut?.[id] : lut?.[id]) ??
-            (national ? nationBorder : edge ? border : palette).get(id) ??
-            terrain.sea;
-        }
-        const k = i * 4;
-        buf[k] = (c >>> 16) & 255;
-        buf[k + 1] = (c >>> 8) & 255;
-        buf[k + 2] = c & 255;
-        buf[k + 3] = 255;
-      }
+    const lut = useDense ? new Int32Array(maxId + 1).fill(terrain.sea) : null;
+    if (lut) for (const [id, color] of palette) if (id >= 0) lut[id] = color;
+    for (let i = 0; i < ids.length; i++) {
+      const id = ids[i],
+        c = id >= 0 ? (lut?.[id] ?? palette.get(id) ?? terrain.sea) : terrain.sea;
+      const k = i * 4;
+      buf[k] = (c >>> 16) & 255;
+      buf[k + 1] = (c >>> 8) & 255;
+      buf[k + 2] = c & 255;
+      buf[k + 3] = 255;
+    }
     this.ctx.putImageData(this.image, 0, 0);
     if (this.terrainScene) {
       this.terrainScene.updateTexture();
@@ -587,39 +553,67 @@ export class WarMap {
     t.position.set(x, y);
     this.labels.addChild(t);
   }
-  private selectedOutline(id: number): number[] {
-    const cached = this.outlineCache.get(id);
-    if (cached) return cached;
-    const width = this.canvas.width,
-      height = this.canvas.height,
-      ids = this.pixels;
-    const dx = W / width,
-      dy = H / height,
-      edges: number[] = [];
-    for (let y = 0; y < height; y++)
-      for (let x = 0; x < width; x++) {
-        const i = y * width + x;
-        if (ids[i] !== id) continue;
-        const a = x * dx,
-          b = y * dy,
-          c = a + dx,
-          d = b + dy;
-        if (x === 0 || ids[i - 1] !== id) edges.push(a, b, a, d);
-        if (x === width - 1 || ids[i + 1] !== id) edges.push(c, b, c, d);
-        if (y === 0 || ids[i - width] !== id) edges.push(a, b, c, b);
-        if (y === height - 1 || ids[i + width] !== id) edges.push(a, d, c, d);
+  private drawBorderPath(graphics: Graphics, path: BorderPath) {
+    const { points } = path;
+    graphics.moveTo(points[0], this.projectedY(points[0], points[1]));
+    for (let i = 2; i < points.length; i += 2) {
+      const x = points[i - 2],
+        y = points[i - 1],
+        X = points[i],
+        Y = points[i + 1];
+      // Drape even long straight runs over the relief rather than cutting across it.
+      const steps = this.zoom >= 3 ? Math.max(1, Math.ceil(Math.hypot(X - x, Y - y) / 0.55)) : 1;
+      for (let j = 1; j <= steps; j++) {
+        const a = x + ((X - x) * j) / steps,
+          b = y + ((Y - y) * j) / steps;
+        graphics.lineTo(a, this.projectedY(a, b));
       }
-    if (this.outlineCache.size >= 32)
-      this.outlineCache.delete(this.outlineCache.keys().next().value!);
-    this.outlineCache.set(id, edges);
-    return edges;
+    }
+  }
+  private drawBorders() {
+    const layer = this.borderLayer;
+    layer.clear();
+    const left = -this.ox / this.zoom - 2,
+      right = (this.app.screen.width - this.ox) / this.zoom + 2;
+    const top = -this.oy / this.scaleY - 3,
+      bottom = (this.app.screen.height - this.oy) / this.scaleY + 9;
+    const visible = this.borders.query(left, top, right, bottom);
+    const countries: BorderPath[] = [],
+      provinces: BorderPath[] = [],
+      coast: BorderPath[] = [],
+      sea: BorderPath[] = [];
+    const provinceOpacity = smoothstep(1.6, 6.5, this.zoom);
+    for (const path of visible) {
+      const a = this.ps.get(path.a),
+        b = this.ps.get(path.b);
+      if (!a || !b) continue; // Do not outline the artificial map rectangle.
+      const aSea = a.terrain === 'sea',
+        bSea = b.terrain === 'sea';
+      if (aSea !== bSea) coast.push(path);
+      else if (aSea) {
+        if (this.zoom >= 4) sea.push(path);
+      } else if (a.controller !== b.controller) countries.push(path);
+      else if (provinceOpacity > 0) provinces.push(path);
+    }
+    const stroke = (paths: BorderPath[], color: number, width: number, alpha: number) => {
+      if (!paths.length || alpha <= 0) return;
+      for (const path of paths) this.drawBorderPath(layer, path);
+      layer.stroke({ color, width: width / this.zoom, alpha, cap: 'round', join: 'round' });
+    };
+    stroke(sea, 0x183f4e, 0.8, 0.22 * smoothstep(4, 12, this.zoom));
+    stroke(coast, 0x263e43, 0.9, 0.48);
+    stroke(provinces, 0x252c22, 1.15, 0.55 * provinceOpacity);
+    const tactical = smoothstep(1.8, 8, this.zoom);
+    stroke(countries, 0x25332f, 1.3 + 1.1 * tactical, 0.72 + 0.14 * tactical);
+    stroke(countries, 0xded1aa, 0.8, 0.78 * tactical);
   }
   drawOverlay() {
     this.overlay.clear();
     this.unitsLayer.clear();
+    this.drawBorders();
     this.labelBoxes = [];
     for (const child of this.labels.removeChildren()) child.destroy();
-    const size = 1 / Math.sqrt(this.zoom);
+    const size = Math.min(1 / Math.sqrt(this.zoom), 24 / (7 * this.zoom));
     const viewport = (p: Province) => {
       const [x, y] = this.xy(p);
       return (
@@ -645,7 +639,8 @@ export class WarMap {
       if (!p.vp || !viewport(p)) continue;
       const [x, y] = this.xy(p);
       this.overlay.circle(x, y, 1.3 * size).fill(0xffe7ac);
-      if (this.zoom > 2.8) this.label(p.name, x + 2, y + 2, 7 * size, 0xffeac1, false, true);
+      if (this.zoom > 2.8)
+        this.label(p.name, x + 4 / this.zoom, y + 4 / this.scaleY, 7 * size, 0xffeac1, false, true);
     }
     const visible = this.fog ? visibleProvinceIds(this.world, this.world.player) : null;
     const groups = new Map<number, Unit[]>();
@@ -667,25 +662,28 @@ export class WarMap {
         list.find((u) => u.tag === this.world.player && u.kind !== 'hq') ??
         list[0];
       const [x, y0] = this.xy(p),
-        y = y0 - 2,
+        y = y0 - 8 / this.scaleY,
         k = 7 * size;
       const color = this.world.nations[u.tag]?.color ?? 0x999999;
       g.rect(x - k * 0.8, y - k * 0.5, k * 1.6, k)
         .fill(color)
         .stroke({
           color: u.id === this.unit ? 0xffdc86 : 0x1e2c32,
-          width: u.id === this.unit ? 1.2 : 0.55,
+          width: (u.id === this.unit ? 2 : 1.1) / this.zoom,
         });
       if (u.kind === 'land') {
         g.moveTo(x - k * 0.6, y - k * 0.35)
           .lineTo(x + k * 0.6, y + k * 0.35)
           .moveTo(x + k * 0.6, y - k * 0.35)
           .lineTo(x - k * 0.6, y + k * 0.35)
-          .stroke({ color: 0x18272c, width: 0.6 });
+          .stroke({ color: 0x18272c, width: 1.1 / this.zoom });
       } else if (u.kind === 'hq') {
-        g.rect(x - k * 0.4, y - k * 0.25, k * 0.8, k * 0.5).stroke({ color: 0x18272c, width: 0.6 });
+        g.rect(x - k * 0.4, y - k * 0.25, k * 0.8, k * 0.5).stroke({
+          color: 0x18272c,
+          width: 1.1 / this.zoom,
+        });
       } else {
-        g.circle(x, y, k * 0.25).stroke({ color: 0x18272c, width: 0.7 });
+        g.circle(x, y, k * 0.25).stroke({ color: 0x18272c, width: 1.2 / this.zoom });
       }
       if (list.length > 1 && this.zoom > 2)
         this.label(String(list.length), x + k * 0.6, y - k * 0.8, 6 * size, 0xffffff);
@@ -727,11 +725,7 @@ export class WarMap {
     if (p) {
       const [x, y] = this.xy(p);
       if (this.zoom >= 1.2) {
-        const edges = this.selectedOutline(p.id);
-        for (let i = 0; i < edges.length; i += 4) {
-          const [a, b, c, d] = edges.slice(i, i + 4);
-          this.overlay.moveTo(a, this.projectedY(a, b)).lineTo(c, this.projectedY(c, d));
-        }
+        for (const path of this.borders.forProvince(p.id)) this.drawBorderPath(this.overlay, path);
         this.overlay.stroke({ color: 0xffd68c, width: 1.6 / this.zoom });
       }
       this.overlay
@@ -754,7 +748,7 @@ export class WarMap {
             prev = q;
           }
         }
-        this.overlay.stroke({ color: 0xf6d783, width: 0.9 });
+        this.overlay.stroke({ color: 0xf6d783, width: 1.8 / this.zoom });
       }
     }
   }

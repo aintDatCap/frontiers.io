@@ -4,6 +4,9 @@ import { mapX, mapY, MAP_WIDTH, MAP_HEIGHT } from '../../src/map-raster';
 test('3D map: camera, selection, orders, modes, Soviet geography and restart', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => {
+    if (m.type() === 'error' && /shader|webgl/i.test(m.text())) errors.push(m.text());
+  });
   await page.goto('/');
   await expect(page.locator('h1')).toContainText('frontiers');
   await page.locator('[data-action=start]').click();
@@ -22,6 +25,13 @@ test('3D map: camera, selection, orders, modes, Soviet geography and restart', a
   await expect(page.locator('#left h2')).toHaveText('Berlin');
   await page.mouse.click(x - 35, y, { button: 'right' });
   await expect(page.locator('#toast')).toContainText('Order issued');
+  await page.mouse.move(x, y);
+  await page.mouse.wheel(0, -2500);
+  await expect(page.locator('.tactical-canvas')).toHaveAttribute('data-map-zoom', '48.000', {
+    timeout: 25000,
+  });
+  await page.mouse.click(x, y);
+  await expect(page.locator('#left h2')).toHaveText('Berlin');
   await page.locator('[data-action=mode][data-value=terrain]').click();
   await expect(page.locator('#map-label')).toHaveText('TERRAIN MAP');
   await page.mouse.move(x, y);

@@ -1,26 +1,26 @@
 import {
-  AmbientLight,
   BufferGeometry,
   CanvasTexture,
   Color,
-  ConeGeometry,
-  CylinderGeometry,
-  DirectionalLight,
+  DataTexture,
   DoubleSide,
   Float32BufferAttribute,
   Group,
-  InstancedMesh,
+  LinearFilter,
+  LinearMipmapLinearFilter,
   Mesh,
   MeshBasicMaterial,
-  MeshLambertMaterial,
-  Object3D,
   OrthographicCamera,
   PlaneGeometry,
   Scene,
-  SphereGeometry,
-  SRGBColorSpace,
+  ShaderMaterial,
+  NoColorSpace,
+  TextureLoader,
   WebGLRenderer,
+  type Texture,
 } from 'three';
+import type { MapMode } from './map';
+import { createTerrainMaterial, politicalWeight, smoothstep } from './terrain-material';
 import type { Province, World } from './types';
 import type { MapRaster } from './game';
 import { MAP_WIDTH as W, MAP_HEIGHT as H, mapX, mapY, rasterColumn } from './map-raster';
@@ -97,26 +97,31 @@ function loadAssets(): Promise<TerrainAssets> {
   ]).then(([elevation, rivers]) => ({ elevation, rivers })));
 }
 
-const random = (seed: number) => {
-  let n = Math.imul(seed ^ (seed >>> 16), 0x45d9f3b);
-  n = Math.imul(n ^ (n >>> 16), 0x45d9f3b);
-  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+const naturalColors: Record<Province['terrain'], number> = {
+  plains: 0x89966b,
+  forest: 0x435f40,
+  mountain: 0xa39b88,
+  urban: 0x9c9885,
+  desert: 0xc3aa77,
+  jungle: 0x395e42,
+  marsh: 0x71866c,
+  sea: 0x31576a,
 };
 
-/** Real GPU heightfield with shared political texture, low-poly instanced
- * vegetation and dunes, and geographic river ribbons. Rendering is on-demand;
- * the independent Pixi tactical overlay is aligned to the same projection. */
+/** Continuous physical terrain, with a separate political texture and heightfield. */
 export class TerrainScene {
   readonly renderer: WebGLRenderer;
   private readonly scene = new Scene();
   private readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 3000);
   private readonly heights = new Float32Array((NX + 1) * (NY + 1));
-  private readonly details = new Group();
   private readonly rivers = new Group();
   private readonly texture: CanvasTexture;
   private readonly geometries: BufferGeometry[] = [];
-  private readonly materials: (MeshBasicMaterial | MeshLambertMaterial)[] = [];
-  private readonly instances: InstancedMesh[] = [];
+  private readonly materials: (MeshBasicMaterial | ShaderMaterial)[] = [];
+  private readonly ground: ShaderMaterial;
+  private readonly physical: Texture;
+  private readonly biome: DataTexture;
+  private riverMaterial?: MeshBasicMaterial;
   private width = 0;
   private height = 0;
   private disposed = false;
@@ -127,8 +132,13 @@ export class TerrainScene {
     world: World,
     raster: MapRaster,
   ) {
-    const assets = await loadAssets();
-    return new TerrainScene(host, canvas, world, raster, assets);
+    const [assets, imagery] = await Promise.all([
+      loadAssets(),
+      world.mapSource === 'local-hoi3'
+        ? Promise.resolve(undefined)
+        : new TextureLoader().loadAsync('/terrain.webp').catch(() => undefined),
+    ]);
+    return new TerrainScene(host, canvas, world, raster, assets, imagery);
   }
 
   private constructor(
@@ -137,6 +147,7 @@ export class TerrainScene {
     world: World,
     raster: MapRaster,
     assets: TerrainAssets,
+    imagery?: Texture,
   ) {
     this.renderer = new WebGLRenderer({
       antialias: true,
@@ -148,10 +159,6 @@ export class TerrainScene {
     this.renderer.domElement.setAttribute('aria-hidden', 'true');
     host.prepend(this.renderer.domElement);
     this.scene.background = new Color(0x172b3a);
-    this.scene.add(new AmbientLight(0xfff3dc, 1.05));
-    const sun = new DirectionalLight(0xfff5e2, 1.45);
-    sun.position.set(-450, 650, 950);
-    this.scene.add(sun);
     const provinces = new Map(world.provinces.map((p) => [p.id, p]));
     const at = (x: number, y: number): Province | undefined => {
       if (x < 0 || x > W || y < 0 || y > H) return undefined;
@@ -185,14 +192,56 @@ export class TerrainScene {
     positions.needsUpdate = true;
     geometry.computeVertexNormals();
     this.texture = new CanvasTexture(canvas);
-    this.texture.colorSpace = SRGBColorSpace;
+    this.texture.colorSpace = NoColorSpace;
     this.texture.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
-    const ground = new MeshLambertMaterial({ map: this.texture });
-    this.scene.add(new Mesh(geometry, ground));
+    const maskWidth = Math.min(3600, raster.width),
+      maskHeight = Math.min(1500, raster.height);
+    const maskBytes = new Uint8Array(maskWidth * maskHeight * 4);
+    const fallback = document.createElement('canvas');
+    fallback.width = maskWidth;
+    fallback.height = maskHeight;
+    const context = fallback.getContext('2d')!;
+    const image = context.createImageData(maskWidth, maskHeight);
+    for (let y = 0; y < maskHeight; y++)
+      for (let x = 0; x < maskWidth; x++) {
+        const p = at(((x + 0.5) / maskWidth) * W, ((y + 0.5) / maskHeight) * H);
+        const kind = p?.terrain ?? 'sea',
+          i = (y * maskWidth + x) * 4;
+        maskBytes[i] = kind === 'forest' || kind === 'jungle' ? 255 : 0;
+        maskBytes[i + 1] = kind === 'desert' ? 255 : 0;
+        maskBytes[i + 2] = kind === 'mountain' ? 255 : 0;
+        maskBytes[i + 3] = kind === 'sea' ? 0 : 255;
+        const color = naturalColors[kind];
+        image.data[i] = color >>> 16;
+        image.data[i + 1] = (color >>> 8) & 255;
+        image.data[i + 2] = color & 255;
+        image.data[i + 3] = 255;
+      }
+    context.putImageData(image, 0, 0);
+    this.biome = new DataTexture(maskBytes, maskWidth, maskHeight);
+    this.biome.flipY = true;
+    this.biome.magFilter = LinearFilter;
+    this.biome.minFilter = LinearMipmapLinearFilter;
+    this.biome.generateMipmaps = true;
+    this.biome.needsUpdate = true;
+    const maxTexture = this.renderer.capabilities.maxTextureSize;
+    if (
+      imagery &&
+      (!(imagery.image instanceof HTMLImageElement) ||
+        imagery.image.width > maxTexture ||
+        imagery.image.height > maxTexture)
+    ) {
+      imagery.dispose();
+      imagery = undefined;
+    }
+    this.physical = imagery ?? new CanvasTexture(fallback);
+    this.physical.colorSpace = NoColorSpace;
+    this.physical.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+    this.ground = createTerrainMaterial(this.texture, this.physical, this.biome, !!imagery);
+    this.scene.add(new Mesh(geometry, this.ground));
     this.geometries.push(geometry);
-    this.materials.push(ground);
-    this.scene.add(this.details, this.rivers);
-    this.buildDetails(world.provinces, at);
+    this.materials.push(this.ground);
+    this.scene.add(this.rivers);
     if (world.mapSource !== 'local-hoi3') this.buildRivers(assets.rivers, at);
   }
 
@@ -215,79 +264,6 @@ export class TerrainScene {
       : d + (c - d) * (1 - fx) + (b - d) * (1 - fy);
   }
 
-  private buildDetails(provinces: Province[], at: (x: number, y: number) => Province | undefined) {
-    const forests: { x: number; y: number; s: number; seed: number }[] = [];
-    const deserts: { x: number; y: number; s: number; seed: number }[] = [];
-    for (const p of provinces) {
-      const target =
-        p.terrain === 'forest' || p.terrain === 'jungle'
-          ? forests
-          : p.terrain === 'desert'
-            ? deserts
-            : null;
-      if (!target) continue;
-      for (let k = 0; k < 2; k++) {
-        const seed = p.id * 13 + k * 97;
-        const x = mapX(p.x) + (random(seed + 4) - 0.5) * 2.1,
-          y = mapY(p.y) + (random(seed + 9) - 0.5) * 2.1;
-        if (at(x, y)?.id !== p.id) continue;
-        target.push({ x, y, s: 0.65 + random(seed + 23) * 0.65, seed });
-      }
-    }
-    const dummy = new Object3D();
-    const add = (
-      geometry: BufferGeometry,
-      material: MeshLambertMaterial,
-      points: typeof forests,
-      colors: number[],
-      dune = false,
-    ) => {
-      if (!points.length) {
-        geometry.dispose();
-        material.dispose();
-        return;
-      }
-      const mesh = new InstancedMesh(geometry, material, points.length);
-      points.forEach((p, i) => {
-        dummy.position.set(p.x, -p.y, this.heightAt(p.x, p.y) + (dune ? 0.03 : 0));
-        dummy.scale.setScalar(p.s);
-        dummy.rotation.set(0, 0, random(p.seed + 7) * Math.PI * 2);
-        dummy.updateMatrix();
-        mesh.setMatrixAt(i, dummy.matrix);
-        mesh.setColorAt(i, new Color(colors[Math.floor(random(p.seed + 19) * colors.length)]));
-      });
-      mesh.instanceMatrix.needsUpdate = true;
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      mesh.computeBoundingSphere();
-      this.details.add(mesh);
-      this.geometries.push(geometry);
-      this.materials.push(material);
-      this.instances.push(mesh);
-    };
-    const crown = new ConeGeometry(0.37, 1.25, 5);
-    crown.rotateX(Math.PI / 2);
-    crown.translate(0, 0, 0.92);
-    add(
-      crown,
-      new MeshLambertMaterial({ color: 0xffffff }),
-      forests,
-      [0x31543d, 0x44664a, 0x56794e],
-    );
-    const trunk = new CylinderGeometry(0.07, 0.1, 0.65, 5);
-    trunk.rotateX(Math.PI / 2);
-    trunk.translate(0, 0, 0.32);
-    add(trunk, new MeshLambertMaterial({ color: 0xffffff }), forests, [0x766143, 0x665238]);
-    const dune = new SphereGeometry(1, 8, 5);
-    dune.scale(1.05, 0.48, 0.21);
-    add(
-      dune,
-      new MeshLambertMaterial({ color: 0xffffff }),
-      deserts,
-      [0xd5b77c, 0xc1a16c, 0xdac28b],
-      true,
-    );
-  }
-
   private buildRivers(lines: RiverLines, at: (x: number, y: number) => Province | undefined) {
     const vertices: number[] = [];
     for (const line of lines) {
@@ -302,10 +278,10 @@ export class TerrainScene {
         const distance = Math.hypot(bx - ax, by - ay);
         if (distance < 0.001) continue;
         const steps = Math.ceil(distance / 0.75),
-          halfWidth = 0.12;
+          halfWidth = 0.035;
         const nx = (-(by - ay) / distance) * halfWidth,
           ny = ((bx - ax) / distance) * halfWidth;
-        const point = (x: number, y: number) => [x, -y, this.heightAt(x, y) + 0.12];
+        const point = (x: number, y: number) => [x, -y, this.heightAt(x, y) + 0.035];
         for (let j = 0; j < steps; j++) {
           const a = j / steps,
             b = (j + 1) / steps;
@@ -325,7 +301,13 @@ export class TerrainScene {
     }
     const geometry = new BufferGeometry();
     geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3));
-    const material = new MeshBasicMaterial({ color: 0x538da5, side: DoubleSide });
+    const material = new MeshBasicMaterial({
+      color: 0x527f89,
+      side: DoubleSide,
+      transparent: true,
+      depthWrite: false,
+    });
+    this.riverMaterial = material;
     this.rivers.add(new Mesh(geometry, material));
     this.geometries.push(geometry);
     this.materials.push(material);
@@ -338,7 +320,7 @@ export class TerrainScene {
     ox: number,
     oy: number,
     tilt: number,
-    showTerrain: boolean,
+    mode: MapMode,
   ) {
     if (this.disposed || width <= 0 || height <= 0) return;
     if (width !== this.width || height !== this.height) {
@@ -355,8 +337,11 @@ export class TerrainScene {
     this.camera.position.set(cx, -cy - DISTANCE * Math.sin(tilt), DISTANCE * Math.cos(tilt));
     this.camera.lookAt(cx, -cy, 0);
     this.camera.updateProjectionMatrix();
-    this.details.visible = showTerrain && zoom >= 2.8;
-    this.rivers.visible = showTerrain && zoom >= 1.5;
+    this.ground.uniforms.politicalMix.value = politicalWeight(mode, zoom);
+    this.ground.uniforms.detail.value = smoothstep(2, 18, zoom);
+    const showTerrain = mode === 'political' || mode === 'terrain';
+    this.rivers.visible = showTerrain && zoom >= 3;
+    if (this.riverMaterial) this.riverMaterial.opacity = smoothstep(3, 10, zoom) * 0.82;
     this.renderer.render(this.scene, this.camera);
   }
 
@@ -367,10 +352,11 @@ export class TerrainScene {
   destroy() {
     if (this.disposed) return;
     this.disposed = true;
-    for (const instance of this.instances) instance.dispose();
     for (const geometry of this.geometries) geometry.dispose();
     for (const material of this.materials) material.dispose();
     this.texture.dispose();
+    this.physical.dispose();
+    this.biome.dispose();
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.renderer.domElement.remove();

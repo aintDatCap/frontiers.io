@@ -4,6 +4,8 @@ Country boundaries and river/lake centerlines: Natural Earth, 1:50m.
 Made with Natural Earth. Free vector and raster map data at naturalearthdata.com.
 https://www.naturalearthdata.com/about/terms-of-use/
 https://www.naturalearthdata.com/downloads/50m-physical-vectors/50m-rivers-lake-centerlines/
+Terrain imagery: Natural Earth I, shaded relief and water (1:50m, public domain).
+https://naturalearth.s3.amazonaws.com/50m_raster/NE1_50M_SR_W.zip
 
 Elevation: Mapzen / Tilezen public AWS Terrain Tiles (Terrarium).
 https://registry.opendata.aws/terrain-tiles/
