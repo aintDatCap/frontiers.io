@@ -6,9 +6,9 @@ const areas = [
         icon: 'map',
         views: [
             ['overview', 'World map'],
+            ['briefing', 'National briefing'],
             ['chronicle', 'Chronicle'],
             ['search', 'Search'],
-            ['preferences', 'Preferences'],
         ],
     },
     {
@@ -22,16 +22,20 @@ const areas = [
     {
         title: 'Production',
         icon: 'production',
-        views: [['production', 'Production & recruitment']],
+        views: [
+            ['needs', 'Needs'],
+            ['production', 'Production'],
+            ['recruitment', 'Recruitment'],
+        ],
     },
     {
-        title: 'Research & Development',
+        title: 'Research',
         icon: 'research',
         views: [
+            ['researchPolicy', 'Strategy'],
             ['technology', 'Technologies'],
             ['researchProjects', 'Projects'],
             ['researchDesigns', 'Designs'],
-            ['researchPolicy', 'Policy'],
         ],
     },
     {

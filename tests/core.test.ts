@@ -2,219 +2,242 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newWorld, tick, save, load } from '../src/game.ts';
 import { dailyEconomy, queueProduction } from '../src/economy.ts';
-import { queueScientificProject } from '../src/research-system.ts';
+import { queueResearchGoal, setResearchPolicy } from '../src/research-system.ts';
 import { INPUTS, allocateWork } from '../src/industrial-core';
 import { phaseRequirements } from '../src/research-system';
 import { issueOrder, hourlyMilitary, dailySupply } from '../src/military.ts';
 import { declareWar, peace, dailyPolitics } from '../src/diplomacy.ts';
-import { atWar, type Province } from '../src/types.ts';
+import { atWar, setLeadershipBudget, type Province } from '../src/types.ts';
 
 function province(id: number, owner: string, neighbors: number[], sea = false): Province {
-  return {
-    id,
-    name: 'P' + id,
-    owner,
-    controller: owner,
-    neighbors,
-    terrain: sea ? 'sea' : 'plains',
-    x: id,
-    y: 0,
-    ic: sea ? 0 : 100,
-    vp: sea ? 0 : 10,
-    infrastructure: 100,
-    port: id === 0 || id === 4 ? 5 : 0,
-    airbase: 0,
-    fort: 0,
-    resources: {},
-    supply: 0,
-  };
+    return {
+        id,
+        name: 'P' + id,
+        owner,
+        controller: owner,
+        neighbors,
+        terrain: sea ? 'sea' : 'plains',
+        x: id,
+        y: 0,
+        ic: sea ? 0 : 100,
+        vp: sea ? 0 : 10,
+        infrastructure: 100,
+        port: id === 0 || id === 4 ? 5 : 0,
+        airbase: 0,
+        fort: 0,
+        resources: {},
+        supply: 0,
+    };
 }
 function world() {
-  return newWorld(
-    {
-      provinces: [
-        province(0, 'GER', [2, 1, 3]),
-        province(1, 'GER', [0, 4]),
-        province(2, 'GER', [0, 4]),
-        province(3, '', [0, 4], true),
-        province(4, 'GER', [1, 2, 3, 5]),
-        province(5, 'POL', [4]),
-        province(6, 'GER', []),
-      ],
-      names: { GER: 'Germany', POL: 'Poland' },
-      capitals: { GER: 0, POL: 5 },
-    },
-    'GER',
-  );
+    return newWorld(
+        {
+            provinces: [
+                province(0, 'GER', [2, 1, 3]),
+                province(1, 'GER', [0, 4]),
+                province(2, 'GER', [0, 4]),
+                province(3, '', [0, 4], true),
+                province(4, 'GER', [1, 2, 3, 5]),
+                province(5, 'POL', [4]),
+                province(6, 'GER', []),
+            ],
+            names: { GER: 'Germany', POL: 'Poland' },
+            capitals: { GER: 0, POL: 5 },
+        },
+        'GER',
+    );
 }
 test('new worlds and hourly/daily ticks are deterministic', () => {
-  const a = world(),
-    b = world();
-  assert.deepEqual(a, b);
-  tick(a, 72);
-  for (let i = 0; i < 72; i++) tick(b);
-  assert.equal(a.hour, 72);
-  assert.deepEqual(a, b);
+    const a = world(),
+        b = world();
+    assert.deepEqual(a, b);
+    tick(a, 72);
+    for (let i = 0; i < 72; i++) tick(b);
+    assert.equal(a.hour, 72);
+    assert.deepEqual(a, b);
 });
 test('land pathfinding uses stable shortest route; invalid orders preserve route', () => {
-  const w = world(),
-    u = w.units.find((u) => u.tag === 'GER' && u.kind === 'land' && u.province === 0)!;
-  assert.ok(u);
-  assert.equal(issueOrder(w, u.id, 4), true);
-  assert.deepEqual(u.order, [1, 4]);
-  for (const target of [3, 5, 6, 999]) assert.equal(issueOrder(w, u.id, target), false);
-  assert.equal(issueOrder(w, -1, 4), false);
-  assert.deepEqual(u.order, [1, 4]);
-  for (let i = 0; i < 40; i++) hourlyMilitary(w);
-  assert.equal(u.province, 4);
-  assert.deepEqual(u.order, []);
+    const w = world(),
+        u = w.units.find((u) => u.tag === 'GER' && u.kind === 'land' && u.province === 0)!;
+    assert.ok(u);
+    assert.equal(issueOrder(w, u.id, 4), true);
+    assert.deepEqual(u.order, [1, 4]);
+    for (const target of [3, 5, 6, 999]) assert.equal(issueOrder(w, u.id, target), false);
+    assert.equal(issueOrder(w, -1, 4), false);
+    assert.deepEqual(u.order, [1, 4]);
+    for (let i = 0; i < 40; i++) hourlyMilitary(w);
+    assert.equal(u.province, 4);
+    assert.deepEqual(u.order, []);
 });
 test('fleet crosses sea between friendly ports, not inland', () => {
-  const w = world(),
-    u = w.units.find((u) => u.tag === 'GER' && u.kind === 'naval')!;
-  assert.ok(u);
-  assert.equal(issueOrder(w, u.id, 1), false);
-  assert.equal(issueOrder(w, u.id, 4), true);
-  assert.deepEqual(u.order, [3, 4]);
-  for (let i = 0; i < 20; i++) hourlyMilitary(w);
-  assert.equal(u.province, 4);
-  assert.deepEqual(u.order, []);
+    const w = world(),
+        u = w.units.find((u) => u.tag === 'GER' && u.kind === 'naval')!;
+    assert.ok(u);
+    assert.equal(issueOrder(w, u.id, 1), false);
+    assert.equal(issueOrder(w, u.id, 4), true);
+    assert.deepEqual(u.order, [3, 4]);
+    for (let i = 0; i < 20; i++) hourlyMilitary(w);
+    assert.equal(u.province, 4);
+    assert.deepEqual(u.order, []);
 });
 test('industrial inputs and oil conversion balance; scarcity limits actual work, not unrelated sectors', () => {
-  const w = world(),
-    n = w.nations.GER,
-    r = n.resources,
-    i = n.industry!;
-  for (const p of w.provinces)
-    if (p.controller === 'GER' && p.industry) {
-      p.industry.hydro = 0;
-      p.industry.deposits.coal.developed = 0;
-    }
-  r.coal = 0;
-  dailyEconomy(w);
-  assert.equal(r.energy, 0);
-  assert.equal(i.flows.energy.produced, 0);
-  assert.equal(
-    i.lines.reduce((a, l) => a + l.output, 0),
-    0,
-  );
-  assert.equal(i.used.armament, 0);
-  assert.equal(i.flows.fuel.produced, 0);
-  r.coal = 1000;
-  w.hour += 24;
-  dailyEconomy(w);
-  assert.ok(i.flows.energy.produced > 0);
-  assert.ok(i.used.armament > 0);
-  assert.ok(i.flows.fuel.produced <= i.flows.oil.used);
-  for (const nation of Object.values(w.nations))
-    for (const key of INPUTS) {
-      const f = nation.industry!.flows[key];
-      assert.ok(Number.isFinite(nation.resources[key]) && nation.resources[key] >= 0);
-      assert.ok(
-        Math.abs(
-          f.opening +
-            f.extraction +
-            f.imports -
-            f.exports +
-            f.produced -
-            f.used -
-            f.overflow -
-            f.closing,
-        ) < 1e-6,
-      );
-    }
-  r.energy = 10;
-  r.aluminum = 0;
-  r.metal = 10;
-  i.used.aircraft = 0;
-  i.used.armament = 0;
-  assert.equal(allocateWork(n, 'aircraft', 2, { aluminum: 1, metal: 1, energy: 1 }, 'aircraft'), 0);
-  assert.equal(r.metal, 10);
-  assert.equal(allocateWork(n, 'armament', 2, { metal: 1, energy: 1 }, 'rifles'), 2);
-  assert.equal(r.metal, 8);
+    const w = world(),
+        n = w.nations.GER,
+        r = n.resources,
+        i = n.industry!;
+    for (const p of w.provinces)
+        if (p.controller === 'GER' && p.industry) {
+            p.industry.hydro = 0;
+            p.industry.deposits.coal.developed = 0;
+        }
+    r.coal = 0;
+    dailyEconomy(w);
+    assert.equal(r.energy, 0);
+    assert.equal(i.flows.energy.produced, 0);
+    assert.equal(
+        i.lines.reduce((a, l) => a + l.output, 0),
+        0,
+    );
+    assert.equal(i.used.armament, 0);
+    assert.equal(i.flows.fuel.produced, 0);
+    r.coal = 1000;
+    w.hour += 24;
+    dailyEconomy(w);
+    assert.ok(i.flows.energy.produced > 0);
+    assert.ok(i.used.armament > 0);
+    assert.ok(i.flows.fuel.produced <= i.flows.oil.used);
+    for (const nation of Object.values(w.nations))
+        for (const key of INPUTS) {
+            const f = nation.industry!.flows[key];
+            assert.ok(Number.isFinite(nation.resources[key]) && nation.resources[key] >= 0);
+            assert.ok(
+                Math.abs(
+                    f.opening +
+                        f.extraction +
+                        f.imports -
+                        f.exports +
+                        f.produced -
+                        f.used -
+                        f.overflow -
+                        f.closing,
+                ) < 1e-6,
+            );
+        }
+    r.energy = 10;
+    r.aluminum = 0;
+    r.metal = 10;
+    i.used.aircraft = 0;
+    i.used.armament = 0;
+    assert.equal(
+        allocateWork(n, 'aircraft', 2, { aluminum: 1, metal: 1, energy: 1 }, 'aircraft'),
+        0,
+    );
+    assert.equal(r.metal, 10);
+    assert.equal(allocateWork(n, 'armament', 2, { metal: 1, energy: 1 }, 'rifles'), 2);
+    assert.equal(r.metal, 8);
 });
 test('supply allocation cannot spend more than stock', () => {
-  const w = world(),
-    n = w.nations.GER;
-  n.resources.supplies = 1;
-  n.resources.fuel = 1;
-  dailySupply(w);
-  assert.equal(n.resources.supplies, 0);
-  assert.equal(n.resources.fuel, 0);
-  assert.ok(w.units.every((u) => u.supply >= 0 && u.supply <= 100 && u.fuel >= 0 && u.fuel <= 100));
+    const w = world(),
+        n = w.nations.GER;
+    n.resources.supplies = 1;
+    n.resources.fuel = 1;
+    dailySupply(w);
+    assert.equal(n.resources.supplies, 0);
+    assert.equal(n.resources.fuel, 0);
+    assert.ok(
+        w.units.every((u) => u.supply >= 0 && u.supply <= 100 && u.fuel >= 0 && u.fuel <= 100),
+    );
 });
 test('war is symmetric, duplicate declarations rejected, peace restores occupation', () => {
-  const w = world();
-  assert.equal(declareWar(w, 'GER', 'GER'), false);
-  assert.equal(declareWar(w, 'GER', 'missing'), false);
-  assert.equal(declareWar(w, 'GER', 'POL'), true);
-  assert.ok(atWar(w, 'POL', 'GER'));
-  assert.equal(declareWar(w, 'POL', 'GER'), false);
-  w.provinces[5].controller = 'GER';
-  assert.equal(peace(w, 'POL', 'GER'), true);
-  assert.equal(w.provinces[5].controller, 'POL');
-  assert.equal(atWar(w, 'GER', 'POL'), false);
+    const w = world();
+    assert.equal(declareWar(w, 'GER', 'GER'), false);
+    assert.equal(declareWar(w, 'GER', 'missing'), false);
+    assert.equal(declareWar(w, 'GER', 'POL'), true);
+    assert.ok(atWar(w, 'POL', 'GER'));
+    assert.equal(declareWar(w, 'POL', 'GER'), false);
+    w.provinces[5].controller = 'GER';
+    assert.equal(peace(w, 'POL', 'GER'), true);
+    assert.equal(w.provinces[5].controller, 'POL');
+    assert.equal(atWar(w, 'GER', 'POL'), false);
 });
 test('capture of all enemy victory points triggers surrender', () => {
-  const w = world();
-  assert.ok(declareWar(w, 'GER', 'POL'));
-  w.provinces[5].controller = 'GER';
-  dailyPolitics(w);
-  assert.equal(w.provinces[5].owner, 'GER');
-  assert.equal(
-    w.units.some((u) => u.tag === 'POL'),
-    false,
-  );
-  assert.equal(atWar(w, 'GER', 'POL'), false);
+    const w = world();
+    assert.ok(declareWar(w, 'GER', 'POL'));
+    w.provinces[5].controller = 'GER';
+    dailyPolitics(w);
+    assert.equal(w.provinces[5].owner, 'GER');
+    assert.equal(
+        w.units.some((u) => u.tag === 'POL'),
+        false,
+    );
+    assert.equal(atWar(w, 'GER', 'POL'), false);
 });
 test('production and research validate requests and complete jobs', () => {
-  const w = world(),
-    n = w.nations.GER,
-    count = w.units.length,
-    id = w.nextUnitId;
-  assert.equal(queueProduction(w, 'GER', 'missing', 0), false);
-  assert.equal(queueProduction(w, 'GER', 'infantry', 5), false);
-  assert.equal(queueProduction(w, 'GER', 'destroyer', 1), false);
-  assert.ok(queueProduction(w, 'GER', 'infantry', 0));
-  assert.ok(queueScientificProject(w, 'GER', 'armor'));
-  assert.equal(queueScientificProject(w, 'GER', 'armor'), false);
-  assert.equal(queueScientificProject(w, 'GER', 'missing'), false);
-  // Training cannot deploy a formation until its real equipment is available.
-  n.production[0].progress = n.production[0].days;
-  n.industry!.inventory = {};
-  n.industry!.lines.forEach((l) => (l.paused = true));
-  dailyEconomy(w);
-  assert.equal(n.production.length, 1);
-  assert.equal(w.units.length, count);
-  // Supply an explicit fixture stock, and isolate the final research milestone.
-  n.industry!.inventory.rifle_1936 = 7200;
-  n.industry!.inventory.support_1936 = 240;
-  const project = n.researchSystem!.projects.find(
-    (p) => p.kind === 'technology' && p.technology === 'armor',
-  )!;
-  project.phase = 'industrialization';
-  project.progress = phaseRequirements(project).work - 0.001;
-  w.hour += 24;
-  dailyEconomy(w);
-  assert.equal(n.production.length, 0);
-  assert.ok(
-    !n.researchSystem!.projects.some((p) => p.kind === 'technology' && p.technology === 'armor'),
-  );
-  assert.equal(n.tech.armor, 1);
-  assert.deepEqual(w.units.at(-1)!.equipment, { rifle_1936: 7200, support_1936: 240 });
-  assert.equal(n.industry!.inventory.rifle_1936 ?? 0, 0);
-  assert.equal(w.units.length, count + 1);
-  assert.ok(w.units.some((u) => u.id === id && u.tag === 'GER' && u.kind === 'land'));
-  assert.equal(w.nextUnitId, id + 1);
+    const w = world(),
+        n = w.nations.GER,
+        count = w.units.length,
+        id = w.nextUnitId;
+    assert.equal(queueProduction(w, 'GER', 'missing', 0), false);
+    assert.equal(queueProduction(w, 'GER', 'infantry', 5), false);
+    assert.equal(queueProduction(w, 'GER', 'destroyer', 1), false);
+    assert.ok(queueProduction(w, 'GER', 'infantry', 0));
+    assert.ok(setResearchPolicy(w, 'GER', { automation: false }));
+    assert.ok(queueResearchGoal(w, 'GER', 'armor'));
+    assert.equal(queueResearchGoal(w, 'GER', 'armor'), false);
+    assert.equal(queueResearchGoal(w, 'GER', 'missing'), false);
+    // Training cannot deploy a formation until its real equipment is available.
+    n.production[0].progress = n.production[0].days;
+    n.industry!.inventory = {};
+    n.industry!.lines.forEach((l) => (l.paused = true));
+    dailyEconomy(w);
+    assert.equal(n.production.length, 1);
+    assert.equal(w.units.length, count);
+    // Supply an explicit fixture stock, and isolate the final research milestone.
+    n.industry!.inventory.rifle_1936 = 7200;
+    n.industry!.inventory.support_1936 = 240;
+    const project = n.researchSystem!.projects.find(
+        (p) => p.kind === 'technology' && p.technology === 'armor',
+    )!;
+    project.phase = 'industrialization';
+    project.progress = phaseRequirements(project).work - 0.001;
+    w.hour += 24;
+    dailyEconomy(w);
+    assert.equal(n.production.length, 0);
+    assert.ok(
+        !n.researchSystem!.projects.some(
+            (p) => p.kind === 'technology' && p.technology === 'armor',
+        ),
+    );
+    assert.equal(n.tech.armor, 1);
+    assert.deepEqual(w.units.at(-1)!.equipment, { rifle_1936: 7200, support_1936: 240 });
+    assert.equal(n.industry!.inventory.rifle_1936 ?? 0, 0);
+    assert.equal(w.units.length, count + 1);
+    assert.ok(w.units.some((u) => u.id === id && u.tag === 'GER' && u.kind === 'land'));
+    assert.equal(w.nextUnitId, id + 1);
 });
 test('save round trip preserves state and future simulation', () => {
-  const w = world();
-  tick(w, 25);
-  const restored = load(save(w));
-  assert.deepEqual(restored, w);
-  tick(restored, 48);
-  tick(w, 48);
-  assert.deepEqual(restored, w);
-  assert.throws(() => load('{}'));
-  assert.throws(() => load('not JSON'));
+    const w = world();
+    tick(w, 25);
+    const restored = load(save(w));
+    assert.deepEqual(restored, w);
+    tick(restored, 48);
+    tick(w, 48);
+    assert.deepEqual(restored, w);
+    assert.throws(() => load('{}'));
+    assert.throws(() => load('not JSON'));
+});
+
+test('leadership allocation uses one validated pool totaling 100%', () => {
+    const n = world().nations.GER;
+    const before = { ...n.leadershipBudget };
+    assert.equal(
+        setLeadershipBudget(n, { research: 40, officers: 30, diplomacy: 20, espionage: 11 }),
+        false,
+    );
+    assert.deepEqual(n.leadershipBudget, before);
+    assert.ok(setLeadershipBudget(n, { research: 40, officers: 30, diplomacy: 20, espionage: 10 }));
+    assert.equal(
+        Object.values(n.leadershipBudget).reduce((a, b) => a + b, 0),
+        100,
+    );
 });

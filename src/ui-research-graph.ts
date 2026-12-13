@@ -1,6 +1,6 @@
-import { researchCatalog, researchState, industrialResearchAvailable } from './research-system';
+import { researchCatalog, researchState, researchDomain } from './research-system';
 import type { Nation } from './types';
-import { navIcon } from './ui-assets';
+import { researchIcon } from './ui-assets';
 
 type Technology = ReturnType<typeof researchCatalog>[number];
 const esc = (x: string) =>
@@ -60,18 +60,13 @@ export function technologyGraph(nation: Nation, catalog: Technology[], selected:
         .join('');
     const chosen = byId.get(selected) ?? catalog[0];
     if (!chosen) return '<p>No technologies available.</p>';
-    const locked =
-        unmet(chosen).length > 0 || !!queued(chosen) || (nation.tech[chosen.id] ?? 0) >= 100;
+    const locked = !!queued(chosen) || (nation.tech[chosen.id] ?? 0) >= 100;
     const actions =
-        '<button data-action="researchSystemScience" data-value="' +
+        '<button data-action="researchSystemGoal" data-value="' +
         esc(chosen.id) +
         '" ' +
         (locked ? 'disabled' : '') +
-        '>Public research</button> <button data-action="researchSystemIndustrial" data-value="' +
-        esc(chosen.id) +
-        '" ' +
-        (locked || !industrialResearchAvailable(chosen.id) ? 'disabled' : '') +
-        '>Industrial research</button>';
+        '>Set research goal</button>';
     return (
         '<section class="tech-inspector"><div><h3>Selected technology</h3><h2>' +
         esc(chosen.name) +
@@ -81,7 +76,7 @@ export function technologyGraph(nation: Nation, catalog: Technology[], selected:
         (queued(chosen)
             ? 'In progress'
             : unmet(chosen).length
-              ? 'Prerequisites missing'
+              ? 'Prerequisites will be planned'
               : 'Available for next level') +
         '</p><p class="muted">' +
         (Object.entries(chosen.requires ?? {})
@@ -89,7 +84,7 @@ export function technologyGraph(nation: Nation, catalog: Technology[], selected:
             .join(' · ') || 'No prerequisites') +
         '</p></div><div>' +
         actions +
-        '<button data-action="tab" data-value="researchProjects">View projects</button></div></section><h3>Technology dependencies</h3><p class="muted">Select a node to inspect research channels. Lines connect actual prerequisite technologies; levels can be advanced repeatedly.</p><div class="tech-scroll" tabindex="0" aria-label="Technology dependency graph"><div class="tech-graph" style="width:' +
+        '<button data-action="tab" data-value="researchProjects">View projects</button></div></section><h3>Technology dependencies</h3><p class="muted">Select a node to inspect research goals. Lines connect actual prerequisite technologies; levels can be advanced repeatedly.</p><div class="tech-scroll" tabindex="0" aria-label="Technology dependency graph"><div class="tech-graph" style="width:' +
         width +
         'px;height:' +
         height +
@@ -125,7 +120,7 @@ export function technologyGraph(nation: Nation, catalog: Technology[], selected:
                     '" aria-pressed="' +
                     (t.id === chosen.id) +
                     '">' +
-                    navIcon('research') +
+                    researchIcon(researchDomain(t.id)) +
                     '<span><b>' +
                     esc(t.name) +
                     '</b><small>Level ' +

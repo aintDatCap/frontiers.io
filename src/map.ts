@@ -116,6 +116,7 @@ export class WarMap {
     ox = 0;
     oy = 0;
     mode: MapMode = 'political';
+    private countryFilter: Set<string> | null = null;
     world: World;
     selected = -1;
     unit = -1;
@@ -837,7 +838,12 @@ export class WarMap {
         this.mode = mode;
         this.redraw();
     }
+    setCountryFilter(tags: Set<string> | null) {
+        this.countryFilter = tags;
+    }
     color(p: Province) {
+        if (this.countryFilter && p.terrain !== 'sea' && !this.countryFilter.has(p.controller))
+            return 0x454e50;
         if (p.terrain === 'sea' && this.mode !== 'weather') return terrain.sea;
         switch (this.mode) {
             case 'terrain':

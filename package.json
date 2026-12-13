@@ -17,7 +17,9 @@
         "format:check": "prettier --check .",
         "test:browser": "playwright test",
         "map:rivers": "node scripts/setup-rivers.mjs",
-        "models:generate": "tsx scripts/generate-unit-models.ts"
+        "models:generate": "tsx scripts/generate-unit-models.ts",
+        "ui:illustrations": "python3 scripts/create-ui-illustrations.py && node scripts/review-ui-illustrations.mjs --fit",
+        "ui:review": "node scripts/review-ui-illustrations.mjs"
     },
     "keywords": [],
     "type": "module",
