@@ -9,6 +9,8 @@ import {
     figureKnee,
     figureLeg,
     figureRoot,
+    prototypeLegScale,
+    prototypeHipOffset,
     shotCycle,
     type LegSample,
     type Pose,
@@ -36,13 +38,17 @@ export function figurePrefix(role: FigureRole, x: number, z: number, n: number, 
     ].join('_');
 }
 
-export function figureBind(role: FigureRole, side: number, lean: number) {
+export function figureBind(role: FigureRole, side: number, lean: number, prototype = false) {
     const shoulder: V = [side * 0.125, 0.75, lean];
     const elbow: V = side < 0 ? [-0.12, 0.6, 0.19] : [0.19, 0.61, 0.07];
     const hand: V =
         role === 'crew'
             ? [0.065, 0.78, side < 0 ? 0.26 : 0.12]
             : [0.065, side < 0 ? 0.675 : 0.72, side < 0 ? 0.3 : 0.12];
+    if (prototype) {
+        shoulder[2] = 0.004;
+        for (const point of [shoulder, elbow, hand]) point[1] -= prototypeHipOffset;
+    }
     return { shoulder, elbow, hand };
 }
 
@@ -82,7 +88,7 @@ function propPose(
     n: number,
     prototype: boolean,
 ) {
-    const grip = figureBind(role, 1, 0).hand;
+    const grip = figureBind(role, 1, 0, prototype).hand;
     const weight = sample.combatWeight;
     const kick =
         combatPulse(
@@ -102,21 +108,37 @@ function propPose(
     const pitch = lerp((prototype ? 0.13 : -0.15) + sway, -0.24, weight);
     return translate(
         lerp(prototype ? 0.09 : 0.13, prototype ? 0.09 : 0.07, weight),
-        lerp(prototype ? 0.68 : 0.66, prototype ? 0.8 : 0.79, weight) + 0.006 * kick,
+        lerp(prototype ? 0.68 : 0.66, prototype ? 0.8 : 0.79, weight) +
+            0.006 * kick -
+            (prototype ? prototypeHipOffset : 0),
         lerp(prototype ? 0.22 : 0.19, prototype ? 0.225 : 0.26, weight) - 0.012 * kick,
     )
         .multiply(new Matrix4().makeRotationY(yaw))
         .multiply(new Matrix4().makeRotationX(pitch + 0.035 * kick))
         .multiply(translate(-grip[0], -grip[1], -grip[2]));
 }
-function blendedLeg(id: string, sample: AnimationSample, side: number, kneel: boolean) {
+function blendedLeg(
+    id: string,
+    sample: AnimationSample,
+    side: number,
+    kneel: boolean,
+    legScale = 1,
+) {
     const m = sample.moveWeight,
         c = sample.combatWeight;
-    const move = figureLeg(sample.motionPhase / cycleSeconds(id, 'move'), side, 'move');
-    const combat = figureLeg(sample.combatPhase / cycleSeconds(id, 'combat'), side, 'combat');
+    const move = figureLeg(sample.motionPhase / cycleSeconds(id, 'move'), side, 'move', legScale);
+    const combat = figureLeg(
+        sample.combatPhase / cycleSeconds(id, 'combat'),
+        side,
+        'combat',
+        legScale,
+    );
     if (m === 1) return move;
     const hip = {
-        y: figureHip * (1 - m - c) + move.hip.y * m + (kneel ? 0.31 : combat.hip.y) * c,
+        y:
+            (figureAnkle + (figureHip - figureAnkle) * legScale) * (1 - m - c) +
+            move.hip.y * m +
+            (kneel ? 0.31 : combat.hip.y) * c,
         z: 0,
     };
     const ankle = {
@@ -126,7 +148,7 @@ function blendedLeg(id: string, sample: AnimationSample, side: number, kneel: bo
     const dy = ankle.y - hip.y,
         dz = ankle.z - hip.z,
         d = Math.hypot(dy, dz);
-    const bend = Math.sqrt(Math.max(0, (figureHip - figureKnee) ** 2 - (d * d) / 4));
+    const bend = Math.sqrt(Math.max(0, ((figureHip - figureKnee) * legScale) ** 2 - (d * d) / 4));
     return {
         hip,
         ankle,
@@ -136,13 +158,14 @@ function blendedLeg(id: string, sample: AnimationSample, side: number, kneel: bo
     };
 }
 
-function legMatrix(sample: LegSample, kind: string) {
+function legMatrix(sample: LegSample, kind: string, legScale = 1) {
+    const bindY = (y: number) => figureAnkle + (y - figureAnkle) * legScale;
     const segment = (from: Joint, to: Joint, bind: number) =>
         translate(0, from.y, from.z)
             .multiply(new Matrix4().makeRotationX(Math.atan2(from.z - to.z, from.y - to.y)))
             .multiply(translate(0, -bind, 0));
-    if (kind === 'thigh') return segment(sample.hip, sample.knee, figureHip);
-    if (kind === 'shin') return segment(sample.knee, sample.ankle, figureKnee);
+    if (kind === 'thigh') return segment(sample.hip, sample.knee, bindY(figureHip));
+    if (kind === 'shin') return segment(sample.knee, sample.ankle, bindY(figureKnee));
     return translate(0, sample.ankle.y, sample.ankle.z)
         .multiply(new Matrix4().makeRotationX(sample.pitch))
         .multiply(translate(0, -figureAnkle, 0));
@@ -196,18 +219,26 @@ export function figurePartPose(
             ),
         )
         .multiply(new Matrix4().makeScale(scale, scale, scale));
+    const legScale = prototype ? prototypeLegScale : 1;
+    const bindHip = figureAnkle + (figureHip - figureAnkle) * legScale;
     const local = new Matrix4();
     if (sideLabel) {
-        local.copy(legMatrix(blendedLeg(id, state, Number(sideLabel), kneel), kind));
+        local.copy(
+            legMatrix(blendedLeg(id, state, Number(sideLabel), kneel, legScale), kind, legScale),
+        );
     } else {
-        const move = figureRoot(state.motionPhase / cycleSeconds(id, 'move'), 'move');
-        const combat = figureRoot(state.combatPhase / cycleSeconds(id, 'combat'), 'combat');
+        const move = figureRoot(state.motionPhase / cycleSeconds(id, 'move'), 'move', legScale);
+        const combat = figureRoot(
+            state.combatPhase / cycleSeconds(id, 'combat'),
+            'combat',
+            legScale,
+        );
         const root =
             role === 'crew'
                 ? { y: figureHip, lean: 0 }
                 : {
                       y:
-                          figureHip * (1 - m - weight) +
+                          bindHip * (1 - m - weight) +
                           move.y * m +
                           (kneel ? 0.31 : combat.y) * weight,
                       lean:
@@ -221,14 +252,14 @@ export function figurePartPose(
                               (1 - m - weight),
                   };
         const torso = translate(0, root.y, 0)
-            .multiply(new Matrix4().makeRotationX(root.lean))
-            .multiply(translate(0, -figureHip, 0));
+            .multiply(new Matrix4().makeRotationX(root.lean * (prototype ? 0.42 : 1)))
+            .multiply(translate(0, -bindHip, 0));
         local.copy(torso);
         if (kind !== 'body') {
             const prop = propPose(role, id, state, n, !!prototype);
             if (kind === 'prop') local.multiply(prop);
             else {
-                const bind = figureBind(role, kind.endsWith('L') ? -1 : 1, lean);
+                const bind = figureBind(role, kind.endsWith('L') ? -1 : 1, lean, !!prototype);
                 const shoulder = v(bind.shoulder);
                 const bindElbow = v(bind.elbow);
                 const bindHand = v(bind.hand);

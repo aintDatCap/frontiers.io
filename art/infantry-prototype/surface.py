@@ -52,9 +52,11 @@ class Surface:
         self.colors = []
         self.weights = []
 
-    def add(self, rings, color, n=10, sculpt=None, weights=None, fixed_axis=None):
+    def add(
+        self, rings, color, n=10, sculpt=None, weights=None, fixed_axis=None, paint=None
+    ):
         if QUALITY == "lod1":
-            n = min(n, 8 if color in ("helmet", "skin") else 6)
+            n = min(n, 12 if paint else 8 if color in ("helmet", "skin") else 6)
             if len(rings) > 3 and weights is None and sculpt is None:
                 if isinstance(color, list):
                     indices = sorted(set((0, 2, 3, 4, len(rings) - 2, len(rings) - 1)))
@@ -91,14 +93,14 @@ class Surface:
                 self.verts.append(world(p))
                 self.weights.append(weights[j] if weights else (0.0, 0.0))
                 shade = 1 + 0.09 * sin(t) - 0.05 * cos(t) + 0.035 * sin(j * 1.7 + t * 2)
-                self.colors.append(
-                    tuple(
-                        min(1, v * shade)
-                        for v in rgb(
-                            PALETTE[color[j] if isinstance(color, list) else color]
-                        )
+                base = rgb(PALETTE[color[j] if isinstance(color, list) else color])
+                if paint:
+                    tint, amount = paint(j, t)
+                    base = tuple(
+                        a * (1 - amount) + b * amount
+                        for a, b in zip(base, rgb(PALETTE[tint]))
                     )
-                )
+                self.colors.append(tuple(min(1, v * shade) for v in base))
         for j in range(len(rings) - 1):
             for k in range(n):
                 a = start + j * n + k
@@ -173,7 +175,7 @@ class Surface:
         return ob
 
 
-def vertical(surface, rows, color, n=10, sculpt=None, weights=None):
+def vertical(surface, rows, color, n=10, sculpt=None, weights=None, paint=None):
     surface.add(
         [((x, y, z), rx, rz) for y, x, z, rx, rz in rows],
         color,
@@ -181,6 +183,7 @@ def vertical(surface, rows, color, n=10, sculpt=None, weights=None):
         sculpt=sculpt,
         weights=weights,
         fixed_axis=(0, 1, 0),
+        paint=paint,
     )
 
 

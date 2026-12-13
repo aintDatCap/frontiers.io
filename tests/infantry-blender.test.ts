@@ -4,7 +4,15 @@ import { readFileSync } from 'node:fs';
 import { Matrix4, Vector3, BufferGeometry, Float32BufferAttribute } from 'three';
 import { blendTargets, hasJointBlend } from '../src/unit-models/infantry-blend';
 import { figureBind, figurePartPose } from '../src/unit-models/figure-animation';
-import { cycleSeconds, type Pose } from '../src/unit-models/pose';
+import {
+    cycleSeconds,
+    figureAnkle,
+    figureHip,
+    figureKnee,
+    figureLeg,
+    prototypeLegScale,
+    type Pose,
+} from '../src/unit-models/pose';
 import { AnimationTrack, loopSample } from '../src/unit-models/animation-state';
 import type { ModelAsset, ModelManifest, ModelPart } from '../src/unit-models/assets';
 
@@ -83,7 +91,26 @@ test('prototype rigid articulation maintains grip and finite matrices during loo
         );
         const gun = transforms.get(prefix + 'prop_blender')!;
         for (const side of [-1, 1]) {
-            const bind = figureBind('regular', side, 0.025);
+            const hipY = figureAnkle + (figureHip - figureAnkle) * prototypeLegScale;
+            const kneeY = figureAnkle + (figureKnee - figureAnkle) * prototypeLegScale;
+            const x = side * 0.074;
+            const leg = 'leg_' + side + '_' + prefix;
+            const thigh = transforms.get(leg + 'thigh_blender')!;
+            const shin = transforms.get(leg + 'shin_blender')!;
+            const foot = transforms.get(leg + 'foot_blender')!;
+            const torso = transforms.get(prefix + 'body_blender')!;
+            for (const [height, a, b] of [
+                [hipY, thigh, torso],
+                [kneeY, thigh, shin],
+                [figureAnkle, shin, foot],
+            ] as const) {
+                const joint = new Vector3(x, height, 0);
+                assert.ok(
+                    joint.clone().applyMatrix4(a).distanceTo(joint.clone().applyMatrix4(b)) < 0.002,
+                    pose + ' joint mismatch at ' + height,
+                );
+            }
+            const bind = figureBind('regular', side, 0.025, true);
             const grip = new Vector3(...bind.hand).applyMatrix4(gun);
             const wrist = new Vector3(...bind.hand).applyMatrix4(
                 transforms.get(prefix + (side < 0 ? 'lowerL' : 'lowerR') + '_blender')!,
@@ -126,5 +153,20 @@ test('continuous prototype surfaces resolve the expected neighbouring joint matr
             assert.equal(parts[a].name, p.name.replace('shin', 'foot'));
             assert.equal(b, i);
         } else assert.deepEqual([a, b], [i, i]);
+    }
+});
+
+test('shortened prototype gait preserves link lengths and planted ankle heights', () => {
+    const length = (figureHip - figureKnee) * prototypeLegScale;
+    for (const pose of ['idle', 'move', 'combat'] as const) {
+        for (let i = 0; i <= 120; i++)
+            for (const side of [-1, 1]) {
+                const leg = figureLeg(i / 120, side, pose, prototypeLegScale);
+                const d = (a: typeof leg.hip, b: typeof leg.hip) =>
+                    Math.hypot(a.y - b.y, a.z - b.z);
+                assert.ok(Math.abs(d(leg.hip, leg.knee) - length) < 1e-6);
+                assert.ok(Math.abs(d(leg.knee, leg.ankle) - length) < 1e-6);
+                if (leg.planted) assert.equal(leg.ankle.y, figureAnkle);
+            }
     }
 });

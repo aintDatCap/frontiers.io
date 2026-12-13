@@ -137,6 +137,7 @@ def polish(parts, detail):
             (0.766, 0, 0.025, 0.137, 0.081),
             (0.785, 0, 0.025, 0.108, 0.068),
             (0.809, 0, 0.027, 0.051, 0.049),
+            (0.826, 0, 0.029, 0.042, 0.040),
         ],
         "cloth",
         16,
@@ -146,43 +147,51 @@ def polish(parts, detail):
             0.003 * sin(3 * t + j),
         ),
     )
+    # Short, narrower neck, with the collar integrated into the coat shell.
     vertical(
         body,
-        [
-            (0.796, 0, 0.030, 0.046, 0.044),
-            (0.825, 0.001, 0.035, 0.044, 0.042),
-            (0.850, 0.002, 0.040, 0.045, 0.044),
-        ],
+        [(0.815, 0, 0.030, 0.037, 0.036), (0.850, 0.002, 0.038, 0.040, 0.040)],
         "skin",
-        12,
+        8,
     )
 
-    # Head: asymmetric cheek / jaw landmarks and an integrated nose bridge.
+    # Broad, painted features use the same head vertices, not separate eye,
+    # brow, nose, mouth or chin-strap objects. Keep the eye band below the brim.
     def face(j, t, a, b):
         forward = max(0, sin(t))
-        nose = ([0, 0, 0.004, 0.012, 0.021, 0.009, 0.002, 0, 0][j]) * forward**22
-        return (
-            a + 0.0025 * sin(t * 2 + j * 0.4),
-            b + nose + 0.002 * cos(t * 3 + j),
-            0.002 * sin(t + j * 0.7),
-        )
+        nose = [0, 0, 0.003, 0.020, 0.012, 0.003, 0, 0][j] * forward**7
+        # Slight brow and cheek planes with a broad, integrated nose.
+        return (a + 0.0015 * sin(t * 2 + j * 0.4), b + nose, 0.0015 * sin(t + j * 0.7))
+
+    def face_paint(j, t):
+        front = sin(t)
+        side = abs(cos(t))
+        if front > 0.62 and 0.25 < side < 0.82 and j == 4:
+            return "eye", 0.88
+        if front > 0.65 and 0.25 < side < 0.82 and j == 5:
+            return "skinShadow", 0.44
+        if front > 0.87 and side < 0.40 and j == 2:
+            return "skinShadow", 0.48
+        if front > 0.60 and 0.30 < side < 0.90 and j == 3:
+            return "skinShadow", 0.20
+        return "skin", 0
 
     vertical(
         body,
         [
-            (0.829, 0.003, 0.047, 0.028, 0.035),
-            (0.843, 0.004, 0.050, 0.042, 0.044),
-            (0.868, 0.003, 0.046, 0.053, 0.053),
-            (0.892, 0.001, 0.042, 0.056, 0.054),
-            (0.910, -0.001, 0.039, 0.059, 0.057),
-            (0.929, -0.002, 0.033, 0.061, 0.057),
-            (0.949, -0.002, 0.027, 0.060, 0.055),
-            (0.978, -0.001, 0.024, 0.044, 0.043),
-            (0.994, 0, 0.024, 0.018, 0.019),
+            (0.828, 0.002, 0.042, 0.030, 0.035),
+            (0.843, 0.003, 0.043, 0.045, 0.045),
+            (0.870, 0.002, 0.037, 0.057, 0.055),
+            (0.897, 0, 0.034, 0.061, 0.056),
+            (0.917, -0.001, 0.030, 0.063, 0.056),
+            (0.933, -0.002, 0.027, 0.063, 0.056),
+            (0.956, -0.001, 0.022, 0.059, 0.054),
+            (0.989, 0, 0.020, 0.023, 0.024),
         ],
         "skin",
-        20 if detail else 12,
+        16 if detail else 8,
         face,
+        paint=face_paint,
     )
 
     # Low shell, deliberately shaped skirt with rolled lip and shallow brow.
@@ -353,80 +362,7 @@ def polish(parts, detail):
                 "clothLight",
                 0.009,
             )
-            # Eye surfaces lie in front of face: asymmetric brows, narrow painted eye slits.
-            dy = 0.002 if s < 0 else -0.001
-            body.oval((s * 0.059, 0.905 + dy, 0.032), (0.008, 0.018, 0.011), "skin", 8)
-            body.patch(
-                [
-                    (s * 0.015, 0.929 + dy, 0.093),
-                    (s * 0.028, 0.932 + dy, 0.092),
-                    (s * 0.044, 0.929 + dy, 0.080),
-                    (s * 0.030, 0.925 + dy, 0.095),
-                ],
-                "skinShadow",
-                0.003,
-            )
-            body.patch(
-                [
-                    (s * 0.016, 0.928 + dy, 0.096),
-                    (s * 0.029, 0.932 + dy, 0.094),
-                    (s * 0.041, 0.927 + dy, 0.085),
-                    (s * 0.028, 0.923 + dy, 0.094),
-                ],
-                "eyeWhite",
-                0.002,
-            )
-            body.patch(
-                [
-                    (s * 0.025, 0.931 + dy, 0.096),
-                    (s * 0.032, 0.930 + dy, 0.095),
-                    (s * 0.032, 0.924 + dy, 0.096),
-                    (s * 0.025, 0.924 + dy, 0.098),
-                ],
-                "eye",
-                0.002,
-            )
-            body.strip(
-                [
-                    (s * 0.016, 0.936 + dy, 0.092),
-                    (s * 0.029, 0.940 + dy, 0.092),
-                    (s * 0.045, 0.934 + dy, 0.081),
-                ],
-                0.0025,
-                0.002,
-                "eye",
-            )
-            body.strip(
-                [
-                    (s * 0.074, 0.950, 0.027),
-                    (s * 0.062, 0.903, 0.048),
-                    (s * 0.044, 0.861, 0.073),
-                ],
-                0.003,
-                0.0025,
-                "leather",
-            )
     if detail:
-        body.patch(
-            [
-                (-0.018, 0.872, 0.094),
-                (0.001, 0.873, 0.103),
-                (0.019, 0.876, 0.094),
-                (0.004, 0.869, 0.104),
-            ],
-            "lip",
-            0.003,
-        )
-        body.patch(
-            [
-                (-0.010, 0.896, 0.110),
-                (0.002, 0.901, 0.119),
-                (0.011, 0.895, 0.111),
-                (0.002, 0.891, 0.112),
-            ],
-            "skinShadow",
-            0.004,
-        )
         body.oval((0.003, 0.559, 0.106), (0.020, 0.010, 0.006), "steel", 8)
         body.oval((0.128, 0.552, -0.049), (0.035, 0.050, 0.029), "web", 10)
         body.strip(
@@ -442,7 +378,7 @@ def polish(parts, detail):
         (-1, "L", (-0.12, 0.6, 0.19), left),
         (1, "R", (0.19, 0.61, 0.07), right),
     ]:
-        sh = Vector((s * 0.125, 0.75, 0.025))
+        sh = Vector((s * 0.125, 0.75, 0.004))
         el = Vector(e)
         sleeve = reset(PREFIX + "upper" + suffix)
         # One mesh from shoulder to wrist with a continuous elbow cross-section.
@@ -584,3 +520,20 @@ def polish(parts, detail):
                 0.005,
                 "skinShadow",
             )
+
+    # Proportion refinement: 4% shorter leg links, fixed ankle and ground.
+    # Torso, grip and arm bind landmarks translate together; matching runtime
+    # constants live in figure-animation.ts and pose.ts.
+    for name, surface in parts.items():
+        new = []
+        for x, neg_z, y in surface.verts:
+            if name == PREFIX + "body":
+                z = -neg_z
+                z -= 0.021 * max(0, min(1, (y - 0.55) / 0.20))
+                neg_z = -z
+            if name.startswith("leg_"):
+                y = 0.09 + (y - 0.09) * 0.96 if y > 0.09 else y
+            else:
+                y -= 0.0184
+            new.append((x, neg_z, y))
+        surface.verts = new

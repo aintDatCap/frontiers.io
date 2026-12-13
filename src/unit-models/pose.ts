@@ -15,6 +15,9 @@ export const figureHip = 0.55;
 export const figureKnee = 0.32;
 export const figureAnkle = 0.09;
 const length = figureHip - figureKnee;
+// Only the experimental Blender figure opts into this shorter bind anatomy.
+export const prototypeLegScale = 0.96;
+export const prototypeHipOffset = (figureHip - figureAnkle) * (1 - prototypeLegScale);
 
 export function isFigure(id: string) {
     return [
@@ -53,21 +56,23 @@ function footMotion(cycle: number, side: number) {
     const lift = planted ? 0 : 0.085 * Math.sin(Math.PI * t) ** 2;
     return { z, lift, planted, t };
 }
-export function figureRoot(cycle: number, pose: Pose) {
-    if (pose === 'idle') return { y: figureHip, lean: 0 };
-    if (pose === 'combat') return { y: 0.495, lean: 0.13 - 0.045 * combatPulse(cycle - 0.12) };
+export function figureRoot(cycle: number, pose: Pose, legScale = 1) {
+    const height = (y: number) => figureAnkle + (y - figureAnkle) * legScale;
+    if (pose === 'idle') return { y: height(figureHip), lean: 0 };
+    if (pose === 'combat')
+        return { y: height(0.495), lean: 0.13 - 0.045 * combatPulse(cycle - 0.12) };
     // Extend the stance leg almost fully without exceeding the two-link reach.
-    const reach = 2 * length - 0.004;
+    const reach = 2 * length * legScale - 0.004;
     const maxY = Math.min(
         ...[-1, 1].map((side) => {
             const foot = footMotion(cycle, side);
             return figureAnkle + foot.lift + Math.sqrt(reach * reach - foot.z * foot.z);
         }),
     );
-    return { y: Math.min(maxY, 0.535 - 0.009 * Math.cos(cycle * TAU * 2)), lean: 0.045 };
+    return { y: Math.min(maxY, height(0.535 - 0.009 * Math.cos(cycle * TAU * 2))), lean: 0.045 };
 }
-export function figureLeg(cycle: number, side: number, pose: Pose): LegSample {
-    const root = figureRoot(cycle, pose);
+export function figureLeg(cycle: number, side: number, pose: Pose, legScale = 1): LegSample {
+    const root = figureRoot(cycle, pose, legScale);
     const foot = footMotion(cycle, side);
     const planted = pose !== 'move' || foot.planted;
     const t = foot.t;
@@ -78,7 +83,7 @@ export function figureLeg(cycle: number, side: number, pose: Pose): LegSample {
     const dy = ankle.y - hip.y,
         dz = ankle.z - hip.z;
     const d = Math.hypot(dy, dz);
-    const bend = Math.sqrt(Math.max(0, length * length - (d * d) / 4));
+    const bend = Math.sqrt(Math.max(0, (length * legScale) ** 2 - (d * d) / 4));
     const knee = {
         y: (hip.y + ankle.y) / 2 + (dz / d) * bend,
         z: (hip.z + ankle.z) / 2 - (dy / d) * bend,

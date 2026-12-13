@@ -46,7 +46,7 @@ for lod in (1, 2):
             combatAnchors=[
                 dict(
                     part="fig_regular_0_0_0_25_prop_blender",
-                    position=[0.065, 0.6246, 0.5016],
+                    position=[0.065, 0.6062, 0.5016],
                     direction=[0, -0.25, 1],
                 )
             ],

@@ -1,6 +1,6 @@
 import { chromium } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
-const root = 'test-results/blender-infantry';
+const root = process.env.INFANTRY_CAPTURE_DIR || 'test-results/blender-infantry';
 await mkdir(root, { recursive: true });
 const browser = await chromium.launch({
     channel: process.env.PLAYWRIGHT_CHANNEL || undefined,
@@ -10,6 +10,37 @@ try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => {
+        if (m.type() === 'error' && /shader|WebGLProgram/i.test(m.text())) errors.push(m.text());
+    });
+    const phases = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1];
+    // Compose only from images returned by this capture, never from old PNGs.
+    async function sheet(frames, name, columns = 9) {
+        const image = await page.evaluate(
+            async ({ frames, columns }) => {
+                const canvas = document.createElement('canvas');
+                const size = 180;
+                canvas.width = columns * size;
+                canvas.height = Math.ceil(frames.length / columns) * size;
+                const ctx = canvas.getContext('2d');
+                for (const [i, frame] of frames.entries()) {
+                    const img = new Image();
+                    img.src = 'data:image/png;base64,' + frame;
+                    await img.decode();
+                    ctx.drawImage(
+                        img,
+                        (i % columns) * size,
+                        Math.floor(i / columns) * size,
+                        size,
+                        size,
+                    );
+                }
+                return canvas.toDataURL('image/png').split(',')[1];
+            },
+            { frames, columns },
+        );
+        await writeFile(root + '/' + name + '.png', Buffer.from(image, 'base64'));
+    }
     await page.goto((process.argv[2] ?? 'http://127.0.0.1:5173') + '/model-studio.html?review');
     await page.locator('#status').filter({ hasText: 'Loaded' }).waitFor();
     for (const lod of [1, 2]) {
@@ -27,6 +58,7 @@ try {
                         `${root}/${source}-${lod}-${pose}-${view}.png`,
                         Buffer.from(data, 'base64'),
                     );
+                const strips = [];
                 for (const view of ['side', 'threeQuarter', 'map']) {
                     const frames = await page.evaluate(
                         ({ key, pose, view }) =>
@@ -38,12 +70,38 @@ try {
                             ),
                         { key, pose, view },
                     );
+                    strips.push(...frames);
                     for (const [i, data] of frames.entries())
                         await writeFile(
                             `${root}/${source}-${lod}-${pose}-${view}-${i}.png`,
                             Buffer.from(data, 'base64'),
                         );
                 }
+                await sheet(strips, source + '-' + lod + '-' + pose + '-sheet');
+            }
+            if (source === 'new') {
+                const strips = [];
+                for (const [from, to] of [
+                    ['idle', 'move'],
+                    ['move', 'combat'],
+                    ['combat', 'idle'],
+                ]) {
+                    const frames = await page.evaluate(
+                        ({ key, from, to, phases }) =>
+                            window.captureMiniatureAnimation(key, to, phases, 'threeQuarter', {
+                                from,
+                                to,
+                            }),
+                        { key, from, to, phases },
+                    );
+                    strips.push(...frames);
+                    for (const [i, data] of frames.entries())
+                        await writeFile(
+                            root + '/transition-' + lod + '-' + from + '-' + to + '-' + i + '.png',
+                            Buffer.from(data, 'base64'),
+                        );
+                }
+                await sheet(strips, 'transitions-' + lod);
             }
         }
         await page.selectOption('#lod', String(lod));

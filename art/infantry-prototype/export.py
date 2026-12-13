@@ -43,7 +43,7 @@ for lod in (1, 2):
             # Decimation is reserved for detail-heavy islands, not joints or
             # helmet/limb profiles in the hand-authored operative mesh.
             kind = obj.name.split("_")[-2].removesuffix("L").removesuffix("R")
-            target = {"body": 2200, "prop": 360}.get(kind)
+            target = {"body": 1990, "prop": 360}.get(kind)
             if target and target < len(obj.data.loop_triangles):
                 mod = obj.modifiers.new("Tactical reduction", "DECIMATE")
                 mod.ratio = target / len(obj.data.loop_triangles)
