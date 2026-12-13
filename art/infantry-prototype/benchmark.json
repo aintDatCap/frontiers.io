@@ -1,0 +1,67 @@
+{
+    "browser": "Chrome, SwiftShader, 1440x900 viewport",
+    "frames": 90,
+    "warmup": 15,
+    "results": [
+        {
+            "key": "infantry-lod1",
+            "count": 16,
+            "calls": 1,
+            "triangles": 21760,
+            "bufferBytes": 53280,
+            "partMatrixBytes": 24576,
+            "medianCpuMs": 1,
+            "p95CpuMs": 1.6000000005587935
+        },
+        {
+            "key": "infantry-blender-lod1",
+            "count": 16,
+            "calls": 1,
+            "triangles": 17024,
+            "bufferBytes": 38352,
+            "partMatrixBytes": 12288,
+            "medianCpuMs": 0.40000000037252903,
+            "p95CpuMs": 0.900000000372529
+        },
+        {
+            "key": "infantry-lod1",
+            "count": 8,
+            "calls": 1,
+            "triangles": 10880,
+            "bufferBytes": 53280,
+            "partMatrixBytes": 12288,
+            "medianCpuMs": 0.40000000037252903,
+            "p95CpuMs": 0.8000000007450581
+        },
+        {
+            "key": "infantry-lod2",
+            "count": 16,
+            "calls": 1,
+            "triangles": 73728,
+            "bufferBytes": 161728,
+            "partMatrixBytes": 24576,
+            "medianCpuMs": 0.7000000001862645,
+            "p95CpuMs": 1.3999999994412065
+        },
+        {
+            "key": "infantry-blender-lod2",
+            "count": 16,
+            "calls": 1,
+            "triangles": 51072,
+            "bufferBytes": 98568,
+            "partMatrixBytes": 12288,
+            "medianCpuMs": 0.2999999998137355,
+            "p95CpuMs": 0.8000000007450581
+        },
+        {
+            "key": "infantry-lod2",
+            "count": 8,
+            "calls": 1,
+            "triangles": 36864,
+            "bufferBytes": 161728,
+            "partMatrixBytes": 12288,
+            "medianCpuMs": 0.2999999998137355,
+            "p95CpuMs": 0.599999999627471
+        }
+    ]
+}

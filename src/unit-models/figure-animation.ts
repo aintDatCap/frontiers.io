@@ -75,7 +75,13 @@ function solveElbow(shoulder: Vector3, bindElbow: Vector3, bindHand: Vector3, ha
         .addScaledVector(bend, Math.sqrt(Math.max(0, upper * upper - along * along)));
 }
 
-function propPose(role: FigureRole, id: string, sample: AnimationSample, n: number) {
+function propPose(
+    role: FigureRole,
+    id: string,
+    sample: AnimationSample,
+    n: number,
+    prototype: boolean,
+) {
     const grip = figureBind(role, 1, 0).hand;
     const weight = sample.combatWeight;
     const kick =
@@ -88,12 +94,16 @@ function propPose(role: FigureRole, id: string, sample: AnimationSample, n: numb
         0.055 *
         Math.sin((sample.motionPhase / cycleSeconds(id, 'move')) * Math.PI * 2) *
         sample.moveWeight;
-    const yaw = lerp(-1.22 + n * 0.14 + sway, -0.37, weight);
-    const pitch = lerp(-0.15 + sway, -0.24, weight);
+    const yaw = lerp(
+        (prototype ? -1.02 : -1.22) + n * 0.14 + sway,
+        prototype ? -0.22 : -0.37,
+        weight,
+    );
+    const pitch = lerp((prototype ? 0.13 : -0.15) + sway, -0.24, weight);
     return translate(
-        lerp(0.13, 0.07, weight),
-        lerp(0.66, 0.79, weight) + 0.006 * kick,
-        lerp(0.19, 0.26, weight) - 0.012 * kick,
+        lerp(prototype ? 0.09 : 0.13, prototype ? 0.09 : 0.07, weight),
+        lerp(prototype ? 0.68 : 0.66, prototype ? 0.8 : 0.79, weight) + 0.006 * kick,
+        lerp(prototype ? 0.22 : 0.19, prototype ? 0.225 : 0.26, weight) - 0.012 * kick,
     )
         .multiply(new Matrix4().makeRotationY(yaw))
         .multiply(new Matrix4().makeRotationX(pitch + 0.035 * kick))
@@ -139,7 +149,7 @@ function legMatrix(sample: LegSample, kind: string) {
 }
 
 const partPattern =
-    /^(?:leg_(-?1)_)?fig_(regular|dismount|crew)_(-?\d+)_(-?\d+)_(\d+)_(-?\d+)_(body|prop|upperL|upperR|lowerL|lowerR|thigh|shin|foot)$/;
+    /^(?:leg_(-?1)_)?fig_(regular|dismount|crew)_(-?\d+)_(-?\d+)_(\d+)_(-?\d+)_(body|prop|upperL|upperR|lowerL|lowerR|thigh|shin|foot)(_blender)?$/;
 
 // Return the COMPLETE part matrix, not a delta. Unrecognized / legacy parts
 // deliberately fall through to the original pose implementation.
@@ -154,7 +164,7 @@ export function figurePartPose(
 ): Matrix4 | undefined {
     const match = partPattern.exec(part.name);
     if (!match) return undefined;
-    const [, sideLabel, role, xLabel, zLabel, nLabel, leanLabel, kind] = match;
+    const [, sideLabel, role, xLabel, zLabel, nLabel, leanLabel, kind, prototype] = match;
     if (role !== 'regular' && role !== 'dismount' && role !== 'crew') return undefined;
     const x = Number(xLabel) / 1000;
     const z = Number(zLabel) / 1000;
@@ -215,7 +225,7 @@ export function figurePartPose(
             .multiply(translate(0, -figureHip, 0));
         local.copy(torso);
         if (kind !== 'body') {
-            const prop = propPose(role, id, state, n);
+            const prop = propPose(role, id, state, n, !!prototype);
             if (kind === 'prop') local.multiply(prop);
             else {
                 const bind = figureBind(role, kind.endsWith('L') ? -1 : 1, lean);

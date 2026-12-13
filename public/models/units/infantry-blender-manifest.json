@@ -1,0 +1,92 @@
+{
+    "version": 1,
+    "entries": [
+        {
+            "key": "infantry-blender-lod1",
+            "id": "infantry",
+            "category": "land",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 1064,
+            "meshes": 12,
+            "materials": 1,
+            "bytes": 43592,
+            "bounds": {
+                "min": [-0.1762065440416336, -0.00016400706954300404, -0.20216894149780273],
+                "max": [0.23585551977157593, 1.0586049556732178, 0.5034903883934021],
+                "size": [0.41206206381320953, 1.0587689627427608, 0.7056593298912048]
+            },
+            "movingParts": [
+                "fig_regular_0_0_0_25_body_blender",
+                "fig_regular_0_0_0_25_lowerL_blender",
+                "fig_regular_0_0_0_25_lowerR_blender",
+                "fig_regular_0_0_0_25_prop_blender",
+                "fig_regular_0_0_0_25_upperL_blender",
+                "fig_regular_0_0_0_25_upperR_blender",
+                "leg_1_fig_regular_0_0_0_25_foot_blender",
+                "leg_1_fig_regular_0_0_0_25_shin_blender",
+                "leg_1_fig_regular_0_0_0_25_thigh_blender",
+                "leg_-1_fig_regular_0_0_0_25_foot_blender",
+                "leg_-1_fig_regular_0_0_0_25_shin_blender",
+                "leg_-1_fig_regular_0_0_0_25_thigh_blender"
+            ],
+            "combatAnchors": [
+                {
+                    "part": "fig_regular_0_0_0_25_prop_blender",
+                    "position": [0.065, 0.6246, 0.5016],
+                    "direction": [0, -0.25, 1]
+                }
+            ],
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/infantry-blender-lod1.glb"
+        },
+        {
+            "key": "infantry-blender-lod2",
+            "id": "infantry",
+            "category": "land",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 3192,
+            "meshes": 12,
+            "materials": 1,
+            "bytes": 97292,
+            "bounds": {
+                "min": [-0.17988795042037964, 0.0020000000949949026, -0.21286363899707794],
+                "max": [0.23585553467273712, 1.0583802461624146, 0.5037423968315125],
+                "size": [0.41574348509311676, 1.0563802460674196, 0.7166060358285904]
+            },
+            "movingParts": [
+                "fig_regular_0_0_0_25_body_blender",
+                "fig_regular_0_0_0_25_lowerL_blender",
+                "fig_regular_0_0_0_25_lowerR_blender",
+                "fig_regular_0_0_0_25_prop_blender",
+                "fig_regular_0_0_0_25_upperL_blender",
+                "fig_regular_0_0_0_25_upperR_blender",
+                "leg_1_fig_regular_0_0_0_25_foot_blender",
+                "leg_1_fig_regular_0_0_0_25_shin_blender",
+                "leg_1_fig_regular_0_0_0_25_thigh_blender",
+                "leg_-1_fig_regular_0_0_0_25_foot_blender",
+                "leg_-1_fig_regular_0_0_0_25_shin_blender",
+                "leg_-1_fig_regular_0_0_0_25_thigh_blender"
+            ],
+            "combatAnchors": [
+                {
+                    "part": "fig_regular_0_0_0_25_prop_blender",
+                    "position": [0.065, 0.6246, 0.5016],
+                    "direction": [0, -0.25, 1]
+                }
+            ],
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/infantry-blender-lod2.glb"
+        }
+    ],
+    "palettes": {
+        "generic": 16777215
+    }
+}

@@ -28,6 +28,7 @@ import {
     type AnimationSample,
 } from './animation-state';
 import { effectGeometry, effectMaterial } from './combat-effects';
+import { AnimatedBatch } from './animated-batch';
 const by = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
 const select = (id: string) => by<HTMLSelectElement>(id);
 const input = (id: string) => by<HTMLInputElement>(id);
@@ -53,7 +54,22 @@ const floor = new T.Mesh(
 floor.rotation.x = -Math.PI / 2;
 floor.position.y = -0.12;
 scene.add(floor);
-const cache = new AssetCache();
+async function studioManifest() {
+    const original = await fetchManifest();
+    try {
+        const response = await fetch(
+            (import.meta.env.BASE_URL ?? '/') + 'models/units/infantry-blender-manifest.json',
+        );
+        if (!response.ok) return original;
+        const prototype = (await response.json()) as typeof original;
+        if (prototype.version !== 1 || !Array.isArray(prototype.entries)) return original;
+        return { ...original, entries: [...original.entries, ...prototype.entries] };
+    } catch {
+        return original;
+    }
+}
+const manifest = studioManifest();
+const cache = new AssetCache(() => manifest);
 let entries: ModelEntry[] = [];
 let current: T.Group | undefined,
     assets: ModelAsset[] = [],
@@ -223,7 +239,12 @@ function cameraView(angle: 'front' | 'rear' | 'side' | 'map' = 'front', mapSize 
     } as const;
     camera.position.set(points[angle][0], points[angle][1], points[angle][2]).add(center);
     camera.zoom = mapSize
-        ? Math.min(0.85, ((lod() === 1 ? 32 : 56) * 3) / Math.max(1, viewport.clientHeight) / 2.15)
+        ? Math.min(
+              0.85,
+              ((lod() === 1 ? 32 : 56) * 3) /
+                  Math.max(1, viewport.clientHeight) /
+                  (current?.children.length === 2 ? 1.12 : 2.15),
+          )
         : 1;
     camera.updateProjectionMatrix();
     controls.update();
@@ -260,6 +281,9 @@ function modelOptions() {
 }
 function presetOptions() {
     const old = select('preset').value;
+    const source = select('infantry-source');
+    source.disabled = select('model').value !== 'infantry';
+    if (source.disabled) source.value = 'procedural';
     select('preset').replaceChildren(
         ...(select('model').value === 'medium_armor' ? tankPresets : ['generic']).map(
             (p) => new Option(p, p),
@@ -272,10 +296,16 @@ async function refresh(reset = false) {
     const rev = ++revision,
         id = select('model').value as Archetype,
         preset = select('preset').value as TankPreset;
+    const source = id === 'infantry' ? select('infantry-source').value : 'procedural';
+    const ab = source === 'ab' && lod() !== 0;
+    const paired = compare || ab;
+    select('palette').disabled = source !== 'procedural';
     clear();
     by('counter').hidden = lod() !== 0;
     by('title').textContent =
-        id.replaceAll('_', ' ') + ' / ' + (compare ? 'LOD 1 + 2' : 'LOD ' + lod());
+        id.replaceAll('_', ' ') +
+        ' / ' +
+        (ab ? 'Original / Blender · LOD ' + lod() : compare ? 'LOD 1 + 2' : 'LOD ' + lod());
     if (lod() === 0 && !compare) {
         status.textContent = 'Strategic representation';
         stats.textContent = 'Counter only';
@@ -284,11 +314,13 @@ async function refresh(reset = false) {
     }
     by('counter').hidden = true;
     status.textContent = 'Loading exported GLB…';
-    const models = await Promise.all(
-        (compare ? ([1, 2] as const) : [lod() || 2]).map((l) =>
-            cache.load(modelKey(id, l, preset)),
-        ),
-    );
+    const levels = compare && !ab ? ([1, 2] as const) : [lod() || 2];
+    const keys = ab
+        ? [modelKey(id, lod() || 2, preset), 'infantry-blender-lod' + lod()]
+        : levels.map((l) =>
+              source === 'blender' ? 'infantry-blender-lod' + l : modelKey(id, l, preset),
+          );
+    const models = await Promise.all(keys.map((key) => cache.load(key)));
     if (rev !== revision) return;
     if (models.some((a) => !a)) {
         status.textContent = 'Asset unavailable — counter fallback';
@@ -299,9 +331,14 @@ async function refresh(reset = false) {
     assets = models as ModelAsset[];
     current = new T.Group();
     for (const [i, a] of assets.entries()) {
-        const m = makeModel(a, palette(), input('wire').checked, input('unlit').checked);
-        m.scale.setScalar((compare ? 1.12 : 2.15) / a.extent);
-        m.position.x = compare ? (i === 0 ? -0.75 : 0.75) : 0;
+        const m = makeModel(
+            a,
+            source === 'procedural' ? palette() : palettes.generic,
+            input('wire').checked,
+            input('unlit').checked,
+        );
+        m.scale.setScalar((paired ? 1.12 : 2.15) / a.extent);
+        m.position.x = paired ? (i === 0 ? -0.75 : 0.75) : 0;
         current.add(m);
     }
     scene.add(current);
@@ -421,7 +458,12 @@ async function sheet() {
     }
 }
 // Diagnostic exports use the same GLB loader and renderer as the studio.
-async function captureReview(key: string, animation: Pose = 'idle', normalized = 0) {
+async function captureReview(
+    key: string,
+    animation: Pose = 'idle',
+    normalized = 0,
+    fullViews = false,
+) {
     if (sheetBusy) throw Error('A capture is already in progress');
     const asset = await cache.load(key);
     if (!asset) throw Error('Missing ' + key);
@@ -446,8 +488,9 @@ async function captureReview(key: string, animation: Pose = 'idle', normalized =
         setSize(1024, 1024, 3.4);
         const center = new T.Box3().setFromObject(model).getCenter(new T.Vector3());
         const views = [
-            ['front', new T.Vector3(3, 2.15, 4)],
-            ['rear', new T.Vector3(-3, 2.1, -4)],
+            ['front', fullViews ? new T.Vector3(0, 0, 5) : new T.Vector3(3, 2.15, 4)],
+            ['rear', fullViews ? new T.Vector3(0, 0, -5) : new T.Vector3(-3, 2.1, -4)],
+            ...(fullViews ? [['threeQuarter', new T.Vector3(3, 2.15, 4)] as const] : []),
             ['side', new T.Vector3(4, 0, 0)],
             ['top', new T.Vector3(0, 5, 0.0001)],
             ['map', new T.Vector3(0, 5, 2.887)],
@@ -575,10 +618,73 @@ async function captureAnimation(
         resize();
     }
 }
+// Isolated real map batching path: no terrain, simulation or GPU timing claims.
+async function benchmarkInfantry(key: string, count = 16) {
+    const asset = await cache.load(key);
+    if (!asset || count < 1 || count > 32) throw Error('Invalid benchmark');
+    const batch = new AnimatedBatch(asset, count);
+    const testScene = new T.Scene();
+    testScene.add(light.clone(), sun.clone(), batch.mesh);
+    const cam = new T.OrthographicCamera(-4, 4, 4, -4, 0.1, 100);
+    cam.position.set(0, 10, 6);
+    cam.lookAt(0, 0, 0);
+    const instance = new T.Matrix4();
+    const samples: number[] = [];
+    let calls = 0,
+        triangles = 0;
+    try {
+        for (let f = 0; f < 90; f++) {
+            const start = performance.now();
+            batch.reset();
+            for (let i = 0; i < count; i++) {
+                const t = f / 60 + i * 0.037;
+                const sample = loopSample(t, 'move');
+                const body = bodyPose('land', t, 'move', true, 'infantry', sample);
+                batch.mesh.setMatrixAt(
+                    i,
+                    instance.makeTranslation((i % 8) * 0.85 - 3, 0, Math.floor(i / 8) * 1.1 - 1),
+                );
+                for (const [j, part] of asset.parts.entries())
+                    batch.part(
+                        i,
+                        j,
+                        body.clone().multiply(partPose(part, t, 'move', true, 'infantry', sample)),
+                        partOpacity(part, sample, true),
+                    );
+                batch.count++;
+            }
+            batch.finish();
+            renderer.render(testScene, cam);
+            if (f >= 15) samples.push(performance.now() - start);
+            calls = renderer.info.render.calls;
+            triangles = renderer.info.render.triangles;
+        }
+        samples.sort((a, b) => a - b);
+        const geometry = batch.mesh.geometry;
+        const bufferBytes = Object.values(geometry.attributes).reduce(
+            (sum, a) => sum + a.array.byteLength,
+            geometry.index?.array.byteLength ?? 0,
+        );
+        return {
+            key,
+            count,
+            calls,
+            triangles,
+            bufferBytes,
+            partMatrixBytes: count * asset.parts.length * 64,
+            medianCpuMs: samples[Math.floor(samples.length / 2)],
+            p95CpuMs: samples[Math.floor(samples.length * 0.95)],
+        };
+    } finally {
+        batch.dispose();
+        render();
+    }
+}
 if (new URLSearchParams(location.search).has('review'))
     Object.assign(window, {
         captureMiniatureReview: captureReview,
         captureMiniatureAnimation: captureAnimation,
+        benchmarkInfantry,
     });
 
 function animate(t: number) {
@@ -596,7 +702,7 @@ function animate(t: number) {
 }
 async function init() {
     try {
-        entries = (await fetchManifest()).entries;
+        entries = (await manifest).entries;
         select('palette').replaceChildren(...Object.keys(palettes).map((p) => new Option(p, p)));
         modelOptions();
         presetOptions();
@@ -619,10 +725,10 @@ select('model').onchange = () => {
     resetPlayback();
     void refresh(true);
 };
-for (const id of ['palette', 'preset', 'lod'])
+for (const id of ['palette', 'preset', 'lod', 'infantry-source'])
     select(id).onchange = () => {
-        if (id === 'lod') compare = false;
-        void refresh(id === 'lod');
+        if (id === 'lod' || id === 'infantry-source') compare = false;
+        void refresh(id === 'lod' || id === 'infantry-source');
     };
 for (const id of ['wire', 'bounds', 'unlit']) input(id).onchange = () => void refresh();
 select('background').onchange = () => {
@@ -645,6 +751,7 @@ input('phase').oninput = () => {
     render();
 };
 button('compare').onclick = () => {
+    if (select('infantry-source').value === 'ab') select('infantry-source').value = 'blender';
     compare = !compare;
     void refresh(true);
 };

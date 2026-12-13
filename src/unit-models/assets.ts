@@ -75,6 +75,7 @@ export class AssetCache {
     private failed = new Set<string>();
     private disposed = false;
     private loader = new GLTFLoader();
+    constructor(private readonly manifestLoader = fetchManifest) {}
     requests = 0;
     get size() {
         return this.loaded.size;
@@ -104,7 +105,7 @@ export class AssetCache {
         return this.pending.has(key);
     }
     private async loadAsset(key: string) {
-        const manifest = await (this.manifest ??= fetchManifest());
+        const manifest = await (this.manifest ??= this.manifestLoader());
         if (this.disposed) return;
         const entry = manifest.entries.find((e) => e.key === key);
         if (!entry || !/^\/models\/units\/[a-z0-9_-]+\.glb$/.test(entry.path))
