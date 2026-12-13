@@ -13,6 +13,10 @@ Independent browser grand strategy inspired by HOI3, set in 1936–1948. TypeScr
 - 3D/terrain: `threejs-fundamentals`, `threejs-geometry`, `threejs-interaction`, `threejs-materials`, `threejs-lighting`, `threejs-performance`, `threejs-textures`, `3d-modeling` and other Three.js skills as needed.
 - UI/UX and game design: `game-ui-ux`, `ui-ux-pro-max`, `game-design-theory`.
 
+## Game design and player experience
+
+Before designing, implementing or reviewing player-facing mechanics, balance, game AI, UI/UX, art, onboarding, content or game feel, read [GAME_DESIGN_GUIDE.md](docs/GAME_DESIGN_GUIDE.md) and its relevant sections alongside the applicable skills and domain contracts. This is the permanent design and LLM delivery standard, not a feature backlog; approved product and art specifications remain authoritative. Define the player problem, meaningful decisions, gameplay loop, constraints, feedback and observable acceptance before coding substantial changes. Validate real end-to-end gameplay, relevant scenarios, accessibility, actual-size visual/motion evidence and performance; iterate on defects and distinguish automated/agent evaluation from human playtesting. Use the guide's definition of done and report unresolved evidence gaps honestly. Do not stop at a mockup, a partial slice or passing unit tests.
+
 ## Workflow
 
 Keep changes focused and commit independently. Run `npm run format:check`, `npm test`, `npm run build`, and `.venv/bin/python -m unittest discover -s tests -p '*_test.py'` for importer changes. Run `PLAYWRIGHT_CHANNEL=chrome npm run test:browser` for map changes (or use installed Playwright Chromium). Run `uvx ruff format --check scripts tests` for Python. See `docs/MAP.md` for map generation, geographic assumptions and attribution. Preserve simulation invariants and symmetric adjacency. Reject unsupported saves without deleting user data; do not retain obsolete migrations or compatibility simulation paths. Do not silently claim HOI3 parity or historical precision. Keep generated data reproducible; do not hand-edit `public/map.json`. Avoid unnecessary dependencies and unbounded per-frame work.
