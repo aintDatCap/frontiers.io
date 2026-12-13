@@ -126,12 +126,12 @@ from an unauthorized source.
 
 ## Map and miniatures
 
-Make terrain feel like the same painted scale-model table: muted cohesive
-land/sea palette, legible elevation, forests/rivers/shorelines, consistent
-light direction and shadows/material roughness. Political colors must remain
-distinct and understandable, occupation/selection and map modes must retain
-their semantics. Use existing terrain geometry/geographic data/LOD; do not
-regenerate map topology for style. Keep scale transitions (strategic NATO to
+The map is a stylized painted military tabletop relief, not a realistic
+terrain texture. The authoritative rework is [MAP.md](MAP.md): Blender MCP
+look development, deterministic world meshes with chunked LODs, matte
+simplified landforms and persistent national tint in Political mode at
+every zoom, including 48×. Preserve canonical geography, not the old
+realistic geometry or shader. Keep scale transitions (strategic NATO to
 tactical miniatures), visibility/fog-of-war, hit targets, navigation, map labels
 and diagnostics. Preserve all movement and combat animations including
 rifle placement, carrier aircraft and submarine torpedo feedback. No extra

@@ -82,13 +82,34 @@ Placement: map XY to Three world (x, -y, height), account for actual terrain LOD
 
 Read existing orders, progress, organization, actual battle/mission/entrenchment state where available. Do not invent battles, simulate extra movement, mutate world state or change the campaign clock. Model heading follows a valid route/movement vector; stationary heading stable. Prefer orientation and small pose changes over interpolation that visually crosses invalid terrain. Animate soldier idle/short marching cycle, vehicle movement/limited track motion, aircraft propellers and mild banking, ship subtle wake while underway. Keep effects understated: selection rim/marker, low organization desaturation, simple reserve/entrenchment indicator if supported, short dust/wake/smoke or combat flash only when the corresponding visible state is real. No constant particles, full scene post-processing, huge explosions or per-unit shadow-map passes. Pause continuous decorative animations when camera and simulation are idle; selection, camera, world-state change or short bounded effects invalidate rendering. Respect reduced motion. Provide explicit tests for each domain and state transition; unavailable state is not faked.
 
-## 4. Procedural asset pipeline (Three.js first)
+## 4. Blender-first art production and runtime assets
 
-Three.js + TypeScript is sufficient as the primary tool; no Blender, paid assets, proprietary HOI3/HOI4 imports, external AI image/model service or manual modeling requirement by default. Models must be real editable 3D geometry, not image-only mockups. Write deterministic parametrized generators and reusable modeling utilities. Use custom indexed BufferGeometry for hull cross sections, armor slopes, wing profiles, fuselage/ship lofts, helmet shapes; ExtrudeGeometry for tracks and shaped plates; LatheGeometry for wheels, helmets and tapered components; low-segment cylinders, bevels, joint-aware figure shapes and vertex colors. Use CanvasTexture only when it adds visible value (shared atlas, small decals or painted patterns); no per-instance huge textures. Avoid box-only assemblies, intersecting limbs, broken silhouettes, inverted normals, floating parts, z-fighting and inconsistent pivots. For figures use carefully shaped torso, arms/legs with believable silhouette, helmet brim, boots and recognizable kit. Weapons are purely non-functional miniature decoration, not engineering models.
+New artistic models and major reworks use Blender MCP to author editable
+geometry. Existing procedural assets remain supported runtime baselines;
+Three.js integrates and animates exports, not the default artistic authoring
+tool for new unit meshes. Do not copy proprietary assets or use image-only
+mockups. Use purpose-built topology, matte materials, selective detail and
+coherent silhouettes. For geographic terrain, MAP.md defines the separate
+deterministic world-generation stage after Blender look development.
 
-Use one normalized coordinate convention (e.g. asset Y-up, +Z forward, origin at ground/waterline), documented scale and pivots, convert once at the map boundary. Define named movable parts (turret, wheels/propeller, limbs) as required. Bake static transforms, normals and colors; merge static geometry by material, retain only movable subparts. Use one or a few shared matte Lambert/standard materials with deliberate lighting and color-space handling. Keep existing terrain shader unchanged unless integration requires a focused fix. Prefer baked AO/soft shadow meshes over expensive real-time per-unit shadows.
+### Mandatory independent modeling review
 
-Create reusable deterministic GLB assets for each archetype and both geometric LODs, or an equivalent prebuilt reusable geometry format if a demonstrated runtime constraint prevents GLB. GLB is the default: use GLTFExporter/GLTFLoader, validate exports, document any compression extensions and loader requirements. Generate offline via a Node/browser harness using existing tools, not during each campaign. Keep generator source, registry, build command and generated assets in repository (or documented deterministic generation step if size dictates; ordinary game build must still include assets). Manifest includes stable ID, category, LOD, national variant, mesh/triangle count, material count, bytes, bounds, pivot, moving parts, generation seed/version and asset path. Asset load failure must gracefully keep counters; no broken UI, requests to external URLs, or duplicate loading every camera move. Validate every generated asset; preview actual exported assets, not only generator source.
+Follow AGENTS.md and GAME_DESIGN_GUIDE.md §13.3. Reserve a read-only reviewer
+subagent before modeling. Study references and capture baseline, blockout
+and actual exported candidates at multiple angles, both LODs and native
+map size. Review animation loops and transitions for animated models.
+Require explicit PASS / CHANGES REQUIRED / BLOCKED on actual evidence,
+not author summaries. Fix findings, export again, regenerate evidence,
+rerun tests and ask the same reviewer to reassess until PASS on the final
+revision. Maintain a finding ledger; no arbitrary iteration count. Recheck
+integrated assets after material changes. No completion without independent
+approval and technical acceptance. See the reviewed [infantry](../art/infantry-prototype/README.md) and
+[light tank](../art/light-tank-prototype/README.md) prototypes for reproducible examples; Studio-only approval does
+not authorize production adoption.
+
+Use one normalized coordinate convention (e.g. asset Y-up, +Z forward, origin at ground/waterline), documented scale and pivots, convert once at the map boundary. Define named movable parts (turret, wheels/propeller, limbs) as required. Bake static transforms, normals and colors; merge static geometry by material, retain only movable subparts. Use one or a few shared matte Lambert/standard materials with deliberate lighting and color-space handling. Follow MAP.md for terrain integration. Prefer baked AO/soft shadow meshes over expensive real-time per-unit shadows.
+
+Create reusable deterministic GLB assets for each archetype and both geometric LODs, or an equivalent prebuilt reusable geometry format if a demonstrated runtime constraint prevents GLB. GLB is the default: export with Blender glTF for new art, retain GLTFExporter for existing procedural baselines, load with GLTFLoader, validate exports, document any compression extensions and loader requirements. Export offline from editable Blender sources or regenerate existing procedural baselines, not during each campaign. Keep generator source, registry, build command and generated assets in repository (or documented deterministic generation step if size dictates; ordinary game build must still include assets). Manifest includes stable ID, category, LOD, national variant, mesh/triangle count, material count, bytes, bounds, pivot, moving parts, generation seed/version and asset path. Asset load failure must gracefully keep counters; no broken UI, requests to external URLs, or duplicate loading every camera move. Validate every generated asset; preview actual exported assets, not only generator source.
 
 Suggested organization (adapt to HEAD): src/unit-models/ for registry, shape generators, palettes, assets/loader and model selection; src/unit-model-layer.ts for scene integration; scripts/generate-unit-models.* for reproducible export; public/models/units/ for assets and manifest; model-studio.html or a development-only route for inspection; tests/unit-models.test.ts and tests/browser/unit-models.spec.ts. Keep main.ts and map.ts changes small and focused.
 
@@ -118,11 +139,18 @@ Extend existing F3 panel with model LOD, visible stacks, submitted instances/tri
 
 Build a working development tool before mass-producing assets, accessible via a dedicated route or dev page and documented command. It must load the same exported models and material settings that the game uses. Include catalog filters by domain and variant, LOD 0 counter preview and LOD 1/2 geometry, rotate/orbit/zoom/pan/reset, map-angle preset, adjustable neutral and representative terrain/water backgrounds, wireframe, bounding box, scale/pivot and lighting preview, animation selection/play/pause/scrub or restart, and useful mesh statistics. Show loading/error state and keyboard-operable controls. Provide export/regenerate workflow (CLI is fine; no dead buttons). Provide deterministic screenshot/contact-sheet generation for every model and both LODs: at least three angles and map-scale preview, with ID/LOD labels and actual asset stats. Screenshots are QA artifacts, not runtime dependencies.
 
-First build four reference prototypes (infantry, medium tank, fighter, battleship), inspect screenshots of all four at map scale and multiple angles, and iterate proportions/materials until coherent. Do not stop or wait for approval at this milestone: user has approved B+C and delegated artistic tuning. Continue with the entire catalog, integration, variants and polish. Record representative before/after screenshots and remaining limitations honestly.
+The reference catalog and Studio already exist. For each new or reworked
+asset, compare the current production baseline against Blender candidates
+in Studio and then in its intended runtime scope. Keep original assets
+selectable during experimental Studio-only evaluation; promote only after
+explicit scope and integrated acceptance. Record reproducible review evidence.
 
 ## 7. Implementation and acceptance
 
-Suggested independent commits: baseline and studio/generator foundation; four reference assets; complete land catalog; complete air/naval/HQ catalog and national variants; export/validation pipeline; runtime LOD/stacking and setting; state feedback and animation; performance/diagnostics; integration tests and documentation. Reorder if dependencies demand it. Subagents can work on disjoint generators or QA; agree contracts and shared palette first, review their output, integrate centrally. Never stage unrelated concurrent work or revert other agents' changes.
+For new or reworked assets, use focused commits for the scoped models,
+reviewed exports, runtime integration and evidence. Subagents can work on
+disjoint assets or QA; agree contracts and palette first. Never stage
+unrelated concurrent work or revert other agents' changes.
 
 Completion requires every item below, not merely a prototype or proposed patch:
 
@@ -138,7 +166,7 @@ Completion requires every item below, not merely a prototype or proposed patch:
 - [ ] Benchmark documented with actual data, budgets and comparisons; no material strategic performance regression, no extra low-zoom model draws, idle rendering preserved, dense view bounded.
 - [ ] Build, tests and formatting pass; document generation, catalog mapping, coordinates, LOD config, diagnostics, usage, performance and known limitations; all own changes in focused commits.
 
-Run npm run format:check, npm test, npm run build, PLAYWRIGHT_CHANNEL=chrome npm run test:browser (or configured Chromium), and relevant new asset/benchmark commands. Preserve other agent work: inspect git status/diffs before every commit, stage explicit paths/hunks only; use isolated worktree for comparison if useful. If an unrelated concurrent change breaks validation, record exact failure, validate own changes against a compatible snapshot and do not claim the combined repository passes. Do not stop at the four prototypes, a partial catalog, passing compilation alone, or a proposed roadmap. The user expects the whole implementation, validation and commits in this task. If a genuine external blocker makes a requirement impossible, exhaust feasible alternatives (procedural geometry first), complete all independent work and report exact remaining item and required user action rather than pretending it is done. No need to install Blender unless a specific demonstrated blocker cannot be solved with the existing pipeline.
+Run npm run format:check, npm test, npm run build, PLAYWRIGHT_CHANNEL=chrome npm run test:browser (or configured Chromium), and relevant new asset/benchmark commands. Preserve other agent work: inspect git status/diffs before every commit, stage explicit paths/hunks only; use isolated worktree for comparison if useful. If an unrelated concurrent change breaks validation, record exact failure, validate own changes against a compatible snapshot and do not claim the combined repository passes. Complete the agreed asset scope and its acceptance gates; do not stop at a blockout, partial deliverable, passing compilation alone or a roadmap. If a genuine external blocker makes a requirement impossible, exhaust feasible alternatives without bypassing the required art review, complete all independent work and report exact remaining item and required user action rather than pretending it is done.
 
 ## Implementation results (2026-12-12)
 

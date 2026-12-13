@@ -238,7 +238,7 @@ the same seeds and conditions. Use deterministic sweeps and multiple seeds
 where randomness is intentional; a single average hides tails. Investigate
 worst cases and distinguish implementation bugs from design imbalance.
 Do not blindly optimize win rate, output totals, or a composite score.
-Read ECONOMY_IMPLEMENTATION.md as historical benchmark evidence only.
+Use reproducible measurements at the current revision; pre-Foundations economic reports are available in Git history, not active contracts.
 
 ### 3.3 Probabilities, forecasts and communication
 
@@ -777,10 +777,7 @@ navigation. Use both. For performance claims capture data, not impressions.
 
 Use one implementer when sufficient, but reserve an independent reviewer for substantive changes. Parallelize independent research, design
 critique, implementation in owned paths, asset production, simulation and
-QA only when dependencies and tool access are clear. Respect the user's
-and active spec's agent limit (Strategic Command currently limits its
-implementation assignment to five subagents total); this handbook adds
-no new fixed count. Parent assigns objective, scope, files, no-touch
+QA only when dependencies and tool access are clear. Respect any explicit user or active-task agent limit; this handbook adds no fixed count. Parent assigns objective, scope, files, no-touch
 boundaries, exact acceptance cases and required output. Avoid overlapping
 writes; read-only reviewers can inspect the same files. Share common
 tokens, state schema and reference assets before parallel implementation.

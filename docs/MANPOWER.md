@@ -27,4 +27,4 @@ Combat damage and supply attrition are tracked in people. Killed, wounded, captu
 
 ## Saves
 
-Foundations uses campaign format v4, validates demographic/personnel state and rejects v1–3. Earlier migration algorithms are retired; prior user files are not deleted. Strategic Command may bump the schema again as specified in [STRATEGIC_COMMAND.md](STRATEGIC_COMMAND.md). Preserve integer headcount, reservations, casualty and recovery accounting, map identity and deterministic continuation for current saves.
+Current campaign format v5 validates demographic and personnel state and rejects older versions without deleting user files. Preserve integer headcount, reservations, casualty and recovery accounting, map identity and deterministic continuation. Visual map changes must not bump the save schema.

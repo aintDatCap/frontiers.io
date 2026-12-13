@@ -1,13 +1,11 @@
 # Strategic Command — game systems and interaction redesign
 
-Status: approved implementation brief, NOT yet implemented. Baseline: Foundations
-commit 0dd5b15. This document replaces the earlier UI, architecture, legacy and
-economic overhaul specifications where they conflict. Read ART_BIBLE.md, MAP.md,
-MANPOWER.md, UNIT_MODELS.md, IMPORT.md and AGENTS.md as companion contracts.
-ECONOMY_IMPLEMENTATION.md is historical technical/benchmark evidence, not a
-directive to retain superseded mechanisms. All example numbers, defaults,
-percentages and forecasts below are gameplay design assumptions, not historical
-measurements. The implementation must tune and document them.
+Status: active game-system and UX contract; Strategic Command and Strategic
+Experience Overhaul are implemented in substantial part, not fully certified.
+The latest UX baseline is commit 6502410. MAP.md defines the approved pending
+map visual rework and supersedes prior rendering requirements. Read
+ART_BIBLE.md, MANPOWER.md, UNIT_MODELS.md, IMPORT.md and AGENTS.md.
+All example coefficients are gameplay assumptions, not historical measurements.
 
 ## 1. Product and scope
 
@@ -60,10 +58,11 @@ Remove old aliases, fallback execution paths, retired types, exports, UI actions
 and migration-specific fixtures. Do not retain obsolete implementations behind
 advanced toggles. Keep map importer schema separate from campaign saves.
 
-Foundations v4 already intentionally rejects v1–3 and Iron Atlas. For incompatible
-new state choose v5 (or next version if HEAD advanced); validate strictly, reject
-prior saves before replacing the current world, create new storage namespace,
-never delete old user data. No migration or parallel legacy support. Keep
+Current campaign format v5 rejects older formats and Iron Atlas. Preserve it
+for visual changes. For genuinely incompatible state changes use the next
+version, validate strictly, reject prior saves before replacing the current
+world and use a separate storage namespace. Never delete old user data.
+No migration or parallel legacy support. Keep
 transactional persistence, failure recovery, map identity, current schema
 validation, replay determinism, explicit errors and robust import/export.
 
@@ -301,8 +300,7 @@ Preserve detailed HQ hierarchy, land/air/naval/operations, logistics, theaters,
 plans, missions and manual orders. Hierarchical overview with readiness,
 personnel, supply and gear, expandable formations, posture and objectives.
 Select formation vs Locate on map are separate clear actions. Theater requests
-feed national demand without duplicating formation requirements. Keep map
-model/rendering behavior and effects, including movement loops and combat
+feed national demand without duplicating formation requirements. Follow MAP.md for the new visual geometry; preserve gameplay behavior and effects, including movement loops and combat
 feedback in UNIT_MODELS.md. New UI must not cover critical targets or change
 unit stats for visual purposes.
 
@@ -325,9 +323,7 @@ auto-pause and scaling. Footer minimal contextual state only.
 
 ## 12. Delivery stages and acceptance
 
-All mandatory; stages are dependency order, not stop points. Maximum five
-subagents total for implementation assignment (not five per stage); parent
-coordinates non-overlapping ownership, integrates and verifies.
+All mandatory; stages are dependency order, not stop points. Parent coordinates non-overlapping subagent ownership, reserves independent reviewer capacity, integrates and verifies.
 
 1. Read skills/docs, identify HEAD and concurrent work, measure baseline
    tests/LOC/state owners/flows/performance; architecture alternatives and gates.
@@ -375,3 +371,22 @@ Acceptance evidence:
   measurements, retired symbols and decisions; honest open blockers only.
   No stopping at documentation, green partial slice or mockup. Commit all
   completed owned changes, no push unless authorized.
+
+## Current UX implementation baseline
+
+The seven command areas, compact HUD, sector-grouped production, equipment
+needs, national production priority, Military recruitment and Economy
+construction are implemented. Balanced, reinforcement, expansion and
+stockpile weight assisted/automatic allocation; physical equipment issuance,
+locked and fixed orders are unchanged. Recruitment previews personnel and
+equipment without mutation, pins a deployment province, revalidates it
+on confirmation, reserves personnel exactly once and optionally assigns HQ
+on completion (independent fallback if the HQ is unavailable). Research,
+laws, hierarchy and briefing have been reorganized. No React migration,
+full division designer or independent prediction engine was introduced.
+
+At 6502410: 143 unit tests, eight targeted browser cases and independent
+source review passed; build passed with a large-bundle warning. Full browser
+regression, long-war playtesting and global formatting were not certified.
+This is historical evidence for that revision only; retest current HEAD.
+Earlier implementation reports are available in Git, not active contracts.

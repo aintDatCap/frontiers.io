@@ -40,4 +40,17 @@ self-checks. Preserve concurrent work and record the review evidence.
 
 ## Strategic Command redesign
 
-Active target: [STRATEGIC_COMMAND.md](docs/STRATEGIC_COMMAND.md) and [ART_BIBLE.md](docs/ART_BIBLE.md), superseding retired overhaul specifications. Preserve the map, importer, personnel and unit model contracts. Historical economy benchmarks are evidence, not instructions to restore obsolete mechanics. Apply deep-refactoring when available. Maximum five subagents total for this redesign; coordinate owned files and preserve concurrent work. Verify all acceptance gates before claiming completion.
+Active target: [STRATEGIC_COMMAND.md](docs/STRATEGIC_COMMAND.md) and [ART_BIBLE.md](docs/ART_BIBLE.md), superseding retired overhaul specifications. Preserve the map, importer, personnel and unit model contracts. Retired specifications and reports are available in Git history, not active instructions. Apply deep-refactoring when available. Coordinate owned files and preserve concurrent work. Verify all acceptance gates before claiming completion.
+
+## Strategic Atlas map and 3D assets
+
+Read [MAP.md](docs/MAP.md) for the approved map rework (pending implementation).
+Preserve geographic data and map identity, not legacy realistic rendering.
+Political colors must remain legible at all zoom levels. For new 3D models
+and map look development use Blender MCP and the mandatory modeling cycle
+in [UNIT_MODELS.md §4](docs/UNIT_MODELS.md#4-blender-first-art-production-and-runtime-assets).
+Reserve independent read-only reviewer subagents before implementation;
+iterate actual exported assets, native-scale screenshots, tests and
+polishing with the same reviewer until explicit PASS. The map additionally
+requires prototype and integrated-world review gates. No screenshot-only
+mockups or code-only review count as artistic acceptance.
