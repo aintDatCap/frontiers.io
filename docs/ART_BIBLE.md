@@ -43,25 +43,32 @@ focus, reduced motion and responsive sizes defined in Strategic Command.
 
 ## Generated illustrated asset family
 
-Use actual LLM/multimodal image generation or connected asset-generation tools
-when available. Do not merely ask an LLM to write generic geometric SVG icons
-and call the result painted art. Use a reviewed reference/contact sheet and
-consistent generation recipe across batches. For equipment use existing
-Three.js model renders with standardized camera and light wherever appropriate;
-generate missing illustrations to match. Functional controls remain a small
-coherent SVG set; flags remain accurate flat/vector assets (not hallucinated
-by image generation). Do not use web-sourced reference images as shipped assets.
+### Mandatory: purpose-built 2D illustrations
 
-Master recipe: isolated single object or compact coherent group, three-quarter
-view from above (~25–35 degrees elevation; consistent facing), orthographic
-or weak perspective, broad soft upper-left key light with subtle lower-right
-shadow, matte painted surfaces, moderately worn edges, simplified geometry,
-readable value contrast, no lettering, border, background scenery or baked
-UI badge. Center silhouette with ~10–15% safe padding on all sides; preserve
-object proportions. Limited olive/steel/earth palette with material-specific
-color cues. Consistent canvas and grounding; avoid cut-off parts, extra objects,
-blurry details, floating artifacts and visible seams. Transparent background
-(or clean removable background); alpha edges must not halo on dark panels.
+Create original SVG illustrations or transparent PNG artwork specifically for
+the interface, using LLM-authored vector art or multimodal image generation.
+Optimized lossless WebP derivatives are acceptable. The 3D miniatures are
+a style/reference source only: **do not render, photograph, capture or
+trace the existing Three.js models to create runtime UI artwork.** This
+supersedes the previous model-render pipeline. Replace already generated
+model-render icons and retire scripts dedicated exclusively to baking these
+icons, without removing map models, Model Studio or visual QA tools.
+
+Prioritize recognition over miniature fidelity: bold, distinctive silhouettes,
+simplified larger features, controlled interior detail, strong value separation
+and readable painted shading. Avoid generic geometric pictograms, tiny
+perspective models, excess empty margins, heavy shadows and pedestals.
+Use side/profile or shallow three-quarter views for equipment (tanks,
+trucks, guns, aircraft and ships); use a consistent shallow three-quarter
+view for resource objects. Adapt composition to each category, not one
+rigid camera angle for everything. Fill roughly 85–90% of the available
+width or height without cropping; preserve essential proportions but
+exaggerate identifying features where useful. No baked text, background
+scenery or badges. Transparent backgrounds and clean alpha edges.
+
+Functional controls remain a small coherent SVG set; flags remain accurate
+flat/vector assets (not hallucinated by image generation). Do not use
+web-sourced reference images as shipped assets.
 
 Inventory (cover actual catalog, not just examples):
 
@@ -73,8 +80,8 @@ Inventory (cover actual catalog, not just examples):
 - Five industrial sectors, extraction/refinery/power/storage/investment
   and construction/maintenance where used.
 - All equipment families/formation domains in production, recruitment,
-  equipment comparison and military screens. Reuse 3D assets with stable
-  render presets, same lighting and palette; use appropriate family illustration
+  equipment comparison and military screens. Use purpose-built 2D illustrations
+  with consistent palette and shading; use appropriate family illustration
   for variants without dedicated model; don't pretend identical art is a unique
   historically accurate model. Air, naval, HQ and support included.
 - Seven main navigation areas, research domains and tech illustrations
@@ -95,8 +102,10 @@ miniatures before batch generation. Keep original high-resolution masters
 (e.g. 512/1024 px, as tool permits), use reproducible crop/alpha cleanup,
 downsample to appropriate 24/32/48/64/96/128/256 variants or sensible shared
 sizes, optimized transparent WebP/PNG, SVG for flags/control icons. Test
-at real HUD size (24px) and list/detail sizes; generate small-size simplified
-variant when necessary. Use atlases only if profiling/loading benefits.
+at 24px HUD, 32px compact rows and 48–96px equipment rows. Inspect at actual
+CSS dimensions, not enlarged previews. Use a simplified small-size variant
+when needed; widen the illustration slot for long equipment rather than
+shrinking everything to a tiny square. Test recognition without labels. Use atlases only if profiling/loading benefits.
 No huge source images in HUD, no remote runtime asset dependencies, no
 unnecessary framework or per-frame raster generation.
 
@@ -133,7 +142,10 @@ Inspect a real contact sheet of all runtime illustrations at actual display
 sizes on target palette; consistent perspective, light, edge quality, scale,
 silhouette, distinguishability and no unwanted artifacts. Inspect every
 management view, map, modal, HUD and credits at desktop/narrow/ultrawide.
-Verify icon coverage via manifest/catalog checks, no missing/remote assets,
+Verify each equipment family is visually identifiable at actual size, including
+rifles, artillery, trucks, armor, aircraft and ship classes. Reject any runtime
+UI icon derived from a 3D render. Verify icon coverage via manifest/catalog
+checks, no missing/remote assets,
 appropriate licenses and accurate attribution. Document any necessary
 fallback. Run browser map/animation/interaction tests and compare render
 budgets. Track actual runtime assets and reproducible generation scripts,

@@ -95,6 +95,12 @@ bounded decision cadence and histories, no wall-clock simulation randomness.
 
 ## 4. Art, HUD and navigation
 
+All illustrative UI assets must be purpose-built 2D SVG/PNG artwork, not
+rendered captures of the existing 3D models. The miniatures remain visual
+references only. Replace previously baked icons and their obsolete generation
+path; retain map/Model Studio and visual QA. Prioritize silhouette recognition
+at actual HUD and equipment-row sizes.
+
 ART_BIBLE.md defines Painted Military Miniatures style, shared tokens,
 original generated icons and asset integration, including map coherence.
 Keep persistent Three.js/PixiJS map with exact camera/selection on return.
