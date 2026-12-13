@@ -4,6 +4,7 @@ import {
     STOCKS,
     RESERVE_POLICIES,
     INDUSTRIAL_MANAGEMENT,
+    PRODUCTION_PRIORITIES,
 } from './industry-types';
 import { INPUTS } from './industrial-core';
 import { validateResearch } from './research-system';
@@ -187,6 +188,12 @@ export function checkWorld(x: unknown): World {
                 !num(j.cost, 0.00001) ||
                 !num(j.days, 0.00001) ||
                 !int(j.province) ||
+                (j.deploymentHQ !== undefined &&
+                    (!int(j.deploymentHQ, 1) ||
+                        j.deploymentHQ >= w.nextUnitId ||
+                        !['land', 'hq'].includes(
+                            BUILD_ITEMS.find((b) => b.id === j.item)?.kind ?? '',
+                        ))) ||
                 (j.reserve !== undefined &&
                     (typeof j.reserve !== 'boolean' ||
                         (j.reserve &&
@@ -347,6 +354,8 @@ function validIndustry(n: Nation): boolean {
         !obj(x.scarcity) ||
         !int(x.nextId, 1) ||
         !INDUSTRIAL_MANAGEMENT.includes(x.management) ||
+        (x.productionPriority !== undefined &&
+            !PRODUCTION_PRIORITIES.includes(x.productionPriority)) ||
         !obj(x.tradePolicy) ||
         !INDUSTRIAL_MANAGEMENT.includes(x.tradePolicy.management) ||
         !num(x.tradePolicy.dailyBudget, 0, 10000) ||

@@ -1,0 +1,307 @@
+import { resourceOutlook, ECONOMY_LAW_FACTORS } from './industrial-core';
+import { CONSCRIPTION } from './manpower';
+import { STOCKS } from './industry-types';
+import { equipmentDemand } from './industrial-ai';
+import { equipmentReadiness } from './equipment';
+import { formatCompact } from './ui-format';
+import { nationFlag } from './ui-assets';
+import type { Nation, World, Unit } from './types';
+import { atWar } from './types';
+const esc = (x: unknown) =>
+    String(x ?? '').replace(
+        /[&<>"']/g,
+        (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!,
+    );
+const name = (k: string) =>
+    ({
+        metal: 'Ferrous metals',
+        rares: 'Strategic alloys',
+        rifle: 'Infantry equipment',
+        armor: 'Tanks',
+        truck: 'Motor transport',
+        support: 'Support equipment',
+    })[k] ?? k.replaceAll('_', ' ').replace(/^./, (c) => c.toUpperCase());
+const button = (label: string, action: string, value: string | number, cls = '') =>
+    '<button class="' +
+    cls +
+    '" data-action="' +
+    action +
+    '" data-value="' +
+    esc(value) +
+    '">' +
+    esc(label) +
+    '</button>';
+export function resourceAlerts(n: Nation) {
+    if (!n.industry || n.industry.lastDay < 0) return [];
+    return [...STOCKS, 'energy' as const]
+        .flatMap((key) => {
+            const o = resourceOutlook(n, key);
+            return o.unmet > 0.001 || (o.depletion !== null && o.depletion <= 30)
+                ? [
+                      {
+                          key,
+                          critical: o.unmet > 0.001 || (o.depletion !== null && o.depletion <= 7),
+                          detail:
+                              o.unmet > 0.001
+                                  ? formatCompact(o.unmet) + ' daily demand unmet'
+                                  : 'Expected depletion in ' + Math.ceil(o.depletion!) + ' days',
+                      },
+                  ]
+                : [];
+        })
+        .sort((a, b) => Number(b.critical) - Number(a.critical) || a.key.localeCompare(b.key));
+}
+type Alert = {
+    title: string;
+    detail: string;
+    action: string;
+    value: string;
+    severity: 'critical' | 'warning' | 'info';
+};
+export function nationalAlerts(w: World, n: Nation): Alert[] {
+    const units = w.units.filter((u) => u.tag === n.tag && u.strength > 0);
+    const demand = equipmentDemand(n, units);
+    const shortages = Object.entries(demand.replacements)
+        .filter(([family, need]) => need > (demand.stock[family] ?? 0))
+        .sort((a, b) => b[1] - (demand.stock[b[0]] ?? 0) - (a[1] - (demand.stock[a[0]] ?? 0)));
+    const alerts: Alert[] = resourceAlerts(n).map((a) => ({
+        title: name(a.key) + ' supply risk',
+        detail: a.detail,
+        action: 'searchMaterial',
+        value: a.key,
+        severity: a.critical ? 'critical' : 'warning',
+    }));
+    if (shortages.length) {
+        const [family, q] = shortages[0];
+        alerts.push({
+            title:
+                shortages.length +
+                ' equipment replacement shortage' +
+                (shortages.length === 1 ? '' : 's'),
+            detail:
+                name(family) +
+                ': ' +
+                formatCompact(q - (demand.stock[family] ?? 0)) +
+                ' missing. Review equipment demand and production.',
+            action: 'tab',
+            value: 'needs',
+            severity: 'warning',
+        });
+    }
+    const blocked =
+        n.industry?.lines.filter(
+            (l) =>
+                !l.paused && /shortage|capacity|unavailable|no controlled port/i.test(l.bottleneck),
+        ).length ?? 0;
+    if (blocked)
+        alerts.push({
+            title: blocked + ' constrained production lines',
+            detail: 'Review industrial capacity and material bottlenecks.',
+            action: 'tab',
+            value: 'production',
+            severity: 'warning',
+        });
+    const low = units.filter((u) => u.supply < 40).length;
+    if (low)
+        alerts.push({
+            title: low + ' formations low on supplies',
+            detail: 'Inspect affected formations and supply routes.',
+            action: 'tab',
+            value: 'logistics',
+            severity: 'critical',
+        });
+    const pending = n.researchSystem?.offers.filter((o) => o.status === 'pending').length ?? 0;
+    if (pending)
+        alerts.push({
+            title: pending + ' equipment design offers',
+            detail: 'Compare performance and manufacturing costs before adoption.',
+            action: 'tab',
+            value: 'researchDesigns',
+            severity: 'info',
+        });
+    return alerts.sort(
+        (a, b) =>
+            ['critical', 'warning', 'info'].indexOf(a.severity) -
+            ['critical', 'warning', 'info'].indexOf(b.severity),
+    );
+}
+export function nationalBriefing(w: World, n: Nation) {
+    const alerts = nationalAlerts(w, n);
+    const units = w.units.filter((u) => u.tag === n.tag && u.strength > 0);
+    const opponents = Object.values(w.nations).filter((b) => atWar(w, n.tag, b.tag));
+    return (
+        '<div class="atlas-briefing"><section><div class="callout"><h2>' +
+        nationFlag(n.tag) +
+        ' ' +
+        esc(n.name) +
+        '</h2><p>' +
+        esc(n.faction || 'Non-aligned') +
+        ' · ' +
+        (opponents.length ? 'At war' : 'At peace') +
+        '</p></div><h3>Requires attention</h3>' +
+        (n.industry?.lastDay === -1
+            ? '<p class="muted">Economy has not settled its first day. Current stocks and unit readiness are shown; daily flows are pending.</p>'
+            : '') +
+        (alerts
+            .map(
+                (a) =>
+                    '<article class="atlas-alert"><div><small class="' +
+                    (a.severity === 'critical'
+                        ? 'danger'
+                        : a.severity === 'warning'
+                          ? 'warning'
+                          : 'muted') +
+                    '">' +
+                    esc(a.severity.toUpperCase()) +
+                    '</small><h4>' +
+                    esc(a.title) +
+                    '</h4><p>' +
+                    esc(a.detail) +
+                    '</p></div>' +
+                    button('Review', a.action, a.value) +
+                    '</article>',
+            )
+            .join('') || '<p class="muted">No current alerts.</p>') +
+        '</section><section><h3>National situation</h3><div class="metrics"><div><small>Unity</small><b>' +
+        Math.round(n.unity) +
+        '%</b></div><div><small>Dissent</small><b>' +
+        Math.round(n.dissent) +
+        '%</b></div></div><h3>Military readiness</h3><div class="metrics"><div><small>Formations</small><b>' +
+        units.length +
+        '</b></div><div><small>Training orders</small><b>' +
+        n.production.filter((j) => j.reservedPersonnel !== undefined && j.reservedPersonnel > 0)
+            .length +
+        '</b></div></div>' +
+        button('Review forces', 'tab', 'army', 'wide') +
+        '<h3>Conflicts</h3>' +
+        (opponents.map((b) => button(b.name, 'diplomacyTarget', b.tag, 'wide')).join('') ||
+            '<p class="muted">Your nation is at peace.</p>') +
+        '<h3>Recent events</h3>' +
+        (w.log
+            .slice(-6)
+            .reverse()
+            .map((l) => '<div class="event">' + esc(l) + '</div>')
+            .join('') || '<p class="muted">No events recorded.</p>') +
+        button('Open chronicle', 'tab', 'chronicle', 'wide') +
+        '</section></div>'
+    );
+}
+export function forceHierarchy(w: World, n: Nation, units: Unit[], selected: number) {
+    const own = new Map(units.map((u) => [u.id, u]));
+    const child = new Map<number, Unit[]>();
+    for (const u of units)
+        if (u.parent !== null && own.has(u.parent)) {
+            const list = child.get(u.parent) ?? [];
+            list.push(u);
+            child.set(u.parent, list);
+        }
+    const seen = new Set<number>();
+    const row = (u: Unit): string => {
+        if (seen.has(u.id)) return '';
+        seen.add(u.id);
+        const equip = Math.round(equipmentReadiness(u, n) * 100);
+        const status = (v: number) => (v < 60 ? 'danger' : '');
+        const location = w.provinces.find((p) => p.id === u.province)?.name ?? 'Unknown location';
+        return (
+            '<div class="tree-node"><div class="list-row ' +
+            (selected === u.id ? 'active' : '') +
+            '"><div><button class="force-select" data-action="inspectFormation" data-value="' +
+            u.id +
+            '" aria-pressed="' +
+            (selected === u.id) +
+            '"><b>' +
+            esc(u.name) +
+            '</b><small>' +
+            esc(location) +
+            '</small></button><div class="readiness"><span>Strength <b class="' +
+            status(u.strength) +
+            '">' +
+            Math.round(u.strength) +
+            '%</b></span><span>Equipment <b class="' +
+            status(equip) +
+            '">' +
+            equip +
+            '%</b></span><span>Supply <b class="' +
+            status(u.supply) +
+            '">' +
+            Math.round(u.supply) +
+            '%</b></span></div></div>' +
+            '<button data-action="locateUnit" data-value="' +
+            u.id +
+            '" aria-label="Locate ' +
+            esc(u.name) +
+            '">Locate</button>' +
+            '</div>' +
+            (child.get(u.id) ?? []).map(row).join('') +
+            '</div>'
+        );
+    };
+    const roots = units.filter((u) => u.parent === null || !own.has(u.parent));
+    return (
+        '<div class="atlas-tree">' +
+        roots.map(row).join('') +
+        units
+            .filter((u) => !seen.has(u.id))
+            .map(row)
+            .join('') +
+        '</div>'
+    );
+}
+export const nationalLaws = {
+    economy: Object.keys(ECONOMY_LAW_FACTORS),
+    conscription: Object.keys(CONSCRIPTION),
+    trade: ['free', 'restricted', 'closed'],
+    press: ['free', 'censored', 'state'],
+    mobilization: ['reserve', 'mobilized'],
+};
+export function lawChoices(n: Nation) {
+    const effect = (key: string, value: string) => {
+        if (key === 'economy')
+            return Math.round(100 * ECONOMY_LAW_FACTORS[value]) + '% industrial law factor';
+        if (key === 'conscription')
+            return (
+                (100 * CONSCRIPTION[value]).toLocaleString('en-US') +
+                '% of eligible population recruitable'
+            );
+        if (key === 'trade')
+            return value === 'closed'
+                ? 'Blocks international trade and licensing'
+                : value === 'restricted'
+                  ? 'Trade and licensing subject to tighter eligibility'
+                  : 'Trade and licensing permitted subject to relations and routes';
+        if (key === 'mobilization')
+            return value === 'mobilized'
+                ? 'Full reserve establishments; +12% civilian demand'
+                : '60% reserve personnel target';
+        return 'Press policy (no separately modeled effect)';
+    };
+    return (
+        '<div class="atlas-law-grid">' +
+        Object.entries(nationalLaws)
+            .map(
+                ([key, values]) =>
+                    '<section class="law-group"><h3>' +
+                    esc(name(key)) +
+                    '</h3>' +
+                    values
+                        .map(
+                            (value) =>
+                                '<div class="law-choice ' +
+                                (n.laws[key] === value ? 'selected' : '') +
+                                '"><div><b>' +
+                                esc(name(value)) +
+                                '</b><small>' +
+                                esc(effect(key, value)) +
+                                '</small></div>' +
+                                (n.laws[key] === value
+                                    ? '<span class="law-current">Current</span>'
+                                    : button('Adopt', 'adoptLaw', key + ':' + value)) +
+                                '</div>',
+                        )
+                        .join('') +
+                    '</section>',
+            )
+            .join('') +
+        '</div>'
+    );
+}

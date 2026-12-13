@@ -17,15 +17,15 @@ const areas = [
         views: [
             ['resources', 'Resources'],
             ['industry', 'Industry'],
+            ['construction', 'Construction'],
         ],
     },
     {
         title: 'Production',
         icon: 'production',
         views: [
-            ['needs', 'Needs'],
-            ['production', 'Production'],
-            ['recruitment', 'Recruitment'],
+            ['production', 'Production lines'],
+            ['needs', 'Equipment needs'],
         ],
     },
     {
@@ -60,6 +60,7 @@ const areas = [
         icon: 'military',
         views: [
             ['army', 'Forces'],
+            ['recruitment', 'Recruitment'],
             ['theaters', 'Theaters'],
             ['logistics', 'Logistics'],
             ['plans', 'Plans'],

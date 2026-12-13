@@ -37,7 +37,7 @@ test('selected land, HQ, aircraft and naval miniatures in a real campaign', asyn
         );
     }
     await page.locator('[data-action=tab][data-value=army]').first().click();
-    const fleet = page.locator('[data-action=locateUnit]').filter({ hasText: '1st Fleet' }).first();
+    const fleet = page.getByRole('button', { name: 'Locate 1st Fleet' }).first();
     await expect(fleet).toBeVisible();
     await fleet.click();
     await expect(canvas).toHaveAttribute(
@@ -48,7 +48,8 @@ test('selected land, HQ, aircraft and naval miniatures in a real campaign', asyn
     await page.screenshot({ path: test.info().outputPath('naval-selected.png') });
     const domains = JSON.parse((await canvas.getAttribute('data-unit-model-domains'))!);
     expect(domains.naval).toBeGreaterThan(0);
-    await page.locator('[data-action=tab][data-value=plans]').first().click();
+    await page.locator('#nav [data-value=army]').click();
+    await page.locator('#screen-nav [data-value=plans]').click();
     await page.locator('[data-action=fog]').click();
     await expect(page.locator('[data-action=fog]')).toContainText('off');
     await page.locator('[data-action=fog]').click();

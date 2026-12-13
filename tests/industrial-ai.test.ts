@@ -385,3 +385,25 @@ test('completed fixed orders do not reserve idle work and a single assisted acti
     assert.deepEqual(i.lines[0], before);
     assert.equal(i.lines.length, 2);
 });
+
+test('national priority changes planner weights but not locked orders or physical capacity', () => {
+    const { w, a, i } = fixture();
+    w.player = a.tag;
+    i.management = 'assisted';
+    w.units.push(formation('AAA', ['infantry']));
+    a.production.push({ id: 1, item: 'artillery', province: 1, progress: 0, cost: 1, days: 50 });
+    assert.ok(queueLine(w, a.tag, 'rifle_1936', 0.1));
+    i.lines[0].locked = true;
+    const demand = industrialDemand(a, w.units);
+    i.productionPriority = 'reinforcement';
+    const reinforcement = planIndustry(w, a, demand);
+    i.productionPriority = 'expansion';
+    const expansion = planIndustry(w, a, demand);
+    assert.notDeepEqual(reinforcement, expansion);
+    assert.ok(expansion.actions.every((x) => x.kind !== 'update' || x.id !== i.lines[0].id));
+    const before = structuredClone(i.lines);
+    assert.equal(applyIndustryPlan(w, reinforcement), false);
+    assert.deepEqual(i.lines, before);
+    assert.equal(applyIndustryPlan(w, expansion), true);
+    assert.deepEqual(i.lines[0], before[0]);
+});

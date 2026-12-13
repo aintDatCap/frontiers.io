@@ -21,7 +21,7 @@ import {
 } from 'three';
 import type { MapMode } from './map';
 import { UnitModelLayer, type Miniature, type ModelView } from './unit-model-layer';
-import { createTerrainMaterial, politicalWeight } from './terrain-material';
+import { ATLAS_BACKGROUND_COLOR, createTerrainMaterial, politicalWeight } from './terrain-material';
 import { mapLod, smoothstep, terrainResolution, type MapLod } from './map-lod';
 import type { Province, World } from './types';
 import type { MapRaster } from './game';
@@ -107,7 +107,7 @@ const naturalColors: Record<Province['terrain'], number> = {
     desert: 0xc3aa77,
     jungle: 0x395e42,
     marsh: 0x71866c,
-    sea: 0x31576a,
+    sea: 0x405966,
 };
 
 /** Continuous physical terrain, with a separate political texture and heightfield. */
@@ -178,7 +178,7 @@ export class TerrainScene {
         this.renderer.domElement.className = 'terrain-canvas';
         this.renderer.domElement.setAttribute('aria-hidden', 'true');
         host.prepend(this.renderer.domElement);
-        this.scene.background = new Color(0x172b3a);
+        this.scene.background = new Color(ATLAS_BACKGROUND_COLOR);
         const provinces = new Map(world.provinces.map((p) => [p.id, p]));
         const at = (x: number, y: number): Province | undefined => {
             if (x < 0 || x > W || y < 0 || y > H) return undefined;

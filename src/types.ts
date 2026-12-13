@@ -36,6 +36,7 @@ export interface ProductionJob {
     days: number;
     province: number;
     reservedPersonnel?: number;
+    deploymentHQ?: number; // optional land command; revalidated at completion
     hullProvince?: number;
     hullProgress?: Record<string, number>; // paid incomplete hull work at this job’s dock
     hullModels?: Record<string, string>;

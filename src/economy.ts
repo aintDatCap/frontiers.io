@@ -36,6 +36,7 @@ import { dailyResearch } from './research-system';
 import { settleIndustryTrade } from './strategy';
 import { advanceNavalJob, navalJobEligible } from './naval-equipment';
 import { ensureCampaign } from './campaign';
+import { assignHQ } from './operations';
 
 type Tech = {
     id: string;
@@ -347,6 +348,54 @@ function eligible(p: Province | undefined, tag: string, b: BuildItem): boolean {
 }
 export const buildPersonnel = (item: BuildItem, reserve = false) =>
     Math.round((item.manpower ?? 0) * (reserve && item.kind === 'land' ? 0.6 : 1));
+/** Shared, non-mutating legal check for previews and real orders. */
+export function buildRestriction(
+    w: World,
+    tag: string,
+    item: string,
+    province: number,
+    reserve = false,
+): string | null {
+    return buildRestrictionAt(
+        w,
+        tag,
+        item,
+        w.provinces.find((p) => p.id === province),
+        reserve,
+    );
+}
+export function buildRestrictionAt(
+    w: World,
+    tag: string,
+    item: string,
+    p: Province | undefined,
+    reserve = false,
+): string | null {
+    const n = w.nations[tag];
+    const b = BUILD_ITEMS.find((x) => x.id === item);
+    if (!n || !b) return 'Unknown formation or project.';
+    if (reserve && (b.kind !== 'land' || n.laws.mobilization === 'mobilized'))
+        return 'Reserve orders require an unmobilized land formation.';
+    if (!eligible(p, tag, b)) {
+        if (!p || p.owner !== tag || p.controller !== tag || p.terrain === 'sea')
+            return 'Select an owned, controlled land province.';
+        if (b.kind === 'naval') return 'Select a naval base with shipbuilding capacity.';
+        if (b.kind === 'air') return 'Select a province with an air base.';
+        return 'This site cannot support further construction of this type.';
+    }
+    if (b.kind === 'naval' && !navalJobEligible(w, n, p!.id, b.brigades ?? []))
+        return 'The shipyard lacks the port size or installed dock capacity for these hulls.';
+    return null;
+}
+export function buildDuration(n: Nation, b: BuildItem): number {
+    const discount =
+        1 -
+        Math.min(
+            0.35,
+            practical(n, b) * 0.015 + (b.building ? 0.025 * level(n, 'construction') : 0),
+        );
+    return Math.max(1, Math.ceil(b.days * discount));
+}
 export function queueProduction(
     w: World,
     tag: string,
@@ -361,15 +410,9 @@ export function queueProduction(
         !n ||
         !b ||
         ![25, 50, 75].includes(priority) ||
-        (reserve && (b.kind !== 'land' || n.laws.mobilization === 'mobilized')) ||
-        !eligible(
-            w.provinces.find((p) => p.id === province),
-            tag,
-            b,
-        )
+        buildRestriction(w, tag, item, province, reserve)
     )
         return false;
-    if (b.kind === 'naval' && !navalJobEligible(w, n, province, b.brigades ?? [])) return false;
     if (b.building === 'ic' && n.industry)
         return queueIndustryProject(w, tag, {
             kind: 'expand',
@@ -378,12 +421,6 @@ export function queueProduction(
             amount: 1,
         });
     const id = 1 + n.production.reduce((max, j) => Math.max(max, j.id), 0);
-    const discount =
-        1 -
-        Math.min(
-            0.35,
-            practical(n, b) * 0.015 + (b.building ? 0.025 * level(n, 'construction') : 0),
-        );
     const job = {
         id,
         priority,
@@ -391,7 +428,7 @@ export function queueProduction(
         province,
         progress: 0,
         cost: b.cost,
-        days: Math.max(1, Math.ceil(b.days * discount)),
+        days: buildDuration(n, b),
         ...(reserve ? { reserve: true } : {}),
     };
     if (!reservePersonnel(n, job, buildPersonnel(b, reserve))) return false;
@@ -407,6 +444,7 @@ export function queueFormationBatch(
     reserve: boolean,
     count: number,
     priority = 50,
+    deploymentHQ: number | null = null,
 ): boolean {
     const n = w.nations[tag],
         b = BUILD_ITEMS.find((x) => x.id === item);
@@ -417,7 +455,13 @@ export function queueFormationBatch(
         count < 1 ||
         count > 100 ||
         n.production.length + count > 10000 ||
-        n.resources.manpower < buildPersonnel(b, reserve) * count
+        n.resources.manpower < buildPersonnel(b, reserve) * count ||
+        (deploymentHQ !== null &&
+            (!['land', 'hq'].includes(b.kind) ||
+                !w.units.some(
+                    (u) =>
+                        u.id === deploymentHQ && u.kind === 'hq' && u.tag === tag && u.strength > 0,
+                )))
     )
         return false;
     const before = n.production.length,
@@ -428,6 +472,8 @@ export function queueFormationBatch(
             n.resources.manpower = people;
             return false;
         }
+    if (deploymentHQ !== null)
+        for (const j of n.production.slice(before)) j.deploymentHQ = deploymentHQ;
     return true;
 }
 function complete(w: World, n: Nation, b: BuildItem, p: Province, j: ProductionJob): void {
@@ -460,6 +506,8 @@ function complete(w: World, n: Nation, b: BuildItem, p: Province, j: ProductionJ
         };
         equipCompletedUnit(u, j);
         w.units.push(u);
+        if (j.deploymentHQ !== undefined && !assignHQ(w, u.id, j.deploymentHQ))
+            note(w, n.tag + ': ' + u.name + ' deployed independently; designated HQ unavailable.');
     }
     const knowledge = ((n as PracticalNation).practical ??= {});
     knowledge[practicalKey(b)] = Math.min(20, practical(n, b) + 1);

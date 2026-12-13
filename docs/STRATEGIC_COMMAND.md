@@ -177,9 +177,9 @@ sums to 100%. Example research/officers/diplomacy/intelligence shares
 approach for civilian supply/investment/training policy and mobilization.
 Avoid layering presets on top of conflicting independent state.
 
-## 7. Production — Needs / Production / Recruitment
+## 7. Production — Lines / Equipment needs
 
-Needs is entry view. By equipment family show gross requirement (existing
+Production lines is the entry view. Equipment needs is a dedicated linked view. By equipment family show gross requirement (existing
 reinforcements, queued formations, upgrades, reserve target), compatible usable
 stock, committed/reserved inventory, expected net output over an explicit
 horizon (30 days default), uncovered need. Distinguish immediate shortage
@@ -204,13 +204,13 @@ Industrial management modes: Manual (no autonomous line edits), Assisted
 (periodic rebalancing of unlocked lines only). Common planner considers
 replacements vs expansion, resources, actual available capacity, forecast
 demand, efficiency, retool cost and minimum commitments. Prioritize existing
-units or expansion via clear choice. No daily churn, no overriding locks or
+units, expansion or stockpiles via the national production priority; Balanced retains the prior weighting. The policy changes planner weights, not the physical reinforcement and equipment distribution rules. No daily churn, no overriding locks or
 explicit orders; explain unachievable goals and leave unspent capacity visible.
 Assisted preview must not mutate world or reserve gear twice; acceptance
 revalidates against current state. Reuse existing AI demand logic where sound,
 replace duplicated logic rather than build another planner.
 
-Recruitment: choose formation/template, count, reserve/active, deployment
+Recruitment lives under Military; construction under Economy. Recruitment: choose formation/template, count, reserve/active, deployment
 location and priority; show manpower, gear, training, docks, availability
 and estimated readiness before confirming. Queue creates real demand and
 reserves personnel once; cancellation releases only unspent reservations.

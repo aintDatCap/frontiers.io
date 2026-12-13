@@ -12,8 +12,7 @@ test('industry line filters, forecasts, civilian priorities and embargo actions'
     await page.locator('#nav [data-value=resources]').click();
     await expect(panel.getByRole('region', { name: 'Economic alerts' })).toBeVisible();
 
-    await page.locator('#nav [data-value=needs]').click();
-    await page.locator('#screen-nav [data-value=production]').click();
+    await page.locator('#nav [data-value=production]').click();
     const lines = panel.locator('[data-line-id]');
     expect(await lines.count()).toBeGreaterThan(0);
     await panel.locator('#industry-line-filter').selectOption('armament');
@@ -31,10 +30,19 @@ test('industry line filters, forecasts, civilian priorities and embargo actions'
     const priorities = await lines.evaluateAll((items) =>
         items.map((item) => Number((item as HTMLElement).dataset.priority)),
     );
-    expect(priorities).toEqual([...priorities].sort((a, b) => b - a));
+    expect(priorities.every(Number.isFinite)).toBe(true);
+    for (const group of await panel.locator('.strategic-sector-group').all()) {
+        const p = await group
+            .locator('[data-line-id]')
+            .evaluateAll((items) =>
+                items.map((item) => Number((item as HTMLElement).dataset.priority)),
+            );
+        expect(p).toEqual([...p].sort((a, b) => b - a));
+    }
 
     const first = lines.first();
     const id = await first.getAttribute('data-line-id');
+    await first.locator('details.production-line-settings > summary').click();
     const cancel = first.getByRole('button', { name: 'Cancel line' });
     await cancel.focus();
     page.once('dialog', (dialog) => dialog.dismiss());
@@ -44,6 +52,7 @@ test('industry line filters, forecasts, civilian priorities and embargo actions'
 
     await page.locator('#nav [data-value=resources]').click();
     await page.locator('#screen-nav [data-value=industry]').click();
+    await panel.locator('details.civilian-priority-advanced > summary').click();
     await panel.locator('#civilian-priority-supply').fill('0.4');
     await panel.locator('#civilian-priority-investment').fill('0.6');
     await panel.locator('#civilian-priority-training').fill('0.8');
@@ -53,6 +62,11 @@ test('industry line filters, forecasts, civilian priorities and embargo actions'
     await expect(panel.locator('#civilian-priority-training')).toHaveValue('0.8');
     await panel.getByRole('button', { name: 'Balanced', exact: true }).click();
     await expect(panel.locator('#civilian-priority-training')).toHaveValue('1');
+    await panel
+        .locator('details')
+        .filter({ has: page.locator('#industry-project-kind') })
+        .locator('summary')
+        .click();
     await panel.locator('#industry-project-kind').selectOption('expand');
     await panel.locator('#industry-project-sector').selectOption('civilian');
     await panel.locator('#industry-project-amount').fill('0.1');
@@ -71,6 +85,7 @@ test('industry line filters, forecasts, civilian priorities and embargo actions'
     await page.locator('#nav [data-value=researchPolicy]').click();
     await page.locator('#screen-nav [data-value=researchPolicy]').click();
     await expect(panel).toContainText('National research strategy');
+    await panel.locator('details.research-policy > summary').click();
     await panel.locator('#research-public-share').fill('100');
     await expect(panel.locator('#research-private-share-preview')).toHaveText('0% private');
     await panel.getByRole('button', { name: 'Apply strategy' }).click();
@@ -82,8 +97,7 @@ test('industry line filters, forecasts, civilian priorities and embargo actions'
     await page.locator('#screen-nav [data-value=researchProjects]').click();
     await expect(panel.locator('[data-research-id]').first()).toBeVisible();
     await page.setViewportSize({ width: 580, height: 800 });
-    await page.locator('#nav [data-value=needs]').click();
-    await page.locator('#screen-nav [data-value=production]').click();
+    await page.locator('#nav [data-value=production]').click();
     await expect(panel.locator('#industry-line-filter')).toBeVisible();
     const sizes = await panel.evaluate((element) => ({
         width: element.clientWidth,

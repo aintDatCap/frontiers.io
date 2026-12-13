@@ -56,6 +56,14 @@ const flow = (opening: number): ResourceFlow => ({
     closing: opening,
     byUse: {},
 });
+export const ECONOMY_LAW_FACTORS: Readonly<Record<string, number>> = {
+    civilian: 0.8,
+    basic: 1,
+    full: 1.12,
+    war: 1.22,
+    total: 1.28,
+};
+
 function flows(n: Nation): Flows {
     return {
         coal: flow(positive(n.resources.coal)),
@@ -102,6 +110,7 @@ function blankIndustry(n: Nation): IndustryState {
         maintenance: [],
         nextId: 1,
         management: n.ai ? 'automatic' : 'assisted',
+        productionPriority: 'balanced',
         tradePolicy: {
             management: n.ai ? 'automatic' : 'manual',
             dailyBudget: 20,
@@ -399,13 +408,6 @@ export function beginIndustryDay(
         state.storage += site.storage * (1 - site.damage) * clamp(ctx.occupation(p).industry);
     }
     const factor = new Map<string, number>();
-    const nationalLaw: Record<string, number> = {
-        civilian: 0.8,
-        basic: 1,
-        full: 1.12,
-        war: 1.22,
-        total: 1.28,
-    };
     for (const n of Object.values(w.nations)) {
         const state = industry(n),
             population = populations.get(n.tag) ?? 0,
@@ -421,7 +423,7 @@ export function beginIndustryDay(
                 ? clamp(state.workforce / eligible) *
                   clamp(state.workforce / Math.max(1, total(state.installed) * 25000))
                 : 0;
-        const law = nationalLaw[n.laws.economy] ?? 1,
+        const law = ECONOMY_LAW_FACTORS[n.laws.economy] ?? 1,
             stability = 0.5 + 0.5 * clamp(1 - n.dissent / 100);
         factor.set(
             n.tag,

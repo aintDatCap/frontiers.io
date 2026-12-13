@@ -1,3 +1,4 @@
+import { formationPreview, newRecruitDraft, recruitSite } from '../src/recruitment-ui';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newWorld, save, load } from '../src/game';
@@ -205,4 +206,31 @@ test('batch recruitment is atomic, reserves exactly and preserves priority', () 
     assert.ok(n.production.every((j) => j.priority === 75 && j.reservedPersonnel === 9000));
     for (const j of [...n.production]) assert.ok(cancelProduction(n, j.id));
     assert.equal(n.resources.manpower, 20000);
+});
+
+test('recruitment preview is pure, site-bound and batch assignment survives a save', () => {
+    const w = fixture(),
+        n = w.nations.GER;
+    n.resources.manpower = 50000;
+    const hq = w.units.find((u) => u.kind === 'hq' && u.tag === 'GER');
+    assert.ok(hq);
+    const draft = { ...newRecruitDraft(), count: '2', reserve: true, province: 0, hq: hq.id };
+    const before = JSON.stringify(w);
+    const preview = formationPreview(w, n, draft, w.provinces[0]);
+    assert.ok(preview && !preview.reason);
+    assert.equal(preview.people, 10800);
+    assert.equal(JSON.stringify(w), before);
+    w.provinces[0].controller = 'POL';
+    assert.ok(formationPreview(w, n, draft, recruitSite(w, n, draft, w.provinces[1]))?.reason);
+    assert.equal(queueFormationBatch(w, 'GER', 'infantry', 0, true, 2, 50, hq.id), false);
+    assert.equal(n.resources.manpower, 50000);
+    w.provinces[0].controller = 'GER';
+    assert.ok(queueFormationBatch(w, 'GER', 'infantry', 0, true, 2, 50, hq.id));
+    assert.equal(n.resources.manpower, 39200);
+    assert.ok(n.production.every((j) => j.deploymentHQ === hq.id));
+    const restored = load(save(w));
+    assert.ok(restored.nations.GER.production.every((j) => j.deploymentHQ === hq.id));
+    assert.ok(cancelProduction(n, n.production[0].id));
+    assert.ok(cancelProduction(n, n.production[0].id));
+    assert.equal(n.resources.manpower, 50000);
 });

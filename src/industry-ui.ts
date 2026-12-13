@@ -34,6 +34,7 @@ import {
     RESERVE_POLICIES,
     INDUSTRIAL_MANAGEMENT,
     PRODUCTION_GOALS,
+    PRODUCTION_PRIORITIES,
     type IndustryProject,
     type Input,
 } from './industry-types';
@@ -94,6 +95,26 @@ const value = (id: string) =>
     document.querySelector<HTMLInputElement | HTMLSelectElement>('#' + id)?.value ?? '';
 const number = (id: string) => (value(id).trim() ? Number(value(id)) : NaN);
 const valid = (x: number) => Number.isFinite(x) && x >= 0;
+const unsettled = 'Not yet settled';
+const humanize = (s: string) => s.replace(/[-_]/g, ' ').replace(/^./, (c) => c.toUpperCase());
+const stat = (label: string, value: string, warning = false) =>
+    '<span class="strategic-stat' +
+    (warning ? ' resource-shortage' : '') +
+    '"><small>' +
+    esc(label) +
+    '</small><b>' +
+    esc(value) +
+    '</b></span>';
+const disclosure = (label: string, content: string, cls = '') =>
+    '<details class="industry-disclosure ' +
+    cls +
+    '"><summary>' +
+    esc(label) +
+    '</summary><div class="industry-disclosure-body">' +
+    content +
+    '</div></details>';
+const signed = (amount: number) => (amount > 0 ? '+' : '') + num(amount);
+
 const unavailable =
     '<p class="muted">Industrial accounts are not initialized for this campaign.</p>';
 
@@ -101,8 +122,18 @@ const tradeProposals = new WeakMap<World, TradeProposal[]>();
 export function resourceLedger(w: World, nation: Nation): string {
     const state = nation.industry;
     if (!state) return unavailable;
-    return (
-        section('Material and energy ledger') +
+    const settled = state.lastDay >= 0;
+    const risks = inputs.filter(
+        (key) => settled && resourceOutlook(nation, key).status === 'unmet',
+    );
+    const depleting = inputs.filter(
+        (key) =>
+            key !== 'energy' &&
+            key !== 'money' &&
+            settled &&
+            resourceOutlook(nation, key).depletion !== null,
+    );
+    const policy =
         '<div class="industry-card"><b>National reserve policy</b><p class="muted">A buffer of expected consumption. Trade protects the buffer; domestic production can draw on it.</p>' +
         RESERVE_POLICIES.map((policy) =>
             btn(
@@ -158,9 +189,23 @@ export function resourceLedger(w: World, nation: Nation): string {
                   )
                   .join('') +
               '</div>'
-            : '') +
-        '<p class="muted">Normalized material units; daily flows reflect the last settled day. Forecast assumes the same net flow; energy is never stockpiled.</p>' +
-        '<div class="resource-columns"><span>Material</span><span>Stock</span><span>Net / day</span><span>Reserve / status</span></div>' +
+            : '');
+    return (
+        section('Material and energy ledger') +
+        '<div class="strategic-overview">' +
+        stat('Current shortages', settled ? String(risks.length) : unsettled, risks.length > 0) +
+        stat(
+            'Depleting stocks',
+            settled ? String(depleting.length) : unsettled,
+            depleting.length > 0,
+        ) +
+        stat(
+            'Reserve policy',
+            humanize(state.reservePolicy) + ' · ' + RESERVE_DAYS[state.reservePolicy] + ' days',
+        ) +
+        '</div>' +
+        '<p class="muted">Normalized units. Net/day is forecast using gross demand; expand for actual settled flows. Energy is never stockpiled.</p>' +
+        '<div class="resource-columns strategic-resource-grid"><span>Resource</span><span>Stock</span><span>Forecast net/day</span><span>Depletion / status</span><span>Autonomy</span><span>Reserve target</span></div>' +
         inputs
             .map((key) => {
                 const flow = state.flows[key];
@@ -170,12 +215,41 @@ export function resourceLedger(w: World, nation: Nation): string {
                 const unmet = Math.max(0, flow.demand - flow.used);
                 const outlook = resourceOutlook(nation, key);
                 const days = outlook.depletion;
-                const duration = days === null ? '—' : num(days) + ' days';
+                const reserveApplicable = key !== 'energy' && key !== 'money';
+                const duration = !settled
+                    ? unsettled
+                    : !reserveApplicable
+                      ? unmet > 0
+                          ? 'Unmet demand'
+                          : 'Not applicable'
+                      : days !== null
+                        ? num(days) + ' days'
+                        : outlook.gross === 0
+                          ? 'No demand'
+                          : 'Stable';
+                const autonomy = !reserveApplicable
+                    ? '—'
+                    : !settled
+                      ? unsettled
+                      : outlook.autonomy === null
+                        ? 'No demand'
+                        : num(outlook.autonomy) + ' days';
+                const target = !reserveApplicable
+                    ? '—'
+                    : !settled
+                      ? unsettled
+                      : num(outlook.target) + (outlook.storageLimited ? ' · limited' : '');
                 const stock =
                     key === 'energy'
                         ? 'Daily flow only'
-                        : formatCompact(nation.resources[key]) + ' units stored';
-                return `<details class="industry-card resource-row" data-material="${key}"><summary><b>${resourceIcon(key)} ${names[key]}</b><span>${esc(stock)}</span><span class="${balance < 0 ? 'resource-shortage' : ''}">${balance >= 0 ? '+' : ''}${num(balance)}/d</span><span class="${unmet > 0 ? 'resource-shortage' : ''}">${duration}${unmet > 0 ? ' · SHORTAGE' : ''}</span></summary>
+                        : formatCompact(nation.resources[key]) +
+                          (key === 'money' ? ' funds' : ' units stored');
+                return `<details class="industry-card resource-row" data-material="${key}"><summary class="strategic-resource-grid"><b>${resourceIcon(key)} ${names[key]}</b><span data-label="Stock">${esc(stock)}</span><span data-label="Forecast net/day" class="${settled && outlook.net < 0 ? 'resource-shortage' : ''}">${settled ? signed(outlook.net) + '/d' : unsettled}</span><span data-label="Depletion / status" class="${settled && (unmet > 0 || outlook.net < 0) ? 'resource-shortage' : ''}">${esc(duration)}${settled && unmet > 0 && reserveApplicable ? ' · SHORTAGE' : ''}</span><span data-label="Autonomy">${esc(autonomy)}</span><span data-label="Reserve target">${esc(target)}</span></summary>
+        ${key !== 'energy' ? row('Exact balance', num(nation.resources[key]) + (key === 'money' ? ' funds' : ' units')) : ''}
+        ${settled ? row('Actual settled net/day', signed(balance)) : '<p class="muted">No daily industrial settlement yet.</p>'}
+        ${
+            settled
+                ? `
         ${row('Domestic extraction / production', num(flow.extraction) + ' / ' + num(flow.produced) + '/d')}
         ${row('Imports / exports', num(flow.imports) + ' / ' + num(flow.exports) + '/d')}
         ${row('Used / demanded', num(flow.used) + ' / ' + num(flow.demand) + '/d')}
@@ -184,10 +258,19 @@ export function resourceLedger(w: World, nation: Nation): string {
         ${Object.entries(flow.byUse)
             .map(([k, v]) => row(k, num(v) + '/d'))
             .join('')}
-        ${key !== 'energy' && key !== 'money' ? btn('Review suppliers', 'industryPreviewImports', key) + row('Autonomy without inflows', outlook.autonomy === null ? 'No demand' : num(outlook.autonomy) + ' days') + row('Strategic reserve target', num(outlook.target) + ' units' + (outlook.storageLimited ? ' · storage limited' : '')) + (outlook.target > outlook.stock && outlook.net <= 0 ? '<p class="muted">Target is not currently accumulating; increase available supply or reduce demand.</p>' : '') : ''}
+        ${reserveApplicable ? row('Autonomy without inflows', outlook.autonomy === null ? 'No demand' : num(outlook.autonomy) + ' days') + row('Strategic reserve target', num(outlook.target) + ' units' + (outlook.storageLimited ? ' · storage limited' : '')) + (outlook.target > outlook.stock && outlook.net <= 0 ? '<p class="muted">Target is not currently accumulating; increase available supply or reduce demand.</p>' : '') : ''}
+        `
+                : ''
+        }
+        ${reserveApplicable ? btn('Review suppliers', 'industryPreviewImports', key) : ''}
       </details>`;
             })
-            .join('')
+            .join('') +
+        ((tradeProposals.get(w) ?? []).length
+            ? '<details open class="industry-disclosure resource-policy"><summary>Reserve and import policy</summary><div class="industry-disclosure-body">' +
+              policy +
+              '</div></details>'
+            : disclosure('Reserve and import policy', policy, 'resource-policy'))
     );
 }
 
@@ -226,19 +309,33 @@ export function industryPanel(w: World, nation: Nation, province: Province | und
         province.terrain !== 'sea'
             ? province
             : undefined;
+    const settled = state.lastDay >= 0;
     return (
         section('Industrial capacity · work/day') +
-        '<p class="muted">Installed / effective / used / idle. Totals reflect actual controlled capacity and the last settlement.</p>' +
-        SECTORS.map(
-            (s) =>
-                `<div class="industry-card"><b class="illustrated-heading">${industryIcon(s)} ${s}</b><div class="capacity-meter" role="meter" aria-label="${s} capacity used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(100 * Math.min(1, state.used[s] / Math.max(0.01, state.installed[s])))}"><span style="width:${100 * Math.min(1, state.used[s] / Math.max(0.01, state.installed[s]))}%"></span></div>${row('Installed / effective', num(state.installed[s]) + ' / ' + num(state.effective[s]))}${row('Used / idle', num(state.used[s]) + ' / ' + num(Math.max(0, state.effective[s] - state.used[s])))}${row('Capacity unavailable', num(Math.max(0, state.installed[s] - state.effective[s])))}</div>`,
-        ).join('') +
+        '<p class="muted">Compare installed and effective capacity. Used and idle reflect the last settlement.</p>' +
+        '<div class="industry-sector-table"><div class="industry-sector-grid strategic-grid-header"><span>Sector</span><span>Installed</span><span>Effective</span><span>Used</span><span>Idle</span><span>Unavailable</span></div>' +
+        SECTORS.map((sector) => {
+            const installed = state.installed[sector];
+            const effective = state.effective[sector];
+            const used = state.used[sector];
+            const pct = Math.round(100 * Math.min(1, used / Math.max(0.01, installed)));
+            return `<div class="industry-sector-grid"><b class="illustrated-heading">${industryIcon(sector)} ${humanize(sector)}</b>
+                ${stat('Installed', num(installed))}${stat('Effective', num(effective))}
+                ${stat('Used', settled ? num(used) : unsettled)}
+                ${stat('Idle', settled ? num(Math.max(0, effective - used)) : unsettled)}
+                ${stat('Unavailable', num(Math.max(0, installed - effective)))}
+                ${settled ? `<div class="capacity-meter" role="meter" aria-label="${sector} installed capacity used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div>` : ''}
+            </div>`;
+        }).join('') +
+        '</div>' +
         section('Civilian economy') +
         row('Workforce', num(state.workforce) + ' people') +
         row('Skilled workforce', num(state.skilled) + ' people') +
         row(
             'Civilian goods supplied / required',
-            num(state.civilianFulfilled) + ' / ' + num(state.civilianDemand) + '/d',
+            settled
+                ? num(state.civilianFulfilled) + ' / ' + num(state.civilianDemand) + '/d'
+                : unsettled,
         ) +
         row('Storage capacity', num(state.storage) + ' units') +
         btn('Civilian and mobilization laws', 'tab', 'politics') +
@@ -269,11 +366,21 @@ export function industryPanel(w: World, nation: Nation, province: Province | und
             .join('') +
         (!state.projects.length ? '<p class="muted">No industrial projects.</p>' : '') +
         (site
-            ? `<div class="industry-card"><b>Invest in ${esc(site.name)}</b>${field('Project', '<select id="industry-project-kind">' + projectKinds.map((k) => opt(k)).join('') + '</select>')}${field('Destination sector (expand / retool)', '<select id="industry-project-sector">' + SECTORS.map((s) => opt(s)).join('') + '</select>')}${field('Origin sector (retool only)', '<select id="industry-project-origin">' + SECTORS.map((s) => opt(s)).join('') + '</select>')}${field('Material (extraction only)', '<select id="industry-project-material">' + MATERIALS.map((m) => opt(m, names[m])).join('') + '</select>')}${field('Amount (capacity units)', quantity('industry-project-amount', 1, 0.1, 0.1))}${btn('Queue investment', 'industryQueueProject', site.id)}</div>`
+            ? `<details class="industry-card industry-disclosure"><summary>Invest in ${esc(site.name)}</summary><div class="industry-disclosure-body">${field('Project', '<select id="industry-project-kind">' + projectKinds.map((k) => opt(k)).join('') + '</select>')}${field('Destination sector (expand / retool)', '<select id="industry-project-sector">' + SECTORS.map((s) => opt(s)).join('') + '</select>')}${field('Origin sector (retool only)', '<select id="industry-project-origin">' + SECTORS.map((s) => opt(s)).join('') + '</select>')}${field('Material (extraction only)', '<select id="industry-project-material">' + MATERIALS.map((m) => opt(m, names[m])).join('') + '</select>')}${field('Amount (capacity units)', quantity('industry-project-amount', 1, 0.1, 0.1))}${btn('Queue investment', 'industryQueueProject', site.id)}</div></details>`
             : '<p class="muted">Select an owned and controlled land province to invest.</p>')
     );
 }
 
+function productionPriorities(nation: Nation): string {
+    const current = nation.industry?.productionPriority ?? 'balanced';
+    return (
+        '<div class="production-priorities"><b>National production priority</b><div class="row-actions">' +
+        PRODUCTION_PRIORITIES.map((p) =>
+            btn(humanize(p) + (p === current ? ' ✓' : ''), 'industryPriority', p, p === current),
+        ).join(' ') +
+        '</div><small>Weights assisted proposals and automatic allocations toward existing forces, recruitment or reserve targets. Manual orders and locked lines are unchanged.</small></div>'
+    );
+}
 export function productionLines(nation: Nation): string {
     const state = nation.industry;
     if (!state) return unavailable;
@@ -290,9 +397,8 @@ export function productionLines(nation: Nation): string {
             .filter((m) => !sector || m.sector === sector)
             .map((m) => opt(m.id, m.name + ' · ' + m.sector, m.id === selected))
             .join('');
-    return (
-        section('Equipment production lines') +
-        '<p class="muted">Assignments in work/day; output in equipment items/day. Choose a strategic goal or an exact order; demand and reserve goals track national requirements.</p>' +
+    const settled = state.lastDay >= 0;
+    const settings =
         '<div class="industry-card"><b>Production management</b><p class="muted">Manual: your orders only. Assisted: review suggestions. Automatic: delegate unlocked lines.</p>' +
         INDUSTRIAL_MANAGEMENT.map((mode) =>
             btn(
@@ -303,19 +409,39 @@ export function productionLines(nation: Nation): string {
             ),
         ).join(' ') +
         '</div>' +
-        `<div class="industry-card production-create">${field('Equipment model', '<select id="industry-line-model">' + options() + '</select>')}${field('Assigned work/day', quantity('industry-line-capacity', 1, 0.1, 0.1))}${field('Goal', choice('industry-line-goal', PRODUCTION_GOALS, 'meet-demand'))}${field('Fixed order quantity (items)', quantity('industry-line-target', '', 1))}${btn('Queue production line', 'industryQueueLine', '', models.length === 0)}</div>` +
-        (state.lines
-            .map((l) => {
-                const m = state.models[l.model];
-                const remaining = l.target === null ? null : Math.max(0, l.target - l.produced);
-                const eta =
-                    remaining === null || l.output <= 0
-                        ? '—'
-                        : num(remaining / l.output) + ' days at last output';
-                return `<div class="industry-card" data-line-id="${l.id}"><b class="illustrated-heading">${equipmentIcon(m?.family ?? l.model)} ${esc(m?.name ?? l.model)}</b>
-        ${row('Sector / status', (m?.sector ?? 'Unknown') + ' / ' + (l.paused ? 'Paused' : l.bottleneck || 'Active'))}
-        ${row('Efficiency / experience', num(l.efficiency * 100) + '% / ' + num(l.experience * 100) + '%')}
-        ${row('Retool remaining', num(l.retool))}${row('Actual output', num(l.output) + ' items/day')}${m ? row('Nominal output (before constraints)', num((l.capacity * l.efficiency) / m.work) + ' items/day') : ''}
+        `<div class="industry-card production-create">${field('Equipment model', '<select id="industry-line-model">' + options() + '</select>')}${field('Assigned work/day', quantity('industry-line-capacity', 1, 0.1, 0.1))}${field('Goal', choice('industry-line-goal', PRODUCTION_GOALS, 'meet-demand'))}${field('Fixed order quantity (items)', quantity('industry-line-target', '', 1))}${btn('Queue production line', 'industryQueueLine', '', models.length === 0)}</div>`;
+    const lineRow = (l: (typeof state.lines)[number]) => {
+        const m = state.models[l.model];
+        const remaining = l.target === null ? null : Math.max(0, l.target - l.produced);
+        const eta = !settled
+            ? unsettled
+            : remaining === null || l.output <= 0
+              ? '—'
+              : num(remaining / l.output) + ' days at last output';
+        const status = l.paused
+            ? 'Paused'
+            : l.retool > 0
+              ? 'Retooling'
+              : l.capacity <= 0
+                ? 'No assigned work'
+                : l.target !== null && remaining === 0
+                  ? 'Target reached'
+                  : !settled
+                    ? unsettled
+                    : l.bottleneck || (l.output > 0 ? 'Producing' : 'No items completed last day');
+        const priorityLabel = l.priority < 38 ? 'Low' : l.priority > 62 ? 'High' : 'Normal';
+        return `<article class="industry-card strategic-production-row" data-line-id="${l.id}">
+        <div class="strategic-line-overview">
+            <div class="strategic-line-identity"><b class="illustrated-heading">${equipmentIcon(m?.family ?? l.model)} ${esc(m?.name ?? 'Unavailable model')}</b><small>${esc(humanize(l.goal))} · ${priorityLabel} priority · ${l.locked ? 'Locked' : 'Unlocked'}</small><span class="strategic-line-status">${esc(status)}</span></div>
+            <div class="strategic-line-capacity">${stat('Assigned work/day', num(l.capacity))}<div class="strategic-line-actions">${btn('− 0.1', 'industryCapacityDown', l.id, l.capacity <= 0)}${btn('+ 0.1', 'industryCapacityUp', l.id, !m || Math.round((l.capacity + 0.1) * 10) / 10 > Math.max(state.installed[m.sector], state.effective[m.sector]))}</div></div>
+            ${stat('Items/day · last', settled ? num(l.output) : unsettled)}
+            ${stat('Efficiency', num(l.efficiency * 100) + '%')}
+            <div class="strategic-line-actions">${btn(l.paused ? 'Resume' : 'Pause', 'industryPauseLine', l.id)}${btn(l.locked ? 'Unlock' : 'Lock', 'industryLockLine', l.id)}</div>
+        </div>
+        <details class="industry-disclosure production-line-settings"><summary>Details and line settings</summary><div class="industry-disclosure-body">
+        ${row('Experience', num(l.experience * 100) + '%')}
+        ${row('Retool remaining', num(l.retool) + ' work')}
+        ${m ? row('Nominal output (before constraints)', num((l.capacity * l.efficiency) / m.work) + ' items/day') : ''}
         ${row('Produced', num(l.produced) + ' items')}${row('Quantity forecast', eta)}
         ${
             m
@@ -328,7 +454,6 @@ export function productionLines(nation: Nation): string {
                 : ''
         }
         ${field('Assigned work/day', quantity('line-capacity-' + l.id, l.capacity, 0, 0.1))}
-        ${btn('− 0.1 work/day', 'industryCapacityDown', l.id)}${btn('+ 0.1 work/day', 'industryCapacityUp', l.id)}
         ${field(
             'Priority',
             '<select id="line-priority-' +
@@ -352,13 +477,43 @@ export function productionLines(nation: Nation): string {
         ${field('Goal', choice('line-goal-' + l.id, PRODUCTION_GOALS, l.goal))}
         ${field('Fixed order quantity (total items)', quantity('line-target-' + l.id, l.target ?? '', 1))}
         ${btn('Apply line settings', 'industryUpdateLine', l.id)}
-        ${btn(l.paused ? 'Resume' : 'Pause', 'industryPauseLine', l.id)}
-        ${btn(l.locked ? 'Unlock' : 'Lock', 'industryLockLine', l.id)}
         ${field('Switch model', '<select id="line-switch-' + l.id + '">' + options(l.model, m?.sector) + '</select>')}
         ${btn('Switch model', 'industrySwitchLine', l.id)}${btn('Cancel line', 'industryCancelLine', l.id)}
-      </div>`;
-            })
-            .join('') || '<p class="muted">No production lines.</p>')
+        <p class="muted">Increasing assignment dilutes efficiency; switching models incurs retool work and efficiency loss. Cancelled unfinished work is not refunded.</p>
+        </div></details></article>`;
+    };
+    return (
+        productionPriorities(nation) +
+        section('Equipment production lines') +
+        '<p class="muted">Assignments in work/day; equipment items/day are from the last settlement. Actual capacity use is measured by sector and model, not stored individually for each line.</p>' +
+        (state.lines.length
+            ? SECTORS.map((sector) => {
+                  const lines = state.lines.filter((l) => state.models[l.model]?.sector === sector);
+                  if (!lines.length) return '';
+                  const assigned = lines.reduce((sum, l) => sum + (l.paused ? 0 : l.capacity), 0);
+                  return (
+                      '<section class="strategic-sector-group"><header class="strategic-group-header"><h3>' +
+                      industryIcon(sector) +
+                      ' ' +
+                      humanize(sector) +
+                      '</h3>' +
+                      stat('Assigned (unpaused)', num(assigned) + ' work/day') +
+                      stat('Effective', num(state.effective[sector]) + ' work/day') +
+                      stat(
+                          'Used last day · all sector work',
+                          settled ? num(state.used[sector]) + ' work/day' : unsettled,
+                      ) +
+                      '</header>' +
+                      lines.map(lineRow).join('') +
+                      '</section>'
+                  );
+              }).join('') +
+              state.lines
+                  .filter((l) => !state.models[l.model])
+                  .map(lineRow)
+                  .join('')
+            : '<p class="muted">No production lines. Queue a line below.</p>') +
+        disclosure('Queue production line and management', settings, 'production-policy')
     );
 }
 
@@ -371,9 +526,8 @@ export function needsPanel(w: World, nation: Nation): string {
     );
     const management = nation.industry?.management;
     const proposal = industryProposals.get(w);
-    return (
-        section('National equipment needs') +
-        '<p class="muted">Replacement, training, stock and constrained 30-day output share the production planner’s demand calculation.</p>' +
+    const planning =
+        productionPriorities(nation) +
         '<div class="industry-card"><b>Production planning</b><p class="muted">Preview changes without assigning capacity. Locked lines are preserved. Apply only if the proposal is still current.</p>' +
         INDUSTRIAL_MANAGEMENT.map((mode) =>
             btn(
@@ -413,18 +567,49 @@ export function needsPanel(w: World, nation: Nation): string {
                   management === 'manual' || !proposal.actions.length,
               )
             : '') +
-        '</div>' +
-        '<div class="card-grid">' +
+        '</div>';
+    return (
+        section('National equipment needs') +
+        '<p class="muted">Replacement, training, stock and constrained 30-day output share the production planner’s demand calculation.</p>' +
+        '<div class="strategic-overview">' +
+        stat('Families short now', String(Object.values(d.immediate).filter((v) => v > 0).length)) +
+        stat(
+            'Families short in ' + d.horizon + ' days',
+            String(Object.values(d.deficits).filter((v) => v > 0).length),
+        ) +
+        '</div><div class="needs-list">' +
         Object.keys(d.deficits)
-            .sort()
+            .sort(
+                (a, b) =>
+                    Number((d.immediate[b] ?? 0) > 0) - Number((d.immediate[a] ?? 0) > 0) ||
+                    Number((d.deficits[b] ?? 0) > 0) - Number((d.deficits[a] ?? 0) > 0) ||
+                    a.localeCompare(b),
+            )
             .map((family) => {
                 const deficit = d.deficits[family] ?? 0;
                 return (
-                    '<div class="industry-card"><b class="illustrated-heading">' +
+                    '<details class="industry-card strategic-need-row"><summary class="strategic-need-grid"><b class="illustrated-heading">' +
                     equipmentIcon(family) +
                     ' ' +
-                    esc(family) +
+                    esc(humanize(family)) +
                     '</b>' +
+                    stat('Warehouse stock', num(d.stock[family] ?? 0)) +
+                    stat(
+                        'Immediate deficit',
+                        num(d.immediate[family] ?? 0),
+                        (d.immediate[family] ?? 0) > 0,
+                    ) +
+                    stat('Forecast in ' + d.horizon + ' days', num(d.forecast[family] ?? 0)) +
+                    stat(
+                        deficit > 0
+                            ? 'Projected deficit'
+                            : deficit < 0
+                              ? 'Projected surplus'
+                              : 'Projected balance',
+                        num(Math.abs(deficit)),
+                        deficit > 0,
+                    ) +
+                    '</summary><div class="industry-disclosure-body">' +
                     row('Replacement needs', num(d.replacements[family] ?? 0)) +
                     row('Training needs remaining', num(d.training[family] ?? 0)) +
                     row('Reserved for formations', num(d.committed[family] ?? 0)) +
@@ -433,14 +618,23 @@ export function needsPanel(w: World, nation: Nation): string {
                     row('Target incl. reserve', num(d.targets[family] ?? 0)) +
                     row('Forecast in ' + d.horizon + ' days', num(d.forecast[family] ?? 0)) +
                     row(
-                        deficit > 0 ? 'Projected deficit' : 'Projected surplus',
+                        deficit > 0
+                            ? 'Projected deficit'
+                            : deficit < 0
+                              ? 'Projected surplus'
+                              : 'Projected balance',
                         num(Math.abs(deficit)),
                     ) +
-                    '</div>'
+                    '</div></details>'
                 );
             })
             .join('') +
         '</div>' +
+        (proposal
+            ? '<details open class="industry-disclosure needs-policy"><summary>Production planning and management</summary><div class="industry-disclosure-body">' +
+              planning +
+              '</div></details>'
+            : disclosure('Production planning and management', planning, 'needs-policy')) +
         btn('Manage production', 'tab', 'production') +
         btn('Recruit formations', 'tab', 'recruitment')
     );
@@ -537,6 +731,13 @@ export function handleIndustryAction(w: World, key: string, val: string): string
             return ok
                 ? 'Production plan applied.'
                 : 'Plan changed or no longer valid. Preview again.';
+        }
+        case 'industryPriority': {
+            const priority = PRODUCTION_PRIORITIES.find((p) => p === val);
+            if (!priority) return 'Invalid production priority.';
+            state.productionPriority = priority;
+            industryProposals.delete(w);
+            return 'National production priority updated.';
         }
         case 'industryManagement': {
             const mode = INDUSTRIAL_MANAGEMENT.find((m) => m === val);
@@ -699,17 +900,16 @@ export function researchPanel(
                     : p.kind === 'technology'
                       ? (researchCatalog().find((t) => t.id === p.technology)?.name ?? p.technology)
                       : p.model.name;
-            return `<div class="industry-card" data-research-id="${p.id}"><b>${esc(title)}</b>
-      ${row('Work last day (public / private)', num(p.publicWork) + ' / ' + num(p.privateWork))}
-      ${row('Phase / status', p.phase + ' / ' + (p.paused ? 'Paused' : p.bottleneck || 'Active'))}
+            return `<article class="industry-card strategic-research-row" data-research-id="${p.id}"><div class="strategic-research-overview"><b>${esc(title)}</b>${stat('Phase', humanize(p.phase))}${stat('Status', p.paused ? 'Paused' : p.bottleneck || (s.lastDay < 0 ? unsettled : 'Active'))}${stat('Work/day', s.lastDay < 0 ? unsettled : num(p.lastWork))}</div>
+      ${row('Work last day (public / private)', s.lastDay < 0 ? unsettled : num(p.publicWork) + ' / ' + num(p.privateWork))}
       <progress class="research-progress" aria-label="Phase progress" value="${p.progress}" max="${phaseRequirements(p).work}"></progress>${row('Progress / phase work', num(p.progress) + ' / ' + num(phaseRequirements(p).work))}
-      ${row('Last work / estimated phase days', num(p.lastWork) + ' / ' + (p.lastWork > 0 ? num(Math.ceil((phaseRequirements(p).work - p.progress) / p.lastWork)) : 'Blocked'))}
+      ${row('Estimated phase days', s.lastDay < 0 ? unsettled : p.lastWork > 0 ? num(Math.ceil((phaseRequirements(p).work - p.progress) / p.lastWork)) : 'No recent work')}
       <details class="research-settings"><summary>Advanced project settings</summary>
       ${field('Priority (0–10)', quantity('research-priority-' + p.id, p.priority, 0, 0.1))}
       ${btn('Apply research settings', 'researchSystemConfigure', p.id)}</details>
       ${btn(p.paused ? 'Resume' : 'Pause', 'researchSystemPause', p.id)}
       ${btn('Cancel research project', 'researchSystemCancel', p.id)}
-    </div>`;
+    </article>`;
         })
         .join('');
     const models = Object.values(nation.industry?.models ?? {});
@@ -721,19 +921,49 @@ export function researchPanel(
     const available = researchCatalog();
     const summary =
         section('Science and industrial R&D') +
-        `<div class="metrics"><div><small>Research capacity</small><b>${num(s.capacity)}</b><small>work/day</small></div><div><small>Allocated work</small><b>${num(s.publicWork + s.privateWork)}</b></div><div><small>Active projects</small><b>${s.projects.length}</b><small>${s.projects.filter((p) => p.bottleneck && !p.paused).length} constrained</small></div></div>`;
+        `<div class="metrics"><div><small>Research capacity</small><b>${s.lastDay < 0 ? unsettled : num(s.capacity)}</b><small>work/day</small></div><div><small>Allocated work · last day</small><b>${s.lastDay < 0 ? unsettled : num(s.publicWork + s.privateWork)}</b></div><div><small>Active projects</small><b>${s.projects.length}</b><small>${s.projects.filter((p) => p.bottleneck && !p.paused).length} constrained</small></div></div>`;
     if (view === 'researchProjects')
         return (
             summary +
             section('Active research projects') +
-            '<div class="card-grid">' +
+            '<div class="strategic-research-list">' +
             (projects || '<p class="muted">No active science or industrial projects.</p>') +
             '</div>'
         );
     if (view === 'researchPolicy')
         return (
             summary +
-            '<div class="industry-card research-policy"><h3>National research strategy</h3><p class="muted">One shared scientific programme. Public and private institutions can contribute to every research phase; changing the split preserves progress.</p>' +
+            section('Strategic goals') +
+            (s.goals
+                .map(
+                    (g) =>
+                        row(
+                            researchCatalog().find((t) => t.id === g.id)?.name ??
+                                nation.industry?.models[g.id]?.name ??
+                                g.id.replace('science:', 'Science: '),
+                            'Level ' + g.target,
+                        ) +
+                        '<p class="muted">Remaining path: ' +
+                        esc(
+                            (researchGoalPath(nation, g.id) ?? [])
+                                .map(
+                                    (id) =>
+                                        researchCatalog().find((t) => t.id === id)?.name ??
+                                        nation.industry?.models[id]?.name ??
+                                        id.replace('science:', 'Science: '),
+                                )
+                                .join(' → '),
+                        ) +
+                        '</p>',
+                )
+                .join('') ||
+                '<p class="muted">No explicit goals. Choose a technology to establish one.</p>') +
+            btn('Choose research goal', 'tab', 'technology') +
+            section('Active research projects') +
+            '<div class="strategic-research-list">' +
+            (projects || '<p class="muted">No active science or industrial projects.</p>') +
+            '</div>' +
+            '<details class="industry-card research-policy industry-disclosure"><summary>National research strategy and ownership policy</summary><div class="industry-disclosure-body"><p class="muted">One shared scientific programme. Public and private institutions can contribute to every research phase; changing the split preserves progress.</p>' +
             field(
                 'Public share (%)',
                 '<input id="research-public-share" type="number" min="0" max="100" step="5" value="' +
@@ -765,13 +995,16 @@ export function researchPanel(
                 s.automation ? 'Pause automatic planning' : 'Enable automatic planning',
                 'researchSystemAutomation',
             ) +
-            row('Budget / spent last day', num(s.budget) + ' / ' + num(s.spent)) +
+            row(
+                'Budget / spent last day',
+                s.lastDay < 0 ? unsettled : num(s.budget) + ' / ' + num(s.spent),
+            ) +
             row(
                 'Work last day (public / private)',
-                num(s.publicWork) + ' / ' + num(s.privateWork),
+                s.lastDay < 0 ? unsettled : num(s.publicWork) + ' / ' + num(s.privateWork),
             ) +
-            '</div>' +
-            section('Research priorities') +
+            '</div></details>' +
+            '<details class="industry-disclosure"><summary>Research domain priorities</summary><div class="industry-disclosure-body">' +
             '<div class="card-grid">' +
             RESEARCH_DOMAINS.map(
                 (d) =>
@@ -791,33 +1024,7 @@ export function researchPanel(
                     btn('Apply priority', 'researchSystemPriority', d) +
                     '</div>',
             ).join('') +
-            '</div>' +
-            section('Strategic goals') +
-            (s.goals
-                .map(
-                    (g) =>
-                        row(
-                            researchCatalog().find((t) => t.id === g.id)?.name ??
-                                nation.industry?.models[g.id]?.name ??
-                                g.id.replace('science:', 'Science: '),
-                            'Level ' + g.target,
-                        ) +
-                        '<p class="muted">Remaining path: ' +
-                        esc(
-                            (researchGoalPath(nation, g.id) ?? [])
-                                .map(
-                                    (id) =>
-                                        researchCatalog().find((t) => t.id === id)?.name ??
-                                        nation.industry?.models[id]?.name ??
-                                        id.replace('science:', 'Science: '),
-                                )
-                                .join(' → '),
-                        ) +
-                        '</p>',
-                )
-                .join('') ||
-                '<p class="muted">No explicit goals. Choose a technology to establish one.</p>') +
-            btn('Choose research goal', 'tab', 'technology') +
+            '</div></div></details>' +
             section('Scientific knowledge') +
             DISCIPLINES.map(
                 (d) =>
@@ -865,7 +1072,12 @@ export function researchPanel(
                     )
                     .join(''))
         );
-    return summary + technologyGraph(nation, available, selectedTech);
+    return (
+        '<section class="strategic-technology-graph">' +
+        technologyGraph(nation, available, selectedTech) +
+        '</section>' +
+        summary
+    );
 }
 
 export function modelComparison(n: Nation, selected = '', other = ''): string {

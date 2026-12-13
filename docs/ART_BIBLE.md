@@ -15,20 +15,23 @@ or fake physical materials that reduce readability. Keep the existing
 miniatures' stylized proportions, animation quality and national identity.
 Do not use screenshots or artwork ripped from commercial games.
 
-## Shared tokens
+## Shared tokens — Strategic Atlas
 
-| Role                     | Starting color |
-| ------------------------ | -------------- |
-| Coal background          | #1E2527        |
-| Steel surface            | #303A3C        |
-| Military olive selection | #59644E        |
-| Brass accent             | #B8A174        |
-| Ivory primary text       | #DED7C5        |
-| Metal muted text         | #8F9B9D        |
-| Positive                 | #80B995        |
-| Warning                  | #D8AD60        |
-| Critical                 | #D87970        |
-| Information              | #83B2D0        |
+| Role                   | Starting color |
+| ---------------------- | -------------- |
+| Graphite background    | #181D24        |
+| Gunmetal surface       | #252D37        |
+| Slate elevated surface | #343F4C        |
+| Military olive         | #85916B        |
+| Brass accent           | #C5A46D        |
+| Ivory primary text     | #EEE8DA        |
+| Metal muted text       | #B7C0C8        |
+| Steel blue             | #7D9FB9        |
+| Muted crimson          | #CB6965        |
+| Positive text          | #B0C49A        |
+| Warning text           | #E2BF86        |
+| Critical text          | #F0A19D        |
+| Information text       | #AEC9DE        |
 
 Tune contrast by actual adjacent surfaces (normal text at least 4.5:1,
 meaningful controls 3:1). Semantic colors always paired with text/icon/status.

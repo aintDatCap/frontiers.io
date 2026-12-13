@@ -8,6 +8,7 @@ import { ensureStrategy } from './strategy';
 import { ensurePlans, visibleProvinceIds } from './plans';
 import { MAP_WIDTH as W, MAP_HEIGHT as H, mapX, mapY, rasterColumn } from './map-raster';
 import { TerrainScene, cameraTilt, projectSurfaceY, unprojectSurfaceY } from './terrain-scene';
+import { ATLAS_BACKGROUND_COLOR, ATLAS_SEA_COLOR, atlasPoliticalColor } from './terrain-material';
 import { MapBorders, MAX_MAP_ZOOM, simplifyBorder, type BorderPath } from './map-borders';
 import { mapLod, provinceOpacity, smoothstep } from './map-lod';
 import { MapDiagnostics } from './map-diagnostics';
@@ -49,7 +50,7 @@ export type MapMode =
     | 'victory'
     | 'weather';
 const terrain: Record<string, number> = {
-    sea: 0x274556,
+    sea: ATLAS_SEA_COLOR,
     plains: 0x87916c,
     forest: 0x4b6a51,
     mountain: 0x918b7c,
@@ -150,7 +151,7 @@ export class WarMap {
         await this.app.init({
             resizeTo: host,
             autoStart: false,
-            background: 0x172b3a,
+            background: ATLAS_BACKGROUND_COLOR,
             backgroundAlpha: 0,
             antialias: true,
             resolution: Math.min(devicePixelRatio, 2),
@@ -876,7 +877,7 @@ export class WarMap {
                         : 0x777e81;
             }
             default:
-                return this.world.nations[p.controller]?.color ?? 0x777777;
+                return atlasPoliticalColor(this.world.nations[p.controller]?.color ?? 0x777777);
         }
     }
     redraw() {

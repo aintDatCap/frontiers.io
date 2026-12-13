@@ -311,8 +311,34 @@ export function planIndustry(
                 const supplied = (d.stock[id] ?? 0) + (fixedOutput[id] ?? 0);
                 const need = Math.max(0, d.targets[id] - supplied);
                 const replacement = Math.max(0, (d.replacements[id] ?? 0) - supplied);
+                const training =
+                    Math.max(
+                        0,
+                        (d.replacements[id] ?? 0) +
+                            (d.training[id] ?? 0) +
+                            (d.planned[id] ?? 0) -
+                            supplied,
+                    ) - replacement;
+                const reserve = Math.max(0, need - replacement - training);
+                const strategy = i.productionPriority ?? 'balanced';
+                const weight =
+                    strategy === 'reinforcement'
+                        ? need + 7 * replacement
+                        : strategy === 'expansion'
+                          ? need + 7 * training
+                          : strategy === 'stockpile'
+                            ? need + 7 * reserve
+                            : need + 2 * replacement;
                 return [
-                    { id, best, need, weight: Math.min(1e9, best.work * (need + replacement * 2)) },
+                    {
+                        id,
+                        best,
+                        need,
+                        weight: Math.min(1e9, best.work * weight),
+                        replacement,
+                        training,
+                        reserve,
+                    },
                 ];
             })
             .filter((x) => x.need > 0)
@@ -329,12 +355,25 @@ export function planIndustry(
                 (cap * c.weight) / total,
                 (c.need * c.best.work) / 7 / 0.35,
             );
+            const strategy = i.productionPriority ?? 'balanced';
             const priority =
-                (d.replacements[c.id] ?? 0) > (d.stock[c.id] ?? 0)
-                    ? 90
-                    : (d.training[c.id] ?? 0) > 0
-                      ? 75
-                      : 50;
+                strategy === 'expansion'
+                    ? c.training > 0
+                        ? 90
+                        : c.replacement > 0
+                          ? 75
+                          : 50
+                    : strategy === 'stockpile'
+                      ? c.reserve > 0
+                          ? 90
+                          : c.replacement > 0
+                            ? 75
+                            : 50
+                      : (d.replacements[c.id] ?? 0) > (d.stock[c.id] ?? 0)
+                        ? 90
+                        : (d.training[c.id] ?? 0) > 0
+                          ? 75
+                          : 50;
             if (capacity < 0.0001) continue;
             const existing = managed
                 .filter((l) => i.models[l.model]?.family === c.id)

@@ -10,10 +10,20 @@ const display = (key: string) =>
 let sectorFilter = '';
 let sort = 'id';
 const openForecasts = new Set<number>();
+const openLineSettings = new Set<number>();
+let productionPolicyOpen = false;
+let alertsOpen = false;
+let civilianAdvancedOpen = false;
+const sectorName = (key: string) => key.charAt(0).toUpperCase() + key.slice(1);
+const beforeSettlement = 'Not available before first settlement';
 export function resetIndustryWorkflows() {
     sectorFilter = '';
     sort = 'id';
     openForecasts.clear();
+    openLineSettings.clear();
+    productionPolicyOpen = false;
+    alertsOpen = false;
+    civilianAdvancedOpen = false;
 }
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', cls = '') {
     const node = document.createElement(tag);
@@ -69,35 +79,65 @@ function alerts(n: Nation) {
     const s = n.industry;
     if (!s) return card;
     const items: [string, string][] = [];
-    for (const key of inputs) {
-        const f = s.flows[key];
-        const missing = Math.max(0, f.demand - f.used);
-        const days = reserveDays(n, key);
-        if (f.demand > 0 && missing / f.demand >= 0.1)
-            items.push([display(key) + ': ' + fmt(missing) + ' units/day unmet', 'resources']);
-        else if (days !== null && days <= 7 && f.used > 0)
-            items.push([display(key) + ': ' + fmt(days) + ' days of stock left', 'resources']);
+    if (s.lastDay >= 0) {
+        for (const key of inputs) {
+            const f = s.flows[key];
+            const missing = Math.max(0, f.demand - f.used);
+            const days = reserveDays(n, key);
+            if (f.demand > 0 && missing / f.demand >= 0.1)
+                items.push([display(key) + ': ' + fmt(missing) + ' units/day unmet', 'resources']);
+            else if (days !== null && days <= 7 && f.used > 0)
+                items.push([display(key) + ': ' + fmt(days) + ' days of stock left', 'resources']);
+        }
+        if (s.civilianDemand > 0 && s.civilianFulfilled < s.civilianDemand * 0.9)
+            items.push(['Civilian essentials below 90% of demand', 'industry']);
+        const blocked = s.lines.filter(
+            (l) =>
+                !l.paused && /shortage|capacity|unavailable|no controlled port/i.test(l.bottleneck),
+        ).length;
+        if (blocked) items.push([blocked + ' constrained production lines', 'production']);
+    } else {
+        card.append(
+            el(
+                'p',
+                'Awaiting first daily settlement; resource and output risks are not yet measured.',
+                'muted',
+            ),
+        );
     }
-    if (s.civilianDemand > 0 && s.civilianFulfilled < s.civilianDemand * 0.9)
-        items.push(['Civilian essentials below 90% of demand', 'industry']);
-    const blocked = s.lines.filter(
-        (l) => !l.paused && /shortage|capacity|unavailable|no controlled port/i.test(l.bottleneck),
-    ).length;
-    if (blocked) items.push([blocked + ' constrained production lines', 'production']);
     const offers = n.researchSystem?.offers.filter((o) => o.status === 'pending').length ?? 0;
     if (offers) items.push([offers + ' design offers await adoption', 'researchDesigns']);
-    if (!items.length)
+    if (!items.length && s.lastDay >= 0)
         card.append(el('p', 'No severe economic alerts at last settlement.', 'muted'));
-    for (const [label, tab] of items.slice(0, 12)) card.append(action(label + ' →', 'tab', tab));
+    for (const [label, tab] of items.slice(0, 2)) card.append(action(label + ' →', 'tab', tab));
+    if (items.length > 2) {
+        const summary = el('details');
+        summary.open = alertsOpen;
+        summary.addEventListener('toggle', () => {
+            if (summary.isConnected) alertsOpen = summary.open;
+        });
+        summary.append(el('summary', items.length - 2 + ' more alerts'));
+        for (const [label, tab] of items.slice(2)) summary.append(action(label + ' →', 'tab', tab));
+        card.append(summary);
+    }
     return card;
 }
 function production(panel: HTMLElement, w: World, n: Nation) {
     const s = n.industry;
     if (!s) return;
     const cards = [...panel.querySelectorAll<HTMLElement>('[data-line-id]')];
-    const controls = el('div', '', 'industry-card');
+    const nativeGroups = [...panel.querySelectorAll<HTMLElement>('.strategic-sector-group')];
+    const policy = panel.querySelector<HTMLDetailsElement>('details.production-policy');
+    if (policy) {
+        policy.open = productionPolicyOpen;
+        policy.addEventListener('toggle', () => {
+            if (policy.isConnected) productionPolicyOpen = policy.open;
+        });
+    }
+    const settled = s.lastDay >= 0;
+    const controls = el('div', '', 'industry-card production-toolbar');
     const sector = select(
-        [['', 'All sectors'], ...SECTORS.map((k): [string, string] => [k, k])],
+        [['', 'All sectors'], ...SECTORS.map((k): [string, string] => [k, sectorName(k)])],
         sectorFilter,
     );
     sector.id = 'industry-line-filter';
@@ -105,29 +145,37 @@ function production(panel: HTMLElement, w: World, n: Nation) {
         [
             ['id', 'Creation order'],
             ['priority', 'Priority'],
-            ['output', 'Actual output/day'],
+            ['output', 'Last settled output/day'],
             ['model', 'Model'],
         ],
         sort,
     );
     order.id = 'industry-line-sort';
-    controls.append(field('Filter sector', sector), field('Sort lines', order));
-    const group = el('div', '', 'industry-lines');
+    const filters = el('div', '', 'two-fields');
+    filters.append(field('Filter sector', sector), field('Sort within sector', order));
+    controls.append(filters);
+    const group = el('div', '', 'industry-lines production-sector-groups');
+    group.style.gridTemplateColumns = 'minmax(0, 1fr)';
     const count = el('p', '', 'muted');
     count.setAttribute('role', 'status');
     controls.append(
         count,
         el(
             'p',
-            'Forecasts extrapolate last settled rates; new orders, retooling, shortages and fractional carry may change the result. Requested demand is before allocation.',
+            settled
+                ? 'Actual: last daily settlement. Forecast: conditional on current orders and the last measured rate.'
+                : 'No daily settlement yet. Assigned work and requests are plans, not actual output.',
             'muted',
         ),
     );
-    const heading = [...panel.querySelectorAll('h3')].find(
-        (h) => h.textContent === 'Recruitment and construction queue',
+    // Place the list before line creation, even when the renderer puts forms first.
+    const create =
+        panel.querySelector<HTMLElement>('.production-create') ??
+        panel.querySelector<HTMLElement>('[data-action=industryQueueLine]');
+    const anchor = [...panel.children].find(
+        (child) => (create && child.contains(create)) || cards.some((card) => child.contains(card)),
     );
-    if (cards[0]) cards[0].before(controls, group);
-    else if (heading) heading.before(controls, group);
+    if (anchor) anchor.before(controls, group);
     else panel.append(controls, group);
     const demand = industrialDemand(
         n,
@@ -157,14 +205,30 @@ function production(panel: HTMLElement, w: World, n: Nation) {
         const rates = inputs
             .filter((key) => (m.recipe[key] ?? 0) > 0)
             .map((key) => (s.flows[key].byUse['Equipment ' + m.id] ?? 0) / (m.recipe[key] ?? 1));
-        const actualWork = uniqueModel && rates.length ? Math.min(...rates) : null;
-        const forecast = active
-            ? Math.min(
-                  needed,
-                  (requested * line.efficiency) / m.work,
-                  actualWork === null ? line.output : (actualWork * line.efficiency) / m.work,
-              )
-            : 0;
+        const actualWork = settled && uniqueModel && rates.length ? Math.min(...rates) : null;
+        const forecast = !settled
+            ? null
+            : !active
+              ? 0
+              : actualWork === null
+                ? null
+                : Math.min(
+                      needed,
+                      (requested * line.efficiency) / m.work,
+                      (actualWork * line.efficiency) / m.work,
+                  );
+        const forecastUnavailable = settled
+            ? 'No individual work rate available'
+            : beforeSettlement;
+        const settings = card.querySelector<HTMLDetailsElement>('.production-line-settings');
+        if (settings) {
+            settings.open = openLineSettings.has(line.id);
+            settings.addEventListener('toggle', () => {
+                if (!settings.isConnected) return;
+                if (settings.open) openLineSettings.add(line.id);
+                else openLineSettings.delete(line.id);
+            });
+        }
         const details = el('details', '', 'industry-forecast');
         details.open = openForecasts.has(line.id);
         details.addEventListener('toggle', () => {
@@ -174,16 +238,28 @@ function production(panel: HTMLElement, w: World, n: Nation) {
         });
         details.append(
             el('summary', 'Demand, actual rate and forecast'),
-            row('Last settled output', fmt(line.output) + ' items/day'),
-            row('Forecast output at last rate', fmt(forecast) + ' items/day'),
             row(
-                'Next day estimated completions',
-                fmt(active ? Math.min(needed, Math.floor(forecast + line.carry + 1e-9)) : 0) +
-                    ' items',
+                'Last settled output',
+                settled ? fmt(line.output) + ' items/day' : beforeSettlement,
             ),
             row(
-                'Last allocated work',
-                actualWork === null ? 'Model aggregate only' : fmt(actualWork) + ' work/day',
+                'Forecast output at last rate',
+                forecast === null ? forecastUnavailable : fmt(forecast) + ' items/day',
+            ),
+            row(
+                'Next day estimated completions',
+                forecast === null
+                    ? forecastUnavailable
+                    : fmt(active ? Math.min(needed, Math.floor(forecast + line.carry + 1e-9)) : 0) +
+                          ' items',
+            ),
+            row(
+                'Last allocated work (inferred)',
+                !settled
+                    ? beforeSettlement
+                    : actualWork === null
+                      ? 'Model aggregate only'
+                      : fmt(actualWork) + ' work/day',
             ),
             row(
                 'Target outstanding',
@@ -193,9 +269,11 @@ function production(panel: HTMLElement, w: World, n: Nation) {
                 'Target forecast',
                 needed === 0
                     ? 'Target reached'
-                    : Number.isFinite(needed) && forecast > 0
-                      ? fmt(needed / forecast) + ' days (no new demand)'
-                      : 'No finite estimate',
+                    : forecast === null
+                      ? forecastUnavailable
+                      : Number.isFinite(needed) && forecast > 0
+                        ? fmt(needed / forecast) + ' days (no new demand)'
+                        : 'No finite estimate',
             ),
             row(
                 'Formation and recruitment shortage after stock',
@@ -220,40 +298,67 @@ function production(panel: HTMLElement, w: World, n: Nation) {
                 row(display(key) + ' requested', fmt(requested * rate) + ' units/day'),
                 row(
                     display(key) + ' used (all lines of model)',
-                    fmt(s.flows[key].byUse['Equipment ' + m.id] ?? 0) + ' units/day',
+                    settled
+                        ? fmt(s.flows[key].byUse['Equipment ' + m.id] ?? 0) + ' units/day'
+                        : beforeSettlement,
                 ),
             );
         }
         details.append(
             el(
                 'p',
-                'Actual resource use is recorded per model, not per line. A unique model line uses ledger work and current efficiency for fractional output; shared models fall back to last integer output. These model-use rows are not additive.',
+                'Actual resource use is recorded per model, not per line. The estimate uses the model ledger only when one line makes that model; otherwise a line-level rate is unavailable. Orders, carry and shortages can change the next settlement. Model-use rows are not additive.',
                 'muted',
             ),
         );
         card.append(details);
         card.dataset.sector = m.sector;
         card.dataset.priority = String(line.priority);
-        card.dataset.output = String(line.output);
+        card.dataset.output = settled ? String(line.output) : '';
         return [{ card, line, m }];
     });
+    // Reuse renderer-owned sections and their real capacity summaries. The fallback
+    // also supports a flat list of line cards without inventing sector metrics.
+    const sections = new Map<string, HTMLElement>();
+    for (const section of nativeGroups) {
+        const key = section.querySelector<HTMLElement>('[data-line-id]')?.dataset.sector;
+        if (key) sections.set(key, section);
+    }
+    for (const key of SECTORS) {
+        const sectorLines = lines.filter(({ m }) => m.sector === key);
+        if (!sectorLines.length) continue;
+        let section = sections.get(key);
+        if (!section) {
+            section = el('section', '', 'strategic-sector-group');
+            section.append(el('h3', sectorName(key) + ' · ' + sectorLines.length));
+            sections.set(key, section);
+        }
+        section.dataset.sector = key;
+        group.append(section);
+    }
     const apply = () => {
         sectorFilter = sector.value;
         sort = order.value;
         lines.sort((a, b) =>
             sort === 'priority'
                 ? b.line.priority - a.line.priority || a.line.id - b.line.id
-                : sort === 'output'
+                : sort === 'output' && settled
                   ? b.line.output - a.line.output || a.line.id - b.line.id
                   : sort === 'model'
                     ? a.m.name.localeCompare(b.m.name) || a.line.id - b.line.id
                     : a.line.id - b.line.id,
         );
         let shown = 0;
-        for (const { card, m } of lines) {
-            card.hidden = !!sectorFilter && m.sector !== sectorFilter;
-            if (!card.hidden) shown++;
-            group.append(card);
+        for (const key of SECTORS) {
+            const section = sections.get(key);
+            if (!section) continue;
+            section.hidden = !!sectorFilter && key !== sectorFilter;
+            for (const { card, m } of lines) {
+                if (m.sector !== key) continue;
+                card.hidden = section.hidden;
+                if (!card.hidden) shown++;
+                section.append(card);
+            }
         }
         count.textContent = shown + ' of ' + lines.length + ' production lines';
     };
@@ -282,16 +387,26 @@ function investment(panel: HTMLElement, w: World, n: Nation) {
     const presets = el('div', '', 'row-actions');
     for (const key of Object.keys(CIVILIAN_PRESETS))
         presets.append(action(key, 'economyCivilianPreset', key));
-    card.append(presets, el('p', 'Advanced priorities (fraction of available work cap).', 'muted'));
+    card.append(presets);
+    const advanced = el('details', '', 'civilian-priority-advanced');
+    advanced.open = civilianAdvancedOpen;
+    advanced.addEventListener('toggle', () => {
+        if (advanced.isConnected) civilianAdvancedOpen = advanced.open;
+    });
+    advanced.append(
+        el('summary', 'Advanced civilian priorities'),
+        el('p', 'Each priority is a fraction of available work cap.', 'muted'),
+    );
     for (const key of ['supply', 'investment', 'training'] as const) {
-        card.append(
+        advanced.append(
             field(
                 key + ' allocation weight (0–1)',
                 numeric('civilian-priority-' + key, s.civilianPolicy[key], 1, 0.05),
             ),
         );
     }
-    card.append(action('Apply civilian priorities', 'economyCivilianPolicy'));
+    advanced.append(action('Apply civilian priorities', 'economyCivilianPolicy'));
+    card.append(advanced);
     const title = [...panel.querySelectorAll('h3')].find(
         (h) => h.textContent === 'Largest industrial sites',
     );
@@ -309,14 +424,15 @@ function investment(panel: HTMLElement, w: World, n: Nation) {
         // The construction allocation recipe charges 0.55 metal per unit of work.
         // The core ledger records actual input consumption against this exact project ID.
         const work = (s.flows.metal.byUse['industrial project ' + project.id] ?? 0) / 0.55;
-        const eta =
-            controlled && work > 0
+        const eta = !controlled
+            ? 'Site not controlled'
+            : s.lastDay < 0
+              ? beforeSettlement
+              : work > 0
                 ? fmt(Math.max(0, project.work - project.progress) / work) + ' days at last rate'
-                : controlled
-                  ? 'No work recorded last day'
-                  : 'Site not controlled';
+                : 'No work recorded last day';
         item.append(
-            row('Last completed work', fmt(work) + ' work/day'),
+            row('Last completed work', s.lastDay < 0 ? beforeSettlement : fmt(work) + ' work/day'),
             row('Completion forecast', eta),
         );
     }
@@ -341,7 +457,7 @@ export function enhanceIndustryPanel(panel: HTMLElement, tab: string, w: World) 
 export function handleWorkflowAction(w: World, key: string, value: string): string | undefined {
     if (key === 'economyCivilianPreset') {
         const industry = w.nations[w.player].industry;
-        const preset = CIVILIAN_PRESETS[value as keyof typeof CIVILIAN_PRESETS];
+        const preset = Object.entries(CIVILIAN_PRESETS).find(([name]) => name === value)?.[1];
         if (!industry || !preset) return 'Invalid civilian policy.';
         industry.civilianPolicy = { ...preset };
         return 'Civilian priorities updated.';

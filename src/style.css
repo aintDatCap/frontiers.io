@@ -447,7 +447,7 @@ button.stock:focus-visible {
     margin: 11px 0;
 }
 .field-label select,
-input:not([type='range']):not([type='file']) {
+input:not([type='range']):not([type='checkbox']):not([type='file']) {
     display: block;
     width: 100%;
     background: #16262c;
@@ -1384,23 +1384,31 @@ a:focus-visible {
 
 /* Strategic Command palette and shared modal / map selector. */
 :root {
-    --coal: #1e2527;
-    --steel: #303a3c;
-    --olive: #59644e;
-    --brass: #b8a174;
-    --ivory: #ded7c5;
-    --positive: #80b995;
-    --warning: #d8ad60;
-    --critical: #d87970;
-    --information: #83b2d0;
+    color-scheme: dark;
+    --graphite: #181d24;
+    --gunmetal: #252d37;
+    --slate: #343f4c;
+    --ivory: #eee8da;
+    --brass: #c5a46d;
+    --olive: #85916b;
+    --steel-blue: #7d9fb9;
+    --crimson: #cb6965;
+    --coal: var(--graphite);
+    --steel: var(--gunmetal);
+    --positive: #b0c49a;
+    --warning: #e2bf86;
+    --critical: #f0a19d;
+    --information: #aec9de;
     --gold: var(--brass);
-    --gold2: #c9b68e;
-    --muted: #a7b3b5;
-    --panel: var(--steel);
-    --dark: var(--coal);
-    --line: #566163;
+    --gold2: var(--warning);
+    --muted: #b7c0c8;
+    --panel: var(--gunmetal);
+    --dark: var(--graphite);
+    --line: #465361;
+    --control-border: #8695a3;
+    --selection: #424b37;
     color: var(--ivory);
-    background: var(--coal);
+    background: var(--graphite);
     font-variant-numeric: tabular-nums;
 }
 .game {
@@ -1679,5 +1687,797 @@ button.primary {
     }
     .management-open .metrics {
         grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
+    }
+}
+
+/* Strategic Atlas components: keep the map mounted and cover its complete
+   workspace with an opaque management surface. */
+body {
+    line-height: 1.4;
+}
+h2,
+.menu-main h1 {
+    font-family: 'Arial Narrow', 'Segoe UI', system-ui, sans-serif;
+}
+h3,
+.eyebrow,
+.kicker {
+    color: var(--muted);
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
+}
+button,
+select,
+input:not([type='range']):not([type='checkbox']):not([type='file']) {
+    min-height: 28px;
+    max-width: 100%;
+    border-color: var(--control-border);
+    border-radius: 3px;
+}
+button {
+    background: var(--slate);
+    color: var(--ivory);
+    padding: 5px 10px;
+}
+button:not(:disabled):hover {
+    background: #455264;
+    border-color: var(--brass);
+}
+button.active,
+button[aria-pressed='true'],
+.nav button.active,
+.screen-nav button.active {
+    background: var(--selection);
+    border-color: var(--olive);
+    color: var(--ivory);
+}
+button.primary {
+    background: var(--brass);
+    border-color: var(--brass);
+    color: var(--graphite);
+    font-weight: 700;
+}
+button.primary:not(:disabled):hover {
+    background: var(--warning);
+}
+button.danger-btn {
+    background: #53343a;
+    border-color: var(--crimson);
+    color: var(--ivory);
+}
+button:disabled,
+button.primary:disabled,
+.industry-card button:disabled {
+    opacity: 1;
+    color: var(--muted);
+    background: var(--gunmetal);
+    border-color: var(--line);
+    cursor: not-allowed;
+}
+:where(button, select, input, textarea, summary, a, [tabindex]):focus-visible {
+    outline: 2px solid var(--brass);
+    outline-offset: 2px;
+}
+input[type='checkbox'],
+input[type='range'],
+progress {
+    accent-color: var(--brass);
+}
+input[type='checkbox'] {
+    width: 18px;
+    min-height: 18px;
+    margin: 0;
+}
+.field-label select,
+input:not([type='range']):not([type='checkbox']):not([type='file']),
+select,
+textarea {
+    background: var(--graphite);
+    color: var(--ivory);
+    border-color: var(--control-border);
+    min-width: 0;
+}
+.danger,
+.resource-row .resource-shortage,
+.stock .mp-delta.danger {
+    color: var(--critical);
+}
+.stock.shortage {
+    background: #53343a;
+    color: var(--critical);
+}
+.positive,
+.stock .mp-delta {
+    color: var(--positive);
+}
+.warning {
+    color: var(--warning);
+}
+.meter,
+.capacity-meter {
+    background: var(--graphite);
+}
+.meter i,
+.capacity-meter > span {
+    background: var(--olive);
+}
+.meter.blue i {
+    background: var(--steel-blue);
+}
+.meter.red i {
+    background: var(--crimson);
+}
+.topbar,
+.nav,
+.statusbar,
+.panel-header {
+    background: var(--gunmetal);
+    border-color: var(--line);
+}
+.topbar {
+    min-height: 52px;
+    gap: 8px;
+    padding: 4px 12px;
+}
+.brand {
+    min-width: auto;
+    border-color: var(--line);
+    padding-right: 12px;
+}
+.brand b {
+    color: var(--ivory);
+}
+.brand small {
+    font-size: 10px;
+}
+.national {
+    min-width: 0;
+}
+.national > * {
+    min-width: 0;
+}
+.stock {
+    padding: 2px 8px;
+    border-color: var(--line);
+}
+.stock small {
+    color: var(--muted);
+    font-size: 11px;
+}
+.stock b {
+    margin-top: 1px;
+}
+button.stock {
+    border-left-color: var(--line);
+}
+button.stock:not(:disabled):hover,
+button.stock:focus-visible {
+    background: var(--slate);
+}
+button.stock:focus-visible {
+    outline-offset: -2px;
+}
+.clock,
+.speed {
+    flex-shrink: 0;
+}
+.speed button {
+    min-width: 26px;
+    padding: 4px;
+}
+.nav {
+    gap: 4px;
+    padding: 3px 8px;
+}
+.nav button {
+    min-height: 34px;
+    padding: 3px 10px;
+    border-radius: 2px;
+}
+.nav img.ui-nav {
+    width: 24px;
+    height: 24px;
+}
+.nav button:not(.active):not(:disabled):hover {
+    background: var(--slate);
+}
+.nav button.active {
+    border-bottom-color: var(--brass);
+}
+.statusbar {
+    color: var(--muted);
+}
+.workspace > .sidebar {
+    background: var(--gunmetal);
+    border-color: var(--control-border);
+    border-radius: 3px;
+    scrollbar-color: var(--control-border) var(--graphite);
+}
+.workspace.management-open > .right {
+    inset: 0;
+    width: auto;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    background: var(--graphite);
+    box-shadow: none;
+    overscroll-behavior: contain;
+    scroll-padding-block: 96px 16px;
+}
+.workspace.management-open > .right > .panel-body {
+    width: min(1600px, 100%);
+    padding: 16px 24px 32px;
+    font-size: var(--ui-text-size, 14px);
+}
+.management-header {
+    padding: 10px 24px 8px;
+    box-shadow: none;
+}
+.management-title h2 {
+    margin: 2px 0;
+    font-size: 1.65rem;
+    color: var(--ivory);
+}
+.screen-nav {
+    margin-top: 8px;
+    gap: 4px;
+}
+.management-open .screen-nav button {
+    min-height: 30px;
+    padding: 4px 12px;
+}
+.management-open .panel-body h3 {
+    color: var(--ivory);
+    font-size: 0.95em;
+    letter-spacing: 0.04em;
+    margin: 16px 0 8px;
+}
+.management-open .metrics {
+    gap: 0;
+    margin: 0 0 16px;
+    background: var(--gunmetal);
+    border-block: 1px solid var(--line);
+}
+.management-open .metrics > div {
+    border: 0;
+    border-inline-end: 1px solid var(--line);
+    border-radius: 0;
+    background: transparent;
+    padding: 8px 12px;
+    text-align: left;
+    justify-content: start;
+    gap: 2px;
+}
+.management-open .metrics b {
+    color: var(--ivory);
+    font-size: 1.4em;
+}
+.management-open .industry-card {
+    background: var(--gunmetal);
+    padding: 10px 12px;
+    border-radius: 2px;
+    min-width: 0;
+}
+.management-open .industry-card > h3:first-child {
+    margin-top: 0;
+}
+.management-open .card-grid,
+.management-open .industry-lines {
+    gap: 8px;
+}
+.management-open .industry-card.resource-row,
+.management-open .compact-row,
+.management-open .production-row,
+.management-open .production-line,
+.management-open .recruitment-row,
+.management-open .needs-row {
+    background: transparent;
+    margin: 0;
+    padding: 8px 12px;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    min-width: 0;
+}
+.management-open .resource-row[open] {
+    background: var(--gunmetal);
+}
+.resource-columns {
+    background: var(--slate);
+    color: var(--ivory);
+    padding: 6px 12px;
+}
+.resource-row summary {
+    padding-block: 4px;
+}
+.management-open .list-row,
+.management-open .queue {
+    min-height: 34px;
+    background: var(--gunmetal);
+    border-color: var(--line);
+    border-radius: 2px;
+}
+.management-open .list-row.active {
+    background: var(--selection);
+    border-color: var(--olive);
+}
+.management-open .line {
+    color: var(--muted);
+    padding-block: 4px;
+}
+.management-open .line b {
+    color: var(--ivory);
+}
+.management-open .field-label {
+    color: var(--muted);
+    margin-block: 8px;
+}
+.management-open .production-create > .field-label,
+.management-open .research-policy > .field-label,
+.management-open .form-grid > .field-label {
+    margin: 0;
+}
+.form-grid,
+.recruitment-create {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+    align-items: end;
+    gap: 8px 12px;
+}
+.row-actions,
+.toolbar,
+.compact-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+.management-open .row-actions {
+    max-width: none;
+}
+.management-open .row-actions button {
+    flex: 0 1 auto;
+}
+.table-scroll,
+.table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+}
+.management-open table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+}
+.management-open table th,
+.management-open table td {
+    border-bottom: 1px solid var(--line);
+    padding: 7px 10px;
+    vertical-align: middle;
+}
+.management-open table th {
+    background: var(--slate);
+    color: var(--ivory);
+    font-size: 0.9em;
+    font-weight: 600;
+}
+.management-open table td:first-child {
+    text-align: left;
+}
+.management-open tbody tr:hover {
+    background: var(--gunmetal);
+}
+.status-pill,
+.status-badge {
+    display: inline-block;
+    border: 1px solid var(--line);
+    border-radius: 3px;
+    padding: 2px 6px;
+    font-size: 0.85em;
+    color: var(--ivory);
+    background: var(--gunmetal);
+}
+.callout,
+.tech-inspector,
+.tech-scroll {
+    background: var(--gunmetal);
+    border-color: var(--line);
+    border-radius: 3px;
+}
+.callout {
+    border-left-color: var(--brass);
+}
+.map-tools button,
+.modes button,
+.map-label,
+.hover,
+.map-bottom small {
+    background: var(--graphite);
+    border-color: var(--control-border);
+    color: var(--ivory);
+}
+.modes button.active {
+    background: var(--selection);
+    border-color: var(--brass);
+    color: var(--ivory);
+}
+.toast {
+    background: var(--gunmetal);
+    border-color: var(--brass);
+    color: var(--ivory);
+}
+.menu {
+    background: radial-gradient(ellipse at 60% 0%, var(--slate), var(--graphite) 65%);
+}
+.menu-bg {
+    opacity: 0.08;
+}
+.menu-panel {
+    background: var(--gunmetal);
+    border-color: var(--line);
+    border-radius: 3px;
+    box-shadow: none;
+}
+.menu-main h1 {
+    color: var(--ivory);
+}
+.menu-main h1 em,
+.scenario strong {
+    color: var(--brass);
+}
+.subtitle,
+.menu-main footer {
+    color: var(--muted);
+}
+@media (max-width: 850px) {
+    .workspace.management-open > .right > .panel-body,
+    .management-header {
+        padding-inline: 12px;
+    }
+    .topbar {
+        min-height: 48px;
+        padding-inline: 8px;
+    }
+    .topbar .stocks {
+        min-height: 26px;
+    }
+    .nav button {
+        gap: 4px;
+    }
+}
+@media (max-width: 650px) {
+    .topbar {
+        gap: 4px;
+    }
+    .topbar .stock {
+        flex: 1 1 auto;
+        padding: 2px 4px;
+    }
+    .nav button {
+        min-height: 32px;
+        padding: 3px 4px;
+        font-size: 0.85rem;
+    }
+    .nav img.ui-nav {
+        width: 20px;
+        height: 20px;
+    }
+    .management-open .management-header {
+        position: relative;
+    }
+    .workspace.management-open > .right {
+        scroll-padding-block: 12px;
+    }
+    .management-title {
+        flex-wrap: wrap;
+    }
+    .management-title h2 {
+        font-size: 1.3rem;
+    }
+    .management-open .industry-card {
+        padding: 8px;
+    }
+    .management-open .metrics > div {
+        padding: 8px;
+    }
+    .compare-table {
+        display: block;
+        overflow-x: auto;
+    }
+    .form-grid,
+    .recruitment-create {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .toast,
+    button {
+        transition: none;
+    }
+}
+
+/* Compact management ledgers and the actual Strategic Atlas view classes. */
+.strategic-stat {
+    display: grid;
+    align-content: start;
+    gap: 2px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.strategic-stat small {
+    color: var(--muted);
+    font-size: 0.85em;
+}
+.strategic-stat b {
+    color: var(--ivory);
+    font-weight: 650;
+}
+.strategic-stat.resource-shortage b {
+    color: var(--critical);
+}
+.strategic-overview {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+    gap: 0;
+    margin: 8px 0 12px;
+    background: var(--gunmetal);
+    border-block: 1px solid var(--line);
+}
+.strategic-overview > .strategic-stat {
+    padding: 8px 12px;
+    border-inline-end: 1px solid var(--line);
+}
+.strategic-overview > .strategic-stat b {
+    font-size: 1.25em;
+}
+.resource-columns.strategic-resource-grid,
+.resource-row summary.strategic-resource-grid,
+.industry-sector-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) repeat(5, minmax(0, 1fr));
+    gap: 8px;
+    align-items: center;
+}
+.industry-sector-grid {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--line);
+}
+.strategic-grid-header {
+    background: var(--slate);
+    color: var(--ivory);
+    font-weight: 600;
+    font-size: 0.9em;
+}
+.industry-sector-grid .capacity-meter {
+    grid-column: 1 / -1;
+    margin: 0;
+    height: 5px;
+}
+.management-open .strategic-need-row,
+.management-open .strategic-production-row,
+.management-open .strategic-research-row {
+    background: transparent;
+    border: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    margin: 0;
+    padding: 8px 12px;
+}
+.management-open .strategic-need-row[open] {
+    background: var(--gunmetal);
+}
+.strategic-need-grid,
+.strategic-line-overview,
+.strategic-group-header,
+.strategic-research-overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) repeat(4, minmax(0, 1fr));
+    gap: 8px 12px;
+    align-items: center;
+    min-width: 0;
+}
+.strategic-need-grid {
+    list-style: none;
+}
+.strategic-need-grid::-webkit-details-marker {
+    display: none;
+}
+.strategic-need-grid .illustrated-heading,
+.strategic-line-identity {
+    min-width: 0;
+}
+.strategic-need-grid img.ui-equipment,
+.strategic-line-identity img.ui-equipment,
+.recruit-templates img.ui-equipment {
+    max-width: 76px;
+    max-height: 40px;
+    flex-shrink: 0;
+}
+.strategic-line-identity > small,
+.strategic-line-status {
+    display: block;
+    margin-top: 2px;
+}
+.strategic-line-status {
+    color: var(--muted);
+    font-size: 0.9em;
+}
+.strategic-line-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+}
+.strategic-line-actions button {
+    margin: 0;
+}
+.strategic-sector-group {
+    margin-block: 12px;
+}
+.strategic-group-header,
+.strategic-research-overview {
+    grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
+}
+.strategic-group-header {
+    padding: 8px 12px;
+    background: var(--slate);
+}
+.management-open .strategic-group-header h3 {
+    margin: 0;
+}
+.industry-disclosure {
+    margin-block: 8px;
+    border-bottom: 1px solid var(--line);
+}
+.industry-disclosure > summary {
+    cursor: pointer;
+    min-height: 30px;
+    padding: 6px 8px;
+    color: var(--ivory);
+    font-weight: 600;
+}
+.industry-disclosure > summary:hover,
+.strategic-need-grid:hover,
+.resource-row summary:hover {
+    background: var(--slate);
+}
+.industry-disclosure-body {
+    padding: 8px 12px 12px;
+    min-width: 0;
+}
+.production-line-settings {
+    margin: 4px 0 0;
+    border: 0;
+}
+.production-line-settings > summary {
+    font-weight: 400;
+    color: var(--muted);
+}
+.atlas-recruit,
+.atlas-split,
+.atlas-oob {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+    gap: 16px;
+    align-items: start;
+}
+.atlas-recruit {
+    grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.65fr) minmax(0, 1fr);
+}
+.atlas-recruit > *,
+.atlas-split > *,
+.atlas-oob > * {
+    min-width: 0;
+}
+.recruit-catalog,
+.recruit-queue {
+    background: var(--gunmetal);
+    border: 1px solid var(--line);
+    padding: 8px 12px;
+}
+.recruit-catalog h3:first-child,
+.recruit-queue h3:first-child {
+    margin-top: 0;
+}
+.recruit-templates {
+    max-height: 58vh;
+    overflow: auto;
+    scrollbar-width: thin;
+    padding: 2px;
+}
+.recruit-templates .list-row {
+    overflow-wrap: anywhere;
+}
+.recruit-hero {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+}
+.recruit-hero img.ui-equipment {
+    width: auto;
+    max-width: 108px;
+    max-height: 68px;
+    object-fit: contain;
+}
+.atlas-queue {
+    padding: 8px;
+}
+.atlas-table {
+    table-layout: auto;
+    overflow-wrap: anywhere;
+}
+.country-results {
+    max-height: 36vh;
+    overflow: auto;
+    scrollbar-width: thin;
+}
+@media (max-width: 1100px) {
+    .atlas-recruit {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr);
+    }
+    .recruit-queue {
+        grid-column: 1 / -1;
+    }
+}
+@media (max-width: 800px) {
+    .strategic-line-overview,
+    .strategic-need-grid,
+    .strategic-group-header,
+    .strategic-research-overview,
+    .industry-sector-grid,
+    .resource-row summary.strategic-resource-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+    .strategic-line-identity,
+    .strategic-need-grid > b,
+    .strategic-group-header > h3,
+    .strategic-research-overview > b,
+    .industry-sector-grid > b,
+    .resource-row summary.strategic-resource-grid > b {
+        grid-column: 1 / -1;
+    }
+    .resource-columns.strategic-resource-grid,
+    .industry-sector-grid.strategic-grid-header {
+        display: none;
+    }
+    .resource-row summary.strategic-resource-grid > span {
+        text-align: left;
+    }
+    .resource-row summary.strategic-resource-grid > span::before {
+        display: block;
+        color: var(--muted);
+        font-size: 0.85em;
+    }
+    .resource-row summary.strategic-resource-grid > span:nth-child(2)::before {
+        content: 'Stock';
+    }
+    .resource-row summary.strategic-resource-grid > span:nth-child(3)::before {
+        content: 'Forecast net/day';
+    }
+    .resource-row summary.strategic-resource-grid > span:nth-child(4)::before {
+        content: 'Depletion / status';
+    }
+    .resource-row summary.strategic-resource-grid > span:nth-child(5)::before {
+        content: 'Autonomy';
+    }
+    .resource-row summary.strategic-resource-grid > span:nth-child(6)::before {
+        content: 'Reserve target';
+    }
+}
+@media (max-width: 650px) {
+    .atlas-recruit,
+    .atlas-split,
+    .atlas-oob {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+    .recruit-templates {
+        max-height: 14rem;
+    }
+    .management-open .atlas-table th,
+    .management-open .atlas-table td {
+        padding: 5px;
     }
 }

@@ -60,6 +60,13 @@ export const PRODUCTION_GOALS = [
     'continuous',
     'fixed-order',
 ] as const;
+export const PRODUCTION_PRIORITIES = [
+    'balanced',
+    'reinforcement',
+    'expansion',
+    'stockpile',
+] as const;
+export type ProductionPriority = (typeof PRODUCTION_PRIORITIES)[number];
 export type ProductionGoal = (typeof PRODUCTION_GOALS)[number];
 export interface ProductionLine {
     id: number;
@@ -128,6 +135,7 @@ export interface IndustryState {
     skilled: number;
     civilianDemand: number;
     civilianFulfilled: number;
+    productionPriority?: ProductionPriority;
     lines: ProductionLine[];
     models: Record<string, EquipmentModel>;
     inventory: Record<string, number>;

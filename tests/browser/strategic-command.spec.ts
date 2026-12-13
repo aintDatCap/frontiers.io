@@ -44,9 +44,10 @@ for (const [width, height] of [
                 ['overview', ''],
                 ['resources', ''],
                 ['resources', 'industry'],
-                ['needs', ''],
-                ['needs', 'production'],
-                ['needs', 'recruitment'],
+                ['resources', 'construction'],
+                ['production', ''],
+                ['production', 'needs'],
+                ['army', 'recruitment'],
                 ['researchPolicy', ''],
                 ['researchPolicy', 'technology'],
                 ['researchPolicy', 'researchProjects'],
@@ -113,7 +114,14 @@ for (const [width, height] of [
             await page.keyboard.press('Escape');
         }
         await page.setViewportSize({ width, height });
-        await page.locator('#nav [data-value=needs]').click();
+        await page.locator('#nav [data-value=production]').click();
+        await page.locator('#screen-nav [data-value=needs]').click();
+        if (
+            !(await right
+                .locator('details.needs-policy')
+                .evaluate((e) => (e as HTMLDetailsElement).open))
+        )
+            await right.locator('details.needs-policy > summary').click();
         await right.locator('[data-action=industryPreviewPlan]').click();
         await expect(right).toContainText('Proposed orders');
         await capture(width + 'x' + height + '-assisted-preview');

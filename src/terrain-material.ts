@@ -4,32 +4,46 @@ import type { MapMode } from './map';
 import { smoothstep } from './map-lod';
 export { smoothstep } from './map-lod';
 
+// Display-space colors shared by the 3D terrain and its flat-map fallback.
+export const ATLAS_SEA_COLOR = 0x354a57;
+export const ATLAS_BACKGROUND_COLOR = 0x222f38;
+
+/** Mute territory paint without changing national identity or counter colors. */
+export function atlasPoliticalColor(color: number): number {
+    const r = (color >>> 16) & 255;
+    const g = (color >>> 8) & 255;
+    const b = color & 255;
+    const luma = r * 0.299 + g * 0.587 + b * 0.114;
+    const mute = (channel: number) => Math.round(channel * 0.8 + luma * 0.2);
+    return (mute(r) << 16) | (mute(g) << 8) | mute(b);
+}
+
 /** Strategic political colors fade continuously to a physical atlas.
  * Explicit thematic modes retain their meaning regardless of zoom. */
 export function politicalWeight(mode: MapMode, zoom: number): number {
-  if (mode === 'terrain') return 0;
-  if (mode !== 'political') return 0.88;
-  return 0.97 * (1 - smoothstep(1.0, 10, zoom));
+    if (mode === 'terrain') return 0;
+    if (mode !== 'political') return 0.88;
+    return 0.97 * (1 - smoothstep(1.0, 10, zoom));
 }
 
 export function createTerrainMaterial(
-  political: Texture,
-  physical: Texture,
-  biome: Texture,
-  geographic: boolean,
+    political: Texture,
+    physical: Texture,
+    biome: Texture,
+    geographic: boolean,
 ) {
-  return new ShaderMaterial({
-    toneMapped: false,
-    uniforms: {
-      political: { value: political },
-      physical: { value: physical },
-      biome: { value: biome },
-      geographic: { value: geographic ? 1 : 0 },
-      politicalMix: { value: 1 },
-      detail: { value: 0 },
-      strategic: { value: 1 },
-    },
-    vertexShader: `
+    return new ShaderMaterial({
+        toneMapped: false,
+        uniforms: {
+            political: { value: political },
+            physical: { value: physical },
+            biome: { value: biome },
+            geographic: { value: geographic ? 1 : 0 },
+            politicalMix: { value: 1 },
+            detail: { value: 0 },
+            strategic: { value: 1 },
+        },
+        vertexShader: `
       varying vec2 vUv;
       varying vec3 vSurface;
       varying vec3 vNormal;
@@ -40,7 +54,7 @@ export function createTerrainMaterial(
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
       }
     `,
-    fragmentShader: `
+        fragmentShader: `
       uniform sampler2D political;
       uniform sampler2D physical;
       uniform sampler2D biome;
@@ -68,11 +82,16 @@ export function createTerrainMaterial(
         float footprint=max(length(dFdx(p)),length(dFdy(p)));
         return mix(noise(p),0.5,smoothstep(0.35,1.3,footprint));
       }
+      // Keep baked relief and coastline detail while softening the atlas palette.
+      vec3 strategicPhysical(vec3 natural) {
+        vec3 base=natural*vec3(0.82,0.82,0.77);
+        return mix(base,vec3(dot(base,vec3(0.299,0.587,0.114))),0.18);
+      }
       void main() {
         vec3 nation=texture2D(political,vUv).rgb;
         // Cheap strategic path: two texture reads, no biome/noise/lighting work.
         if(strategic>=0.999) {
-          vec3 physicalColor=texture2D(physical,vUv).rgb*vec3(0.82,0.82,0.77);
+          vec3 physicalColor=strategicPhysical(texture2D(physical,vUv).rgb);
           gl_FragColor=vec4(mix(physicalColor,nation,politicalMix),1.0);
           return;
         }
@@ -116,15 +135,15 @@ export function createTerrainMaterial(
         // province mask across the coastline at tactical zoom.
         float sourceWater=smoothstep(0.025,0.12,natural.b-natural.r)*smoothstep(0.015,0.09,natural.b-natural.g);
         float land=geographic>0.5 ? 1.0-sourceWater : smoothstep(0.25,0.75,mask.a);
-        vec3 ocean=mix(vec3(0.11,0.23,0.31),vec3(0.22,0.38,0.43),clamp(natural.g,0.0,1.0));
+        vec3 ocean=mix(vec3(0.17,0.25,0.30),vec3(0.32,0.40,0.43),clamp(natural.g,0.0,1.0));
         vec3 terrain=mix(ocean,earth,land);
         vec3 politicalColor=nation*mix(0.91,1.02,relief);
         vec3 color=mix(terrain,politicalColor,politicalMix);
-        if(strategic>0.0)color=mix(color,mix(texture2D(physical,vUv).rgb*vec3(0.82,0.82,0.77),nation,politicalMix),strategic);
+        if(strategic>0.0)color=mix(color,mix(strategicPhysical(natural),nation,politicalMix),strategic);
         // Textures hold display-space colors; output them once, without a
         // second transfer or tone mapping pass.
         gl_FragColor=vec4(clamp(color,0.0,1.0),1.0);
       }
     `,
-  });
+    });
 }
