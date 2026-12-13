@@ -175,9 +175,11 @@ Extend F3 diagnostics and scripts/benchmark-map.mjs for all levels.
 Do not start bulk production before a read-only independent subagent has
 derived criteria from this spec and reviewed the actual prototype assets.
 Use the same workflow as reviewed Blender infantry/light tank models
-(UNIT_MODELS.md, GAME_DESIGN_GUIDE.md §13.3). Parent owns integration;
-reserve reviewer capacity before implementing. Parallelize disjoint work
-only; never allow reviewer to modify the candidate.
+(UNIT_MODELS.md, [DEVELOPMENT_WORKFLOW.md](DEVELOPMENT_WORKFLOW.md)). Apply
+the separate visual/code roles for hybrid renderer work; the Visual Reviewer
+must independently capture and inspect actual prototype and integrated output.
+Parent owns integration; reserve reviewer capacity before implementing.
+Parallelize disjoint work only; never allow reviewers to modify the candidate.
 
 1. Capture the old renderer in the same regions, camera, zoom and settings;
    record asset/renderer budgets and exact baseline revision.

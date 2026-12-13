@@ -94,8 +94,7 @@ deterministic world-generation stage after Blender look development.
 
 ### Mandatory independent modeling review
 
-Follow AGENTS.md and GAME_DESIGN_GUIDE.md §13.3. Reserve a read-only reviewer
-subagent before modeling. Study references and capture baseline, blockout
+Follow [DEVELOPMENT_WORKFLOW.md](DEVELOPMENT_WORKFLOW.md). Reserve an independent Visual Reviewer before modeling and a separate Code Reviewer for hybrid changes. The Visual Reviewer independently captures and inspects actual output. Study references and capture baseline, blockout
 and actual exported candidates at multiple angles, both LODs and native
 map size. Review animation loops and transitions for animated models.
 Require explicit PASS / CHANGES REQUIRED / BLOCKED on actual evidence,

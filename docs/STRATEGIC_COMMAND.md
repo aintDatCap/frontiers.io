@@ -323,7 +323,7 @@ auto-pause and scaling. Footer minimal contextual state only.
 
 ## 12. Delivery stages and acceptance
 
-All mandatory; stages are dependency order, not stop points. Parent coordinates non-overlapping subagent ownership, reserves independent reviewer capacity, integrates and verifies.
+All mandatory; stages are dependency order, not stop points. Follow [DEVELOPMENT_WORKFLOW.md](DEVELOPMENT_WORKFLOW.md), including separate independent visual and code reviewers for this hybrid redesign and a verified local commit after approval. Parent coordinates non-overlapping subagent ownership, reserves independent reviewer capacity, integrates and verifies.
 
 1. Read skills/docs, identify HEAD and concurrent work, measure baseline
    tests/LOC/state owners/flows/performance; architecture alternatives and gates.
