@@ -1,0 +1,67 @@
+{
+    "browser": "Chrome, SwiftShader, 1440x900 viewport",
+    "frames": 90,
+    "warmup": 15,
+    "results": [
+        {
+            "key": "light_armor-lod1",
+            "count": 16,
+            "calls": 1,
+            "triangles": 9856,
+            "bufferBytes": 40816,
+            "partMatrixBytes": 4096,
+            "medianCpuMs": 0.09999999962747097,
+            "p95CpuMs": 0.2000000011175871
+        },
+        {
+            "key": "light-tank-blender-lod1",
+            "count": 16,
+            "calls": 1,
+            "triangles": 16384,
+            "bufferBytes": 88688,
+            "partMatrixBytes": 17408,
+            "medianCpuMs": 0.2999999988824129,
+            "p95CpuMs": 0.5
+        },
+        {
+            "key": "light_armor-lod1",
+            "count": 8,
+            "calls": 1,
+            "triangles": 4928,
+            "bufferBytes": 40816,
+            "partMatrixBytes": 2048,
+            "medianCpuMs": 0,
+            "p95CpuMs": 0.10000000149011612
+        },
+        {
+            "key": "light_armor-lod2",
+            "count": 16,
+            "calls": 1,
+            "triangles": 36096,
+            "bufferBytes": 135056,
+            "partMatrixBytes": 4096,
+            "medianCpuMs": 0.09999999962747097,
+            "p95CpuMs": 0.19999999925494194
+        },
+        {
+            "key": "light-tank-blender-lod2",
+            "count": 16,
+            "calls": 1,
+            "triangles": 34944,
+            "bufferBytes": 184792,
+            "partMatrixBytes": 17408,
+            "medianCpuMs": 0.19999999925494194,
+            "p95CpuMs": 0.2000000011175871
+        },
+        {
+            "key": "light_armor-lod2",
+            "count": 8,
+            "calls": 1,
+            "triangles": 18048,
+            "bufferBytes": 135056,
+            "partMatrixBytes": 2048,
+            "medianCpuMs": 0.09999999962747097,
+            "p95CpuMs": 0.40000000037252903
+        }
+    ]
+}

@@ -57,17 +57,26 @@ floor.position.y = -0.12;
 scene.add(floor);
 async function studioManifest() {
     const original = await fetchManifest();
-    try {
-        const response = await fetch(
-            (import.meta.env.BASE_URL ?? '/') + 'models/units/infantry-blender-manifest.json',
-        );
-        if (!response.ok) return original;
-        const prototype = (await response.json()) as typeof original;
-        if (prototype.version !== 1 || !Array.isArray(prototype.entries)) return original;
-        return { ...original, entries: [...original.entries, ...prototype.entries] };
-    } catch {
-        return original;
-    }
+    const prototypes = await Promise.all(
+        ['infantry', 'light-tank'].map(async (name) => {
+            try {
+                const response = await fetch(
+                    (import.meta.env.BASE_URL ?? '/') +
+                        'models/units/' +
+                        name +
+                        '-blender-manifest.json',
+                );
+                if (!response.ok) return [];
+                const prototype = (await response.json()) as typeof original;
+                return prototype.version === 1 && Array.isArray(prototype.entries)
+                    ? prototype.entries
+                    : [];
+            } catch {
+                return [];
+            }
+        }),
+    );
+    return { ...original, entries: [...original.entries, ...prototypes.flat()] };
 }
 const manifest = studioManifest();
 const cache = new AssetCache(() => manifest);
@@ -149,6 +158,29 @@ function clear() {
     current = undefined;
     assets = [];
 }
+// A single tiny repeatable texture; phase follows the same accumulated
+// wheel time as the existing rigid wheels. No per-frame texture allocation.
+const treadPattern = (() => {
+    const width = 64,
+        height = 8;
+    const pixels = new Uint8Array(width * height * 4);
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const edge = y === 0 || y === height - 1;
+            const value = x < 5 ? 105 : x < 9 ? 235 : edge ? 187 : 215;
+            pixels.set([value, value, value, 255], (y * width + x) * 4);
+        }
+    }
+    const texture = new T.DataTexture(pixels, width, height);
+    texture.wrapS = T.RepeatWrapping;
+    texture.repeat.set(30, 1);
+    texture.magFilter = T.LinearFilter;
+    texture.minFilter = T.LinearMipmapLinearFilter;
+    texture.generateMipmaps = true;
+    texture.needsUpdate = true;
+    return texture;
+})();
+const isBlenderTank = (asset: ModelAsset) => asset.entry.key.startsWith('light-tank-blender-');
 function makeModel(asset: ModelAsset, color: number, wire = false, unlit = false) {
     const model = new T.Group();
     const blend = hasJointBlend(asset);
@@ -162,6 +194,12 @@ function makeModel(asset: ModelAsset, color: number, wire = false, unlit = false
                   roughness: 0.92,
                   metalness: 0.04,
               });
+        if (
+            isBlenderTank(asset) &&
+            part.name.startsWith('track_') &&
+            part.geometry.hasAttribute('uv')
+        )
+            material.map = treadPattern;
         material.alphaHash = hasPartOpacity(part.name);
         const mesh = new T.Mesh(part.geometry, material);
         mesh.name = part.name;
@@ -195,6 +233,8 @@ function poseModel(
 ) {
     const seconds = normalized * cycleSeconds(asset.entry.id, animation);
     const state = sample ?? loopSample(seconds, animation);
+    if (isBlenderTank(asset))
+        treadPattern.offset.x = (state.wheelPhase / cycleSeconds(asset.entry.id, 'move')) * 8;
     const body = bodyPose(asset.entry.category, seconds, animation, true, asset.entry.id, state);
     const matrices = asset.parts.map((part) =>
         body.clone().multiply(partPose(part, seconds, animation, true, asset.entry.id, state)),
@@ -297,7 +337,7 @@ function modelOptions() {
 function presetOptions() {
     const old = select('preset').value;
     const source = select('infantry-source');
-    source.disabled = select('model').value !== 'infantry';
+    source.disabled = !['infantry', 'light_armor'].includes(select('model').value);
     if (source.disabled) source.value = 'procedural';
     select('preset').replaceChildren(
         ...(select('model').value === 'medium_armor' ? tankPresets : ['generic']).map(
@@ -311,7 +351,9 @@ async function refresh(reset = false) {
     const rev = ++revision,
         id = select('model').value as Archetype,
         preset = select('preset').value as TankPreset;
-    const source = id === 'infantry' ? select('infantry-source').value : 'procedural';
+    const prototype =
+        id === 'infantry' ? 'infantry' : id === 'light_armor' ? 'light-tank' : undefined;
+    const source = prototype ? select('infantry-source').value : 'procedural';
     const ab = source === 'ab' && lod() !== 0;
     const paired = compare || ab;
     select('palette').disabled = source !== 'procedural';
@@ -331,9 +373,9 @@ async function refresh(reset = false) {
     status.textContent = 'Loading exported GLB…';
     const levels = compare && !ab ? ([1, 2] as const) : [lod() || 2];
     const keys = ab
-        ? [modelKey(id, lod() || 2, preset), 'infantry-blender-lod' + lod()]
+        ? [modelKey(id, lod() || 2, preset), prototype + '-blender-lod' + lod()]
         : levels.map((l) =>
-              source === 'blender' ? 'infantry-blender-lod' + l : modelKey(id, l, preset),
+              source === 'blender' ? prototype + '-blender-lod' + l : modelKey(id, l, preset),
           );
     const models = await Promise.all(keys.map((key) => cache.load(key)));
     if (rev !== revision) return;
@@ -507,6 +549,9 @@ async function captureReview(
             ['rear', fullViews ? new T.Vector3(0, 0, -5) : new T.Vector3(-3, 2.1, -4)],
             ...(fullViews ? [['threeQuarter', new T.Vector3(3, 2.15, 4)] as const] : []),
             ['side', new T.Vector3(4, 0, 0)],
+            ...(fullViews && asset.entry.id === 'light_armor'
+                ? [['oppositeSide', new T.Vector3(-4, 0, 0)] as const]
+                : []),
             ['top', new T.Vector3(0, 5, 0.0001)],
             ['map', new T.Vector3(0, 5, 2.887)],
         ] as const;
@@ -545,7 +590,7 @@ async function captureAnimation(
     key: string,
     animation: Pose,
     phases: number[],
-    view: 'side' | 'front' | 'threeQuarter' | 'map',
+    view: 'side' | 'front' | 'threeQuarter' | 'map' | 'oppositeSide',
     transition?: { from: Pose; to: Pose },
 ) {
     if (sheetBusy) throw Error('A capture is already in progress');
@@ -585,11 +630,13 @@ async function captureAnimation(
         const offset =
             view === 'side'
                 ? new T.Vector3(4, 0.6, 1.15)
-                : view === 'map'
-                  ? new T.Vector3(0, 5, 2.887)
-                  : view === 'front'
-                    ? new T.Vector3(0, 0.6, 5)
-                    : new T.Vector3(3, 2.15, 4);
+                : view === 'oppositeSide'
+                  ? new T.Vector3(-4, 0.6, 1.15)
+                  : view === 'map'
+                    ? new T.Vector3(0, 5, 2.887)
+                    : view === 'front'
+                      ? new T.Vector3(0, 0.6, 5)
+                      : new T.Vector3(3, 2.15, 4);
         camera.position.copy(center).add(offset);
         camera.lookAt(center);
         camera.zoom =
@@ -654,7 +701,14 @@ async function benchmarkInfantry(key: string, count = 16) {
             for (let i = 0; i < count; i++) {
                 const t = f / 60 + i * 0.037;
                 const sample = loopSample(t, 'move');
-                const body = bodyPose('land', t, 'move', true, 'infantry', sample);
+                const body = bodyPose(
+                    asset.entry.category,
+                    t,
+                    'move',
+                    true,
+                    asset.entry.id,
+                    sample,
+                );
                 batch.mesh.setMatrixAt(
                     i,
                     instance.makeTranslation((i % 8) * 0.85 - 3, 0, Math.floor(i / 8) * 1.1 - 1),
@@ -663,7 +717,9 @@ async function benchmarkInfantry(key: string, count = 16) {
                     batch.part(
                         i,
                         j,
-                        body.clone().multiply(partPose(part, t, 'move', true, 'infantry', sample)),
+                        body
+                            .clone()
+                            .multiply(partPose(part, t, 'move', true, asset.entry.id, sample)),
                         partOpacity(part, sample, true),
                     );
                 batch.count++;

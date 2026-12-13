@@ -1,0 +1,94 @@
+{
+    "version": 1,
+    "entries": [
+        {
+            "key": "light-tank-blender-lod1",
+            "id": "light_armor",
+            "category": "land",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 1024,
+            "meshes": 17,
+            "materials": 1,
+            "bytes": 96592,
+            "bounds": {
+                "min": [-0.4320000112056732, 0, -0.722000002861023],
+                "max": [0.4320000112056732, 0.7900000214576721, 0.7870000004768372],
+                "size": [0.8640000224113464, 0.7900000214576721, 1.50900000333786]
+            },
+            "movingParts": [
+                "recoil_front",
+                "wheel_l_0",
+                "wheel_l_1",
+                "wheel_l_2",
+                "wheel_l_3",
+                "wheel_l_4",
+                "wheel_l_5",
+                "wheel_r_0",
+                "wheel_r_1",
+                "wheel_r_2",
+                "wheel_r_3",
+                "wheel_r_4",
+                "wheel_r_5"
+            ],
+            "combatAnchors": [
+                {
+                    "part": "recoil_front",
+                    "position": [0, 0.635, 0.787],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/light-tank-blender-lod1.glb"
+        },
+        {
+            "key": "light-tank-blender-lod2",
+            "id": "light_armor",
+            "category": "land",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 2184,
+            "meshes": 17,
+            "materials": 1,
+            "bytes": 184884,
+            "bounds": {
+                "min": [-0.4320000112056732, 0, -0.722000002861023],
+                "max": [0.4320000112056732, 0.7900000214576721, 0.7870000004768372],
+                "size": [0.8640000224113464, 0.7900000214576721, 1.50900000333786]
+            },
+            "movingParts": [
+                "recoil_front",
+                "wheel_l_0",
+                "wheel_l_1",
+                "wheel_l_2",
+                "wheel_l_3",
+                "wheel_l_4",
+                "wheel_l_5",
+                "wheel_r_0",
+                "wheel_r_1",
+                "wheel_r_2",
+                "wheel_r_3",
+                "wheel_r_4",
+                "wheel_r_5"
+            ],
+            "combatAnchors": [
+                {
+                    "part": "recoil_front",
+                    "position": [0, 0.635, 0.787],
+                    "direction": [0, 0, 1]
+                }
+            ],
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/light-tank-blender-lod2.glb"
+        }
+    ],
+    "palettes": {
+        "generic": 16777215
+    }
+}
