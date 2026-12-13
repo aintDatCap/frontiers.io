@@ -23,14 +23,14 @@ La build frontiers.io implementa un insieme ampio di meccaniche indipendenti. **
 
 ## Revisione economica
 
-La specifica è in [ECONOMY_OVERHAUL.md](ECONOMY_OVERHAUL.md). Per formule, migrazione v3, assunzioni, test, prestazioni e limiti vedere [ECONOMY_IMPLEMENTATION.md](ECONOMY_IMPLEMENTATION.md).
+La nuova specifica (non ancora implementata) è [STRATEGIC_COMMAND.md](STRATEGIC_COMMAND.md), con [ART_BIBLE.md](ART_BIBLE.md). Per formule, assunzioni e benchmark storici pre-Foundations vedere [ECONOMY_IMPLEMENTATION.md](ECONOMY_IMPLEMENTATION.md); la migrazione v3 non è più supportata.
 
 ## Verifiche svolte
 
-- 109 test TypeScript: tra gli altri mappa, scenari, round trip salvataggi, economia, operazioni, governo, teatro, ordini.
+- 122 test TypeScript al commit Foundations: tra gli altri mappa, scenari, round trip salvataggi, economia, operazioni, governo, teatro, ordini.
 - 4 test Python: parser/importatore su fixture.
 - Build TypeScript/Vite completato.
-- Browser locale: avvio campagna, produzione, avanzamento di un giorno, salvataggio, Custom Game, politica.
+- 12 scenari browser superati in sessioni distinte al commit Foundations, inclusa mappa, industria e modelli.
 - Simulazioni brevi dei quattro scenari e simulazioni giornaliere estese a 180 giorni sulla mappa completa, anche con shock; nessuna certificazione di campagne orarie complete fino al 1948.
 
 ## Riferimenti e criterio di completamento

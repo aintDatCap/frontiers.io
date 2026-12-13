@@ -1,6 +1,6 @@
 # Industrial economy implementation
 
-Companion to [ECONOMY_OVERHAUL.md](ECONOMY_OVERHAUL.md), specification commit `1271a3a`. This is an independent simulation, not an assertion of HOI3 historical or numerical parity. All coefficients, organization names, equipment establishments, and material geography below are synthetic gameplay balance assumptions. Food is intentionally omitted (optional scope); agricultural productivity modifies abstract civilian needs.
+**Historical reference:** pre-Foundations industrial economy implementation and benchmark evidence. Original specification at commit `1271a3a`; superseded requirements are now in [STRATEGIC_COMMAND.md](STRATEGIC_COMMAND.md). The v3 migration, IC mirrors and funding controls below are historical, not instructions to restore them. Foundations `0dd5b15` removed IC mirrors and v1–3 compatibility. This is an independent simulation, not an assertion of HOI3 historical or numerical parity. All coefficients, organization names, equipment establishments, and material geography below are synthetic gameplay balance assumptions. Food is intentionally omitted (optional scope); agricultural productivity modifies abstract civilian needs.
 
 ## Data and units
 
@@ -36,7 +36,7 @@ The full family catalog and variant recipes are in `equipment.ts`, phase recipes
 
 AI executes weekly adjustments and four-week investment/design decisions, uses the same actions, respects locks, favors replacements/essentials, trades with eligible partners, and selects alternatives/expansion. Major economies can diversify deployment into armor/air/naval units; all recruitment is constrained. Public institutes and industrial organizations share actual research capacity; state programs coordinate rather than duplicate projects. Public automation is opt-in. Organizations can start their own research and offer validated designs.
 
-## Migration and validation
+## Historical migration and validation (retired)
 
 Save version 3. Versions 1 and 2 are read using their original validation boundaries, then migrated. Version 1 personnel mapping follows MANPOWER.md. Legacy energy stock maps to coal at 1/2, rare stock to aluminum/copper/rubber/alloys 25/25/15/35%, other stock semantics retained within storage bounds. Legacy energy trades become coal contracts (half volume, double price). Provincial IC becomes sector capacity; existing equipment is seeded once from deployed strength/establishment with bounded starting spares and finite merchant fleet based on ports. Old training progress and personnel reservations are retained; actual missing equipment must be manufactured/acquired. Research progress is credited to mapped projects, not treated as an already industrialized design. Old leadership allocations are retained; industrial priorities use new default policy and obsolete generic production/upgrade weights no longer purchase units. Custom setup debits actual recipe-based stock and manpower and uses the existing separate setup-point budgets.
 

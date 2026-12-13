@@ -1,6 +1,6 @@
 # Military Miniatures — unit art and rendering specification
 
-**Status:** approved design direction, not implemented. This is the implementation and acceptance contract for the frontiers.io military miniature system. Read root [AGENTS.md](../AGENTS.md), [MAP.md](MAP.md), [MANPOWER.md](MANPOWER.md), and [ECONOMY_OVERHAUL.md](ECONOMY_OVERHAUL.md). Inspect current HEAD; the economy and simulation may be changing independently.
+**Status:** implemented baseline; see implementation and animation results below. This is the implementation and acceptance contract for the frontiers.io military miniature system. Read root [AGENTS.md](../AGENTS.md), [MAP.md](MAP.md), [MANPOWER.md](MANPOWER.md), and [STRATEGIC_COMMAND.md](STRATEGIC_COMMAND.md) and [ART_BIBLE.md](ART_BIBLE.md). Inspect current HEAD; the economy and simulation may be changing independently.
 
 ## 1. Goals and art direction
 

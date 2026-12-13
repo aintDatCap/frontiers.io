@@ -5,7 +5,7 @@ Grand strategy indipendente ispirato a Hearts of Iron III / Their Finest Hour. �
 ## Avvio
 
 ```bash
-cd /home/cap/Projects/hoi3-web
+cd ~/Projects/frontiers-io
 npm ci
 npm run dev
 ```
@@ -47,4 +47,14 @@ Verifiche automatiche: 122 test TypeScript e 12 scenari browser end-to-end, incl
 
 Per le differenze e i limiti vedere [PARITY.md](docs/PARITY.md).
 
-Revisione Foundations: [architettura](docs/ARCHITECTURE_OVERHAUL.md), [rimozione legacy](docs/LEGACY_REMOVAL.md), [UI/UX](docs/UI_UX_OVERHAUL.md).
+## Prossima revisione — Strategic Command
+
+La build corrente è Foundations (commit 0dd5b15, formato v4). Il nuovo redesign è documentato ma non ancora implementato.
+
+- [STRATEGIC_COMMAND.md](docs/STRATEGIC_COMMAND.md): specifica unica per architettura, gameplay, economia, ricerca, produzione, UX e accettazione.
+- [ART_BIBLE.md](docs/ART_BIBLE.md): direzione artistica, asset illustrati e pipeline.
+- [UNIT_MODELS.md](docs/UNIT_MODELS.md): modelli, animazioni, LOD e rendering.
+- [MANPOWER.md](docs/MANPOWER.md): contabilità del personale.
+- [ECONOMY_IMPLEMENTATION.md](docs/ECONOMY_IMPLEMENTATION.md): riferimento tecnico storico e benchmark, non specifica normativa.
+
+Le specifiche superate sono conservate nella storia Git. In caso di conflitto Strategic Command prevale per il nuovo intervento.

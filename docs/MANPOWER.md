@@ -27,4 +27,4 @@ Combat damage and supply attrition are tracked in people. Killed, wounded, captu
 
 ## Saves
 
-The campaign format is now version 2. Version 1 campaigns migrate deterministically: existing manpower points are interpreted as 1,000 people each, bounded by the new recruiting ceiling; old units retain their strength, and pending jobs reserve manpower when they can afford it. Historical casualties before migration cannot be reconstructed, and original core ownership may not be recoverable from already-conquered provinces. The map identity remains unchanged. Version 2 validates the new demographic and personnel fields.
+Foundations uses campaign format v4, validates demographic/personnel state and rejects v1–3. Earlier migration algorithms are retired; prior user files are not deleted. Strategic Command may bump the schema again as specified in [STRATEGIC_COMMAND.md](STRATEGIC_COMMAND.md). Preserve integer headcount, reservations, casualty and recovery accounting, map identity and deterministic continuation for current saves.
