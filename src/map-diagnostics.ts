@@ -14,6 +14,12 @@ interface Sample {
     provincePaths: number;
     pixiRenders: number;
     models?: ModelDiagnostics;
+    terrainTotal: number;
+    riverTriangles: number;
+    terrainDraws: number;
+    cache?: number[];
+    gpuResources?: number[];
+    fallback: string;
 }
 
 /** F3 panel: frame intervals during motion, actual Three.js submission counters.
@@ -74,7 +80,22 @@ export class MapDiagnostics {
                   ' ms'
                 : 'Motion    idle (on demand)',
             'CPU/frame ' + sample.cpuMs.toFixed(2) + ' ms (submission)',
-            'Triangles ' + sample.triangles.toLocaleString('en-US'),
+            'Terrain tris ' +
+                sample.triangles.toLocaleString('en-US') +
+                ' / ' +
+                sample.terrainTotal.toLocaleString('en-US'),
+            'River tris ' + sample.riverTriangles + ' · terrain draws ' + sample.terrainDraws,
+            ...(sample.cache
+                ? [
+                      'Atlas chunks active/resident ' + sample.cache[0] + '/' + sample.cache[1],
+                      'Atlas buffers ' + (sample.cache[2] / 1048576).toFixed(2) + ' MiB',
+                      'Cache hits/misses/evictions ' + sample.cache.slice(3).join('/'),
+                  ]
+                : []),
+            ...(sample.gpuResources
+                ? ['GL geometries/textures ' + sample.gpuResources.join('/')]
+                : []),
+            ...(sample.fallback ? ['Flat fallback: ' + sample.fallback] : []),
             'Draw calls ' + sample.drawCalls + ' (Three total)',
             'Terrain DPR ' + sample.resolution.toFixed(2),
             'Province paths ' + sample.provincePaths,

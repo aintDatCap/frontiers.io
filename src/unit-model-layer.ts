@@ -293,7 +293,7 @@ export class UnitModelLayer {
             pixels = lod === 1 ? 32 : 54;
         const visible = candidates
             .map((c) => {
-                const ground = c.kind === 'naval' ? 0 : this.heightAt(c.x, c.y, v.zoom);
+                const ground = this.heightAt(c.x, c.y, v.zoom);
                 const screenX = c.x * v.zoom + v.ox,
                     screenY = c.y * v.zoom * cos - ground * v.zoom * sin + v.oy;
                 return {

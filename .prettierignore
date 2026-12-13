@@ -10,3 +10,6 @@ package-lock.json
 public/rivers.json
 test-results/
 playwright-report/
+
+# Deterministic generated atlas manifest
+public/atlas/manifest.json

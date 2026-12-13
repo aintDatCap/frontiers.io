@@ -7,8 +7,8 @@ import type { MapRaster } from './game';
 import { ensureStrategy } from './strategy';
 import { ensurePlans, visibleProvinceIds } from './plans';
 import { MAP_WIDTH as W, MAP_HEIGHT as H, mapX, mapY, rasterColumn } from './map-raster';
-import { TerrainScene, cameraTilt, projectSurfaceY, unprojectSurfaceY } from './terrain-scene';
-import { ATLAS_BACKGROUND_COLOR, ATLAS_SEA_COLOR, atlasPoliticalColor } from './terrain-material';
+import { TerrainScene, cameraTilt, projectSurfaceY } from './terrain-scene';
+import { ATLAS_SEA_COLOR, atlasPoliticalColor } from './terrain-material';
 import { MapBorders, MAX_MAP_ZOOM, simplifyBorder, type BorderPath } from './map-borders';
 import { mapLod, provinceOpacity, smoothstep } from './map-lod';
 import { MapDiagnostics } from './map-diagnostics';
@@ -103,6 +103,9 @@ export class WarMap {
 
     private visibleIds?: Set<number>;
     private cities: Province[] = [];
+    private occupied: Province[] = [];
+    private occupationLegend?: HTMLElement;
+    private terrainFallback = '';
     private labelsCache = new Map<string, Text>();
     private labelOccurrences = new Map<string, number>();
     private borders!: MapBorders;
@@ -137,6 +140,7 @@ export class WarMap {
     private zoomTarget = 1;
     private zoomAnchor = { x: 0, y: 0 };
     private lastOverlay = 0;
+    private overlayTilt = 0;
     private lastPalette = '';
     private disposed = false;
     private labelBoxes: { x: number; y: number; w: number; h: number }[] = [];
@@ -151,7 +155,7 @@ export class WarMap {
         await this.app.init({
             resizeTo: host,
             autoStart: false,
-            background: ATLAS_BACKGROUND_COLOR,
+            background: 0x000000,
             backgroundAlpha: 0,
             antialias: true,
             resolution: Math.min(devicePixelRatio, 2),
@@ -181,6 +185,7 @@ export class WarMap {
         }
         this.borders = new MapBorders(this.pixels, this.canvas.width, this.canvas.height);
         this.texture = Texture.from(this.canvas);
+        this.texture.source.scaleMode = 'nearest';
         this.base = new Sprite(this.texture);
         this.base.width = W;
         this.base.height = H;
@@ -200,13 +205,20 @@ export class WarMap {
                 this.world,
                 this.raster,
                 () => this.requestFrame(),
+                this.listeners.signal,
             );
+            if (this.disposed) {
+                this.terrainScene.destroy();
+                return;
+            }
             this.base.visible = false;
         } catch (error) {
+            if (this.disposed) return;
             // A second WebGL context is optional: preserve gameplay with the 2D map.
+            this.terrainFallback = error instanceof Error ? error.message : String(error);
             console.warn('3D terrain unavailable; using flat map', error);
-            host.querySelector('.terrain-canvas')?.remove();
         }
+        if (this.disposed) return;
         this.installModelControls(host);
         this.resizeObserver = new ResizeObserver(() => this.app.queueResize());
         this.resizeObserver.observe(host);
@@ -459,6 +471,14 @@ export class WarMap {
             effects.disabled = true;
             panel.title = '3D terrain unavailable; NATO counters remain enabled';
         }
+        const legend = document.createElement('span');
+        legend.className = 'occupation-legend';
+        legend.textContent = '/// Occupied territory';
+        legend.title = 'Controller differs from legal owner; visible territory only';
+        legend.setAttribute('aria-label', 'Diagonal marks indicate occupied territory');
+        legend.hidden = true;
+        panel.append(legend);
+        this.occupationLegend = legend;
         host.append(panel);
         this.modelControls = panel;
     }
@@ -474,7 +494,7 @@ export class WarMap {
                 this.raster.ids[row * this.raster.width + rasterColumn(a, this.raster.width)];
             return (
                 this.ps.get(cell)?.terrain === 'sea' &&
-                (this.terrainScene?.heightAt(a, b, 48) ?? 0) < 0.05
+                [1, 8, 48].every((z) => (this.terrainScene?.heightAt(a, b, z) ?? 0) < 0.05)
             );
         };
         const level = unitLod(this.zoom);
@@ -582,7 +602,11 @@ export class WarMap {
     }
     private refreshOverlay(force = false) {
         const now = performance.now();
-        if (force || now - this.lastOverlay >= 85) {
+        if (
+            force ||
+            now - this.lastOverlay >= 85 ||
+            Math.abs(Math.tan(this.tilt) - Math.tan(this.overlayTilt)) * 10 * this.scaleY > 1
+        ) {
             this.lastOverlay = now;
             this.drawOverlay(false);
         }
@@ -632,11 +656,7 @@ export class WarMap {
             gy = (y - this.oy) / this.scaleY;
         return [
             gx,
-            this.terrainScene
-                ? unprojectSurfaceY(gx, gy, this.tilt, (a, b) =>
-                      this.terrainScene!.heightAt(a, b, this.zoom),
-                  )
-                : gy,
+            this.terrainScene ? this.terrainScene.unprojectY(gx, gy, this.tilt, this.zoom) : gy,
         ] as const;
     }
     private zoomAround(z: number, x: number, y: number) {
@@ -689,6 +709,7 @@ export class WarMap {
     private renderTerrain(moving = false, now = 0) {
         this.app.canvas.dataset.mapZoom = this.zoom.toFixed(3);
         this.app.canvas.dataset.mapOffsetX = this.ox.toFixed(3);
+        this.app.canvas.dataset.mapOffsetY = this.oy.toFixed(3);
         const active =
             !this.modelAnimationPaused &&
             this.modelEffects &&
@@ -772,6 +793,19 @@ export class WarMap {
         canvas.dataset.provincePaths = String(this.provincePaths);
         canvas.dataset.borderBuilds = String(this.borderBuilds);
         canvas.dataset.terrainTriangles = String(terrain?.triangles ?? 0);
+        canvas.dataset.terrainTotalTriangles = String(terrain?.totalTriangles ?? 0);
+        canvas.dataset.terrainRiverTriangles = String(terrain?.riverTriangles ?? 0);
+        canvas.dataset.terrainDrawCalls = String(terrain?.terrainDraws ?? 0);
+        canvas.dataset.terrainResidentChunks = String(terrain?.residentChunks ?? 0);
+        canvas.dataset.terrainActiveChunks = String(terrain?.activeChunks ?? 0);
+        canvas.dataset.terrainResidentBytes = String(terrain?.residentBytes ?? 0);
+        canvas.dataset.terrainCacheHits = String(terrain?.cacheHits ?? 0);
+        canvas.dataset.terrainCacheMisses = String(terrain?.cacheMisses ?? 0);
+        canvas.dataset.terrainCacheEvictions = String(terrain?.cacheEvictions ?? 0);
+        canvas.dataset.terrainGeometries = String(terrain?.geometries ?? 0);
+        canvas.dataset.terrainTextures = String(terrain?.textures ?? 0);
+        canvas.dataset.terrainFallback = this.terrainFallback;
+        canvas.dataset.mapCpuMs = (performance.now() - start).toFixed(3);
         canvas.dataset.unitModelLod = String(terrain?.models.lod ?? 0);
         canvas.dataset.unitModelInstances = String(terrain?.models.instances ?? 0);
         canvas.dataset.unitModelTriangles = String(terrain?.models.triangles ?? 0);
@@ -801,6 +835,21 @@ export class WarMap {
             provincePaths: this.provincePaths,
             pixiRenders: this.pixiRenders,
             models: terrain?.models,
+            terrainTotal: terrain?.totalTriangles ?? 0,
+            riverTriangles: terrain?.riverTriangles ?? 0,
+            terrainDraws: terrain?.terrainDraws ?? 0,
+            cache: terrain
+                ? [
+                      terrain.activeChunks,
+                      terrain.residentChunks,
+                      terrain.residentBytes,
+                      terrain.cacheHits,
+                      terrain.cacheMisses,
+                      terrain.cacheEvictions,
+                  ]
+                : undefined,
+            gpuResources: terrain ? [terrain.geometries, terrain.textures] : undefined,
+            fallback: this.terrainFallback,
         });
         if (
             moving ||
@@ -893,7 +942,9 @@ export class WarMap {
         const key =
             this.mode +
             '|' +
-            this.world.provinces.map((p) => palette.get(p.id) + ':' + p.controller).join(',');
+            this.world.provinces
+                .map((p) => palette.get(p.id) + ':' + p.controller + ':' + p.owner)
+                .join(',');
         if (key === this.lastPalette) {
             this.drawOverlay();
             return;
@@ -951,6 +1002,15 @@ export class WarMap {
         }
         this.countryLabels.sort((a, b) => b.count - a.count);
     }
+    private labelOverlaps(box: { x: number; y: number; w: number; h: number }) {
+        return this.labelBoxes.some(
+            (b) =>
+                box.x < b.x + b.w &&
+                box.x + box.w > b.x &&
+                box.y < b.y + b.h &&
+                box.y + box.h > b.y,
+        );
+    }
     private label(
         text: string,
         x: number,
@@ -970,18 +1030,8 @@ export class WarMap {
             w,
             h,
         };
-        if (
-            avoidOverlap &&
-            this.labelBoxes.some(
-                (b) =>
-                    box.x < b.x + b.w &&
-                    box.x + box.w > b.x &&
-                    box.y < b.y + b.h &&
-                    box.y + box.h > b.y,
-            )
-        )
-            return;
-        if (avoidOverlap) this.labelBoxes.push(box);
+        if (avoidOverlap && this.labelOverlaps(box)) return false;
+        this.labelBoxes.push(box);
         const baseKey = [text, Math.round(fontSize), color, centered].join('|');
         const occurrence = this.labelOccurrences.get(baseKey) ?? 0;
         this.labelOccurrences.set(baseKey, occurrence + 1);
@@ -1007,6 +1057,7 @@ export class WarMap {
         t.visible = true;
         t.scale.set(1 / this.zoom, 1 / this.scaleY);
         t.position.set(x, y);
+        return true;
     }
     private drawStrategicBorders() {
         this.borderLayer.visible = false;
@@ -1027,6 +1078,9 @@ export class WarMap {
             if ((a.terrain === 'sea') !== (b.terrain === 'sea')) coast.push(path);
             else if (a.terrain !== 'sea' && a.controller !== b.controller) national.push(path);
         }
+        // A global tabletop uses native one-pixel lines: triangulated round
+        // joins over the entire world caused a 5x software-renderer regression.
+        // Regional views retain the wider screen-space strokes.
         const stroke = (paths: BorderPath[], color: number, alpha: number) => {
             for (const path of paths) {
                 const points = simplifyBorder(path.points, 0.65);
@@ -1035,8 +1089,8 @@ export class WarMap {
             }
             if (paths.length) layer.stroke({ color, alpha, pixelLine: true });
         };
-        stroke(coast, 0x263e43, 0.48);
-        stroke(national, 0x25332f, 0.86);
+        stroke(coast, 0x344c55, 0.68);
+        stroke(national, 0x303b34, 1);
     }
     private drawBorderPath(graphics: Graphics, path: BorderPath) {
         const { points } = path;
@@ -1100,15 +1154,19 @@ export class WarMap {
         const stroke = (paths: BorderPath[], color: number, width: number, alpha: number) => {
             if (!paths.length || alpha <= 0) return;
             for (const path of paths) this.drawBorderPath(layer, path);
-            layer.stroke({ color, width: width / this.zoom, alpha, cap: 'round', join: 'round' });
+            layer.stroke({
+                color,
+                width: width / Math.sqrt(this.zoom * this.scaleY),
+                alpha,
+                cap: 'round',
+                join: 'round',
+            });
         };
         this.provincePaths = provinces.length + sea.length;
-        stroke(sea, 0x183f4e, 0.8, 0.22 * opacity);
-        stroke(coast, 0x263e43, 0.9, 0.48);
-        stroke(provinces, 0x252c22, 1.15, 0.55 * opacity);
-        const tactical = smoothstep(1.8, 8, this.zoom);
-        stroke(countries, 0x25332f, 1.3 + 1.1 * tactical, 0.72 + 0.14 * tactical);
-        stroke(countries, 0xded1aa, 0.8, 0.78 * tactical);
+        stroke(sea, 0x344c55, 0.7, 0.2 * opacity);
+        stroke(coast, 0x344c55, 1.0, 0.72);
+        stroke(provinces, 0x344039, 1.0, 0.68 * opacity);
+        stroke(countries, 0x30372e, 2.1, 0.95);
     }
     drawOverlay(worldChanged = true) {
         if (worldChanged) {
@@ -1116,7 +1174,16 @@ export class WarMap {
                 ? visibleProvinceIds(this.world, this.world.player)
                 : undefined;
             this.cities = this.world.provinces.filter((p) => p.vp > 0);
+            this.occupied = this.world.provinces.filter(
+                (p) =>
+                    p.terrain !== 'sea' &&
+                    p.owner !== p.controller &&
+                    !!p.owner &&
+                    !!p.controller &&
+                    (!this.visibleIds || this.visibleIds.has(p.id)),
+            );
         }
+        this.overlayTilt = this.tilt;
         this.overlay.clear();
         const previous = new Map(this.modelCandidates.map((c) => [c.unitId, c.pose]));
         this.modelCandidates = [];
@@ -1175,21 +1242,6 @@ export class WarMap {
                 );
             }
         }
-        for (const p of this.cities) {
-            if (!viewport(p) || (this.zoom < 2.8 && p.vp < 10)) continue;
-            const [x, y] = this.xy(p);
-            this.overlay.circle(x, y, 1.3 * size).fill(0xffe7ac);
-            if (this.zoom > 2.8)
-                this.label(
-                    p.name,
-                    x + 4 / this.zoom,
-                    y + 4 / this.scaleY,
-                    7 * size,
-                    0xffeac1,
-                    false,
-                    true,
-                );
-        }
         const visible = this.visibleIds;
         const groups = new Map<string, Unit[]>();
         const selectedProvince = this.world.units.find((u) => u.id === this.unit)?.province;
@@ -1212,6 +1264,8 @@ export class WarMap {
             list.push(u);
             groups.set(key, list);
         }
+        const stackBadges: { x: number; y: number; pixels: number; count: number }[] = [];
+        const stackedProvinces = new Set<number>();
         for (const list of groups.values()) {
             const u =
                 (miniatures
@@ -1241,10 +1295,9 @@ export class WarMap {
                 : undefined;
             if (candidate) this.modelCandidates.push(candidate);
             const [x, y0] = this.xy(p),
-                y = y0 + (candidate ? (this.zoom >= 20 ? 25 : 17) : -8) / this.scaleY,
-                k = 7 * size;
+                y = y0 + (candidate ? (this.zoom >= 20 ? 25 : 17) : -8) / this.scaleY;
             const color = this.world.nations[u.tag]?.color ?? 0x999999;
-            const pixels = candidate ? 10 : Math.max(5, Math.round(k * this.zoom));
+            const pixels = candidate ? 10 : Math.max(5, Math.round(7 * size * this.zoom));
             const style = [color, u.kind, u.id === this.unit, pixels].join(':');
             let counter = this.counters.get(u.id);
             if (!counter) {
@@ -1304,9 +1357,148 @@ export class WarMap {
                     unit: u.id,
                 });
             g.scale.set(1 / this.zoom, 1 / this.scaleY);
+            this.labelBoxes.push({
+                x: x * this.zoom + this.ox - pixels * 0.8 - 2,
+                y: y * this.scaleY + this.oy - pixels * 0.5 - 2,
+                w: pixels * 1.6 + 4,
+                h: pixels + 4,
+            });
+            if (candidate)
+                this.labelBoxes.push({
+                    x: candidate.x * this.zoom + this.ox - 21,
+                    y: this.projectedY(candidate.x, candidate.y) * this.scaleY + this.oy - 25,
+                    w: 42,
+                    h: 46,
+                });
+            stackedProvinces.add(p.id);
             if (list.length > 1 && this.zoom >= 0.9)
-                this.label(String(list.length), x + k * 0.6, y - k * 0.8, 6 * size, 0xffffff);
+                stackBadges.push({ x, y, pixels, count: list.length });
         }
+        // Formation totals are mandatory; try nonoverlapping positions after all
+        // counter/model bounds are known, and never suppress a total.
+        for (const { x, y, pixels, count } of stackBadges) {
+            const offsets = [
+                [pixels * 0.8 + 5, pixels * 0.5 + 4],
+                [-pixels * 0.8 - 17, pixels * 0.5 + 4],
+                [pixels * 0.8 + 24, 0],
+            ];
+            if (
+                !offsets.some(([dx, dy]) =>
+                    this.label(
+                        String(count),
+                        x + dx / this.zoom,
+                        y + dy / this.scaleY,
+                        6 * size,
+                        0xffffff,
+                        false,
+                        true,
+                    ),
+                )
+            ) {
+                const [dx, dy] = offsets[0];
+                this.label(
+                    String(count),
+                    x + dx / this.zoom,
+                    y + dy / this.scaleY,
+                    6 * size,
+                    0xffffff,
+                );
+            }
+        }
+        this.app.canvas.dataset.stackCountLabels = String(stackBadges.length);
+        const occupationCells = new Set<string>();
+        if (this.mode === 'political')
+            for (const p of this.occupied) {
+                if (!viewport(p) || (this.countryFilter && !this.countryFilter.has(p.controller)))
+                    continue;
+                const [x, y] = this.xy(p);
+                const key =
+                    Math.floor((x * this.zoom + this.ox) / 18) +
+                    ':' +
+                    Math.floor((y * this.scaleY + this.oy) / 18);
+                if (occupationCells.has(key)) continue;
+                occupationCells.add(key);
+                const stacked = stackedProvinces.has(p.id);
+                const offsets = stacked
+                    ? [
+                          [-36, 12],
+                          [-36, -10],
+                          [24, -22],
+                          [0, 38],
+                      ]
+                    : [
+                          [-5, -6],
+                          [-18, 9],
+                          [12, -12],
+                      ];
+                const sx = x * this.zoom + this.ox,
+                    sy = y * this.scaleY + this.oy;
+                const [dx, dy] =
+                    offsets.find(
+                        ([dx, dy]) =>
+                            !this.labelOverlaps({ x: sx + dx - 2, y: sy + dy - 2, w: 14, h: 9 }),
+                    ) ?? offsets[0];
+                const a = x + dx / this.zoom,
+                    b = y + dy / this.scaleY;
+                this.labelBoxes.push({ x: sx + dx - 2, y: sy + dy - 2, w: 14, h: 9 });
+                if (stacked)
+                    this.overlay
+                        .rect(
+                            a - 2 / this.zoom,
+                            b - 2 / this.scaleY,
+                            14 / this.zoom,
+                            9 / this.scaleY,
+                        )
+                        .fill(0xe4d5ad);
+                for (let i = 0; i < 3; i++)
+                    this.overlay
+                        .moveTo(a + (i * 3) / this.zoom, b + 4 / this.scaleY)
+                        .lineTo(a + (i * 3 + 3) / this.zoom, b);
+                this.overlay.stroke({
+                    color: 0x30372e,
+                    width: 1.4 / Math.sqrt(this.zoom * this.scaleY),
+                    alpha: 0.9,
+                });
+            }
+        if (this.occupationLegend) this.occupationLegend.hidden = occupationCells.size === 0;
+        this.app.canvas.dataset.occupationMarkers = String(occupationCells.size);
+        const drawCity = (p: Province) => {
+            if (!viewport(p) || (this.zoom < 2.8 && p.vp < 10)) return;
+            const [x, y] = this.xy(p);
+            this.overlay.circle(x, y, 1.3 * size).fill(0xffe7ac);
+            if (this.zoom <= 2.8) return;
+            const preferred = miniatures ? 31 : 24;
+            const place = (dx: number, dy: number, avoidOverlap = true) =>
+                this.label(
+                    p.name,
+                    x + dx / this.zoom,
+                    y + dy / this.scaleY,
+                    7 * size,
+                    0xffeac1,
+                    false,
+                    avoidOverlap,
+                );
+            if (place(preferred, 4)) return;
+            // Give command-relevant city names alternatives outside the counter,
+            // miniature and mandatory formation-count reservations.
+            if (p.id === this.selected || stackedProvinces.has(p.id)) {
+                const fontSize = Math.max(9, Math.min(19, 7 * size * this.zoom));
+                const textWidth = p.name.length * fontSize * 0.63 + 4;
+                const offsets = [
+                    [44, -12],
+                    [-textWidth - 36, 4],
+                    [-textWidth / 2, -48],
+                    [-textWidth / 2, 62],
+                ];
+                if (offsets.some(([dx, dy]) => place(dx, dy))) return;
+                // The selected city must remain named even in a dense cluster.
+                if (p.id === this.selected) place(44, -12, false);
+            }
+        };
+        // Reserve the selected city's label before optional neighboring names.
+        const selectedCity = this.cities.find((p) => p.id === this.selected);
+        if (selectedCity) drawCity(selectedCity);
+        for (const p of this.cities) if (p !== selectedCity) drawCity(p);
         const tick = worldChanged && this.modelWorldHour !== this.world.hour;
         if (tick) this.modelWorldHour = this.world.hour;
         if (miniatures && this.modelEffects) {
@@ -1373,11 +1565,14 @@ export class WarMap {
         const p = this.ps.get(this.selected);
         if (p) {
             const [x, y] = this.xy(p);
-            if (provinceOpacity(this.zoom) > 0) {
-                for (const path of this.borders.forProvince(p.id))
-                    this.drawBorderPath(this.overlay, path);
-                this.overlay.stroke({ color: 0xffd68c, width: 1.6 / this.zoom });
-            }
+            for (const path of this.borders.forProvince(p.id))
+                this.drawBorderPath(this.overlay, path);
+            this.overlay.stroke({
+                color: 0xffd68c,
+                width: 2.5 / Math.sqrt(this.zoom * this.scaleY),
+                cap: 'round',
+                join: 'round',
+            });
             this.overlay
                 .circle(x, y, Math.max(2 / this.zoom, 2.5 * size))
                 .stroke({ color: 0xffd68c, width: 1.5 / this.zoom });

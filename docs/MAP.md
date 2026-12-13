@@ -1,6 +1,6 @@
 # Strategic Atlas — stylized 3D world map
 
-**Status: approved rework target; implementation pending.** This is the single
+**Status: implemented and independently reviewed; see [delivery ledger](STRATEGIC_ATLAS_REVIEW.md).** This is the single
 normative map specification, replacing the former realistic terrain direction.
 Read AGENTS.md, ART_BIBLE.md, UNIT_MODELS.md, GAME_DESIGN_GUIDE.md and IMPORT.md.
 Follow the mandatory independent 3D review loop below.
@@ -221,6 +221,10 @@ and complete independent feasible work; never fabricate approval.
   evidence and focused commits. No declaration of completion on partial scope.
 
 ## 8. Geographic sources and reproducibility
+
+Derived atlas build: `npm run map:atlas`. See the [art source and build guide](../art/strategic-atlas/README.md)
+and [review ledger](STRATEGIC_ATLAS_REVIEW.md) for fingerprints, independent
+review findings, repeat generation and measured acceptance status.
 
 Existing source generation: npm ci; npm run map; npm run map:rivers;
 uv venv .venv; uv pip install --python .venv/bin/python Pillow;

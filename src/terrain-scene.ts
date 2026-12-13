@@ -3,143 +3,102 @@ import {
     CanvasTexture,
     Color,
     DataTexture,
-    DoubleSide,
     Float32BufferAttribute,
+    BufferAttribute,
     Group,
     LinearFilter,
-    LinearMipmapLinearFilter,
+    NearestFilter,
     Mesh,
-    MeshBasicMaterial,
     OrthographicCamera,
-    PlaneGeometry,
     Scene,
     ShaderMaterial,
     NoColorSpace,
-    TextureLoader,
+    RedFormat,
     WebGLRenderer,
-    type Texture,
 } from 'three';
 import type { MapMode } from './map';
 import { UnitModelLayer, type Miniature, type ModelView } from './unit-model-layer';
-import { ATLAS_BACKGROUND_COLOR, createTerrainMaterial, politicalWeight } from './terrain-material';
+import {
+    ATLAS_BACKGROUND_COLOR,
+    createTerrainMaterial,
+    createRiverMaterial,
+    politicalWeight,
+} from './terrain-material';
 import { mapLod, smoothstep, terrainResolution, type MapLod } from './map-lod';
-import type { Province, World } from './types';
+import type { World } from './types';
 import type { MapRaster } from './game';
-import { MAP_WIDTH as W, MAP_HEIGHT as H, mapX, mapY, rasterColumn } from './map-raster';
+import { MAP_WIDTH as W, MAP_HEIGHT as H, mapX, mapY } from './map-raster';
+import { loadAtlas, type AtlasAssets } from './atlas-assets';
+import {
+    ATLAS_TILE,
+    ATLAS_COLS,
+    ATLAS_ROWS,
+    ATLAS_HEIGHT_LIMIT,
+    levelCounts,
+    type AtlasBounds,
+    type AtlasStride,
+} from './atlas-surface';
 
-const NX = 720,
-    NY = 300;
-const DEM_WIDTH = 1440,
-    DEM_HEIGHT = 600;
-const MAX_HEIGHT = 12;
 const DISTANCE = 1000;
+const CACHE_COUNT = 72,
+    CACHE_BYTES = 32 * 1024 * 1024;
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 
-/** Orthographic at strategic zoom, progressively inclined at tactical zoom. */
-export function cameraTilt(zoom: number): number {
-    const t = smoothstep(4, 12, zoom);
-    return t * (Math.PI / 6);
+export function cameraTilt(zoom: number) {
+    return (smoothstep(4, 12, zoom) * Math.PI) / 6;
 }
-
-export function projectSurfaceY(y: number, height: number, tilt: number): number {
+export function projectSurfaceY(y: number, height: number, tilt: number) {
     return y - height * Math.tan(tilt);
 }
-
-/** Intersect the north/south orthographic camera ray with the heightfield.
- * Scan towards the camera first to resolve occluding slopes consistently. */
-export function unprojectSurfaceY(
-    x: number,
-    y: number,
-    tilt: number,
-    heightAt: (x: number, y: number) => number,
-): number {
-    const span = MAX_HEIGHT * Math.tan(tilt);
-    if (span < 0.001) return y;
-    let upper = y + span;
-    for (let i = 1; i <= 16; i++) {
-        const lower = y + span * (1 - i / 16);
-        if (projectSurfaceY(lower, heightAt(x, lower), tilt) <= y) {
-            let a = lower,
-                b = upper;
-            for (let j = 0; j < 10; j++) {
-                const mid = (a + b) / 2;
-                if (projectSurfaceY(mid, heightAt(x, mid), tilt) > y) b = mid;
-                else a = mid;
-            }
-            return (a + b) / 2;
-        }
-        upper = lower;
-    }
-    return y;
+interface RiverSegment {
+    x: number;
+    y: number;
+    X: number;
+    Y: number;
+    major: boolean;
+}
+interface Resident {
+    ground: Mesh<BufferGeometry, ShaderMaterial>;
+    river?: Mesh<BufferGeometry, ShaderMaterial>;
+    bytes: number;
+    triangles: number;
+    used: number;
 }
 
-type RiverLines = number[][][];
-interface TerrainAssets {
-    elevation?: Uint16Array;
-    rivers: RiverLines;
-}
-let assetsPromise: Promise<TerrainAssets> | undefined;
-function loadAssets(): Promise<TerrainAssets> {
-    return (assetsPromise ??= Promise.all([
-        fetch('/elevation.bin')
-            .then(async (response) => {
-                if (!response.ok) return undefined;
-                const buffer = await response.arrayBuffer();
-                if (buffer.byteLength !== DEM_WIDTH * DEM_HEIGHT * 2) return undefined;
-                // The serialized DEM is explicitly little endian.
-                const source = new DataView(buffer);
-                const values = new Uint16Array(DEM_WIDTH * DEM_HEIGHT);
-                for (let i = 0; i < values.length; i++) values[i] = source.getUint16(i * 2, true);
-                return values;
-            })
-            .catch(() => undefined),
-        fetch('/rivers.json')
-            .then(async (response) => (response.ok ? ((await response.json()) as RiverLines) : []))
-            .catch(() => [] as RiverLines),
-    ]).then(([elevation, rivers]) => ({ elevation, rivers })));
-}
-
-const naturalColors: Record<Province['terrain'], number> = {
-    plains: 0x89966b,
-    forest: 0x435f40,
-    mountain: 0xa39b88,
-    urban: 0x9c9885,
-    desert: 0xc3aa77,
-    jungle: 0x395e42,
-    marsh: 0x71866c,
-    sea: 0x405966,
-};
-
-/** Continuous physical terrain, with a separate political texture and heightfield. */
+/** Single opaque atlas material and bounded visible indexed mesh cache.
+ * Asset validation is completed before allocating the optional GL context. */
 export class TerrainScene {
-    readonly renderer: WebGLRenderer;
     private readonly scene = new Scene();
-    private readonly modelLayer: UnitModelLayer;
-    private modelChanged = false;
     private readonly camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 3000);
-    private readonly heights = new Float32Array((NX + 1) * (NY + 1));
-    private readonly groundLods: Record<MapLod, Group> = {
-        strategic: new Group(),
-        operational: new Group(),
-        tactical: new Group(),
-    };
-    private readonly rivers = new Group();
-    private readonly majorRivers = new Group();
+    private readonly modelLayer: UnitModelLayer;
+    private readonly texture: CanvasTexture;
+    private readonly physical: DataTexture;
+    private readonly lookup: DataTexture;
+    private readonly patterns: DataTexture;
+    private readonly ground: ShaderMaterial;
+    private readonly riverMaterial: ShaderMaterial;
+    private readonly groundGroup = new Group();
+    private readonly riverGroup = new Group();
+    private readonly riverSegments = new Map<number, RiverSegment[]>();
+    private readonly cache = new Map<string, Resident>();
+    private activeKeys = new Set<string>();
     private activeLod: MapLod = 'strategic';
     private pixelRatio = 1;
     private viewKey = '';
     private textureRevision = 0;
-    renderCount = 0;
-    private readonly texture: CanvasTexture;
-    private readonly geometries: BufferGeometry[] = [];
-    private readonly materials: (MeshBasicMaterial | ShaderMaterial)[] = [];
-    private readonly ground: ShaderMaterial;
-    private readonly physical: Texture;
-    private readonly biome: DataTexture;
-    private riverMaterial?: MeshBasicMaterial;
+    private modelChanged = false;
     private width = 0;
     private height = 0;
     private disposed = false;
+    private residentBytes = 0;
+    private cacheHits = 0;
+    private cacheMisses = 0;
+    private cacheEvictions = 0;
+    private submittedTriangles = 0;
+    private submittedRiverTriangles = 0;
+    private submittedTerrainDraws = 0;
+    private frame = 0;
+    renderCount = 0;
 
     static async create(
         host: HTMLElement,
@@ -147,284 +106,328 @@ export class TerrainScene {
         world: World,
         raster: MapRaster,
         invalidate: () => void = () => {},
+        signal?: AbortSignal,
     ) {
-        const [assets, imagery] = await Promise.all([
-            loadAssets(),
-            world.mapSource === 'local-hoi3'
-                ? Promise.resolve(undefined)
-                : new TextureLoader().loadAsync('/terrain.webp').catch(() => undefined),
-        ]);
-        return new TerrainScene(host, canvas, world, raster, assets, imagery, invalidate);
+        const assets = await loadAtlas(world, raster, signal);
+        signal?.throwIfAborted();
+        const renderer = new WebGLRenderer({
+            antialias: true,
+            alpha: false,
+            powerPreference: 'high-performance',
+        });
+        try {
+            const max = renderer.capabilities.maxTextureSize;
+            if (
+                canvas.width !== assets.manifest.raster.width ||
+                canvas.height !== assets.manifest.raster.height ||
+                max <
+                    Math.max(
+                        canvas.width,
+                        canvas.height,
+                        assets.manifest.patterns.width,
+                        assets.manifest.patterns.height,
+                        W,
+                        H,
+                    )
+            )
+                throw Error('Strategic Atlas texture capacity unavailable');
+            return new TerrainScene(host, canvas, renderer, assets, invalidate);
+        } catch (error) {
+            renderer.dispose();
+            renderer.forceContextLoss();
+            renderer.domElement.remove();
+            throw error;
+        }
     }
 
     private constructor(
         host: HTMLElement,
         canvas: HTMLCanvasElement,
-        world: World,
-        raster: MapRaster,
-        assets: TerrainAssets,
-        imagery?: Texture,
-        invalidate: () => void = () => {},
+        readonly renderer: WebGLRenderer,
+        private readonly assets: AtlasAssets,
+        invalidate: () => void,
     ) {
+        this.scene.background = new Color(ATLAS_BACKGROUND_COLOR);
+        this.texture = new CanvasTexture(canvas);
+        this.texture.colorSpace = NoColorSpace;
+        this.texture.flipY = false;
+        this.texture.magFilter = NearestFilter;
+        this.texture.minFilter = NearestFilter;
+        this.texture.generateMipmaps = false;
+        this.physical = new DataTexture(assets.paint, W, H);
+        this.physical.colorSpace = NoColorSpace;
+        this.physical.flipY = true;
+        this.physical.magFilter = LinearFilter;
+        this.physical.minFilter = LinearFilter;
+        this.physical.needsUpdate = true;
+        this.lookup = new DataTexture(
+            assets.lookup,
+            assets.manifest.raster.width,
+            assets.manifest.raster.height,
+        );
+        this.lookup.needsUpdate = true;
+        this.patterns = new DataTexture(
+            assets.patterns,
+            assets.manifest.patterns.width,
+            assets.manifest.patterns.height,
+            RedFormat,
+        );
+        this.patterns.needsUpdate = true;
+        for (const t of [this.lookup, this.patterns]) {
+            t.colorSpace = NoColorSpace;
+            t.flipY = false;
+            t.magFilter = NearestFilter;
+            t.minFilter = NearestFilter;
+            t.generateMipmaps = false;
+            t.unpackAlignment = 1;
+        }
+        this.ground = createTerrainMaterial(
+            this.texture,
+            this.physical,
+            this.lookup,
+            this.patterns,
+            assets.manifest.patterns.tilesPerRow,
+        );
+        this.riverMaterial = createRiverMaterial(
+            this.lookup,
+            this.patterns,
+            assets.manifest.patterns.tilesPerRow,
+        );
+        this.scene.add(this.groundGroup, this.riverGroup);
+        this.indexRivers();
         this.modelLayer = new UnitModelLayer(this.scene, invalidate, (x, y, zoom) =>
             this.heightAt(x, y, zoom),
         );
-        this.renderer = new WebGLRenderer({
-            antialias: true,
-            alpha: false,
-            powerPreference: 'high-performance',
-        });
+        renderer.domElement.className = 'terrain-canvas';
+        renderer.domElement.setAttribute('aria-hidden', 'true');
+        host.prepend(renderer.domElement);
+    }
 
-        this.renderer.domElement.className = 'terrain-canvas';
-        this.renderer.domElement.setAttribute('aria-hidden', 'true');
-        host.prepend(this.renderer.domElement);
-        this.scene.background = new Color(ATLAS_BACKGROUND_COLOR);
-        const provinces = new Map(world.provinces.map((p) => [p.id, p]));
-        const at = (x: number, y: number): Province | undefined => {
-            if (x < 0 || x > W || y < 0 || y > H) return undefined;
-            const row = clamp(Math.floor((y / H) * raster.height), 0, raster.height - 1);
-            return provinces.get(raster.ids[row * raster.width + rasterColumn(x, raster.width)]);
-        };
-        const dem = world.mapSource === 'local-hoi3' ? undefined : assets.elevation;
-
-        for (let row = 0; row <= NY; row++)
-            for (let col = 0; col <= NX; col++) {
-                const x = (col / NX) * W,
-                    y = (row / NY) * H,
-                    p = at(x, y);
-                let h = 0;
-                if (p && p.terrain !== 'sea') {
-                    if (dem) {
-                        const sy = clamp(Math.floor((y / H) * DEM_HEIGHT), 0, DEM_HEIGHT - 1);
-                        const meters = dem[sy * DEM_WIDTH + rasterColumn(x, DEM_WIDTH)];
-                        h = MAX_HEIGHT * Math.pow(clamp(meters / 9000, 0, 1), 0.85);
-                    } else {
-                        const noise =
-                            0.5 +
-                            0.5 * Math.sin(x * 0.31 + y * 0.12) * Math.sin(y * 0.44 - x * 0.17);
-                        h =
-                            (p.terrain === 'mountain' ? 5.8 : p.terrain === 'desert' ? 1.1 : 0.35) *
-                            noise;
-                    }
-                }
-                const i = row * (NX + 1) + col;
-                this.heights[i] = h;
-            }
-
-        this.texture = new CanvasTexture(canvas);
-        this.texture.colorSpace = NoColorSpace;
-        this.texture.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
-        const maskWidth = Math.min(3600, raster.width),
-            maskHeight = Math.min(1500, raster.height);
-        const maskBytes = new Uint8Array(maskWidth * maskHeight * 4);
-        const fallback = document.createElement('canvas');
-        fallback.width = maskWidth;
-        fallback.height = maskHeight;
-        const context = fallback.getContext('2d')!;
-        const image = context.createImageData(maskWidth, maskHeight);
-        for (let y = 0; y < maskHeight; y++)
-            for (let x = 0; x < maskWidth; x++) {
-                const p = at(((x + 0.5) / maskWidth) * W, ((y + 0.5) / maskHeight) * H);
-                const kind = p?.terrain ?? 'sea',
-                    i = (y * maskWidth + x) * 4;
-                maskBytes[i] = kind === 'forest' || kind === 'jungle' ? 255 : 0;
-                maskBytes[i + 1] = kind === 'desert' ? 255 : 0;
-                maskBytes[i + 2] = kind === 'mountain' ? 255 : 0;
-                maskBytes[i + 3] = kind === 'sea' ? 0 : 255;
-                const color = naturalColors[kind];
-                image.data[i] = color >>> 16;
-                image.data[i + 1] = (color >>> 8) & 255;
-                image.data[i + 2] = color & 255;
-                image.data[i + 3] = 255;
-            }
-        context.putImageData(image, 0, 0);
-        this.biome = new DataTexture(maskBytes, maskWidth, maskHeight);
-        this.biome.flipY = true;
-        this.biome.magFilter = LinearFilter;
-        this.biome.minFilter = LinearMipmapLinearFilter;
-        this.biome.generateMipmaps = true;
-        this.biome.needsUpdate = true;
-        const maxTexture = this.renderer.capabilities.maxTextureSize;
-        if (
-            imagery &&
-            (!(imagery.image instanceof HTMLImageElement) ||
-                imagery.image.width > maxTexture ||
-                imagery.image.height > maxTexture)
-        ) {
-            imagery.dispose();
-            imagery = undefined;
+    heightAt(x: number, y: number, zoom = 48) {
+        return this.assets.surface.heightAt(x, y, zoom);
+    }
+    unprojectY(x: number, y: number, tilt: number, zoom: number) {
+        return this.assets.surface.unprojectY(x, y, tilt, zoom);
+    }
+    private isLand(x: number, y: number) {
+        if (x < 0 || x >= W || y < 0 || y >= H) return false;
+        const { raster, patterns } = this.assets.manifest;
+        const fx = (x / W) * raster.width,
+            fy = (y / H) * raster.height;
+        let col = Math.floor(fx),
+            row = Math.floor(fy);
+        const offset = (row * raster.width + col) * 4,
+            b = this.assets.lookup;
+        const patch = b[offset] + b[offset + 1] * 256 + b[offset + 2] * 65536;
+        if (patch) {
+            const px = (patch % patterns.tilesPerRow) * 8 + Math.floor((fx - col) * 8);
+            const py = Math.floor(patch / patterns.tilesPerRow) * 8 + Math.floor((fy - row) * 8);
+            const slot = this.assets.patterns[py * patterns.width + px];
+            col = clamp(col + (slot % 3) - 1, 0, raster.width - 1);
+            row = clamp(row + Math.floor(slot / 3) - 1, 0, raster.height - 1);
         }
-        this.physical = imagery ?? new CanvasTexture(fallback);
-        this.physical.colorSpace = NoColorSpace;
-        this.physical.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
-        this.ground = createTerrainMaterial(this.texture, this.physical, this.biome, !!imagery);
-        this.materials.push(this.ground);
-        this.buildGround();
-        this.scene.add(this.rivers, this.majorRivers);
-        if (world.mapSource !== 'local-hoi3') this.buildRivers(assets.rivers, at);
+        return b[(row * raster.width + col) * 4 + 3] === 255;
     }
-
-    private buildGround() {
-        // At strategic scale the baked atlas already contains shaded relief.
-        const flat = new PlaneGeometry(W, H, 120, 50);
-        flat.translate(W / 2, -H / 2, 0);
-        this.groundLods.strategic.add(new Mesh(flat, this.ground));
-        this.geometries.push(flat);
-        // All chunks share global UVs and height samples. Normals are calculated
-        // using neighbors in the global grid, so lighting has no tile seams.
-        for (const lod of ['operational', 'tactical'] as const) {
-            const stride = lod === 'operational' ? 2 : 1,
-                tile = 30;
-            for (let y = 0; y < NY; y += tile)
-                for (let x = 0; x < NX; x += tile) {
-                    const sx = Math.min(tile, NX - x),
-                        sy = Math.min(tile, NY - y);
-                    const cols = sx / stride,
-                        rows = sy / stride;
-                    const geometry = new PlaneGeometry((sx * W) / NX, (sy * H) / NY, cols, rows);
-                    const pos = geometry.attributes.position,
-                        uv = geometry.attributes.uv,
-                        normal = geometry.attributes.normal;
-                    const sample = (a: number, b: number) =>
-                        this.heights[clamp(b, 0, NY) * (NX + 1) + clamp(a, 0, NX)];
-                    for (let r = 0; r <= rows; r++)
-                        for (let c = 0; c <= cols; c++) {
-                            const gx = x + c * stride,
-                                gy = y + r * stride,
-                                i = r * (cols + 1) + c;
-                            pos.setXYZ(i, (gx * W) / NX, (-gy * H) / NY, sample(gx, gy));
-                            uv.setXY(i, gx / NX, 1 - gy / NY);
-                            const dx =
-                                (sample(gx + stride, gy) - sample(gx - stride, gy)) /
-                                ((2 * stride * W) / NX);
-                            const dy =
-                                (sample(gx, gy + stride) - sample(gx, gy - stride)) /
-                                ((2 * stride * H) / NY);
-                            const norm = Math.hypot(dx, dy, 1);
-                            normal.setXYZ(i, -dx / norm, dy / norm, 1 / norm);
-                        }
-                    geometry.computeBoundingSphere();
-                    this.groundLods[lod].add(new Mesh(geometry, this.ground));
-                    this.geometries.push(geometry);
-                }
-        }
-        for (const group of Object.values(this.groundLods)) this.scene.add(group);
-    }
-
-    heightAt(x: number, y: number, zoom = 48): number {
-        if (x < 0 || x > W || y < 0 || y > H || mapLod(zoom) === 'strategic') return 0;
-        const stride = mapLod(zoom) === 'operational' ? 2 : 1;
-        const gx = ((x / W) * NX) / stride,
-            gy = ((y / H) * NY) / stride;
-        const ix = Math.min(NX / stride - 1, Math.floor(gx)),
-            iy = Math.min(NY / stride - 1, Math.floor(gy));
-        const fx = gx - ix,
-            fy = gy - iy,
-            i = iy * stride * (NX + 1) + ix * stride;
-        const a = this.heights[i],
-            b = this.heights[i + stride],
-            c = this.heights[i + stride * (NX + 1)],
-            d = this.heights[i + stride * (NX + 2)];
-        return fx + fy <= 1
-            ? a + (b - a) * fx + (c - a) * fy
-            : d + (c - d) * (1 - fx) + (b - d) * (1 - fy);
-    }
-
-    private buildRivers(lines: RiverLines, at: (x: number, y: number) => Province | undefined) {
-        const tiles = new Map<string, number[]>(),
-            majorTiles = new Map<string, number[]>();
-        const append = (target: Map<string, number[]>, x: number, y: number, points: number[]) => {
-            const key = Math.floor(x / 60) + ':' + Math.floor(y / 60);
-            let vertices = target.get(key);
-            if (!vertices) {
-                vertices = [];
-                target.set(key, vertices);
-            }
-            vertices.push(...points);
-        };
-        for (const line of lines) {
-            let totalLength = 0;
+    private indexRivers() {
+        for (const line of this.assets.rivers) {
+            let length = 0;
             for (let i = 1; i < line.length; i++) {
                 const dx = mapX(line[i][0]) - mapX(line[i - 1][0]);
                 if (Math.abs(dx) < W / 2)
-                    totalLength += Math.hypot(dx, mapY(line[i][1]) - mapY(line[i - 1][1]));
+                    length += Math.hypot(dx, mapY(line[i][1]) - mapY(line[i - 1][1]));
             }
-            const major = totalLength >= 16;
+            const major = length >= 16;
             for (let i = 1; i < line.length; i++) {
-                const [lonA, latA] = line[i - 1],
-                    [lonB, latB] = line[i];
-                const ax = mapX(lonA),
-                    ay = mapY(latA),
-                    bx = mapX(lonB),
-                    by = mapY(latB);
+                const ax = mapX(line[i - 1][0]),
+                    ay = mapY(line[i - 1][1]),
+                    bx = mapX(line[i][0]),
+                    by = mapY(line[i][1]);
                 if (Math.abs(bx - ax) > W / 2) continue;
                 const distance = Math.hypot(bx - ax, by - ay);
                 if (distance < 0.001) continue;
-                const steps = Math.ceil(distance / 0.75),
-                    halfWidth = 0.035;
-                const nx = (-(by - ay) / distance) * halfWidth,
-                    ny = ((bx - ax) / distance) * halfWidth;
-
-                for (let j = 0; j < steps; j++) {
-                    const a = j / steps,
-                        b = (j + 1) / steps;
+                const count = Math.ceil(distance / 0.35);
+                for (let j = 0; j < count; j++) {
+                    const a = j / count,
+                        b = (j + 1) / count;
                     const x = ax + (bx - ax) * a,
                         y = ay + (by - ay) * a,
                         X = ax + (bx - ax) * b,
                         Y = ay + (by - ay) * b;
+                    const mx = (x + X) / 2,
+                        my = (y + Y) / 2;
                     if (
-                        at((x + X) / 2, (y + Y) / 2)?.terrain === 'sea' ||
-                        !at((x + X) / 2, (y + Y) / 2)
+                        ![
+                            [x, y],
+                            [mx, my],
+                            [X, Y],
+                        ].some(([a, b]) => this.isLand(a, b))
                     )
                         continue;
-                    const ribbon = (zoom: number) => {
-                        const point = (a: number, b: number) => [
-                            a,
-                            -b,
-                            this.heightAt(a, b, zoom) + 0.035,
-                        ];
-                        const p = point(x + nx, y + ny),
-                            q = point(x - nx, y - ny),
-                            r = point(X + nx, Y + ny),
-                            s = point(X - nx, Y - ny);
-                        return [...p, ...q, ...r, ...q, ...s, ...r];
-                    };
-                    append(tiles, x, y, ribbon(48));
-                    if (major) append(majorTiles, x, y, ribbon(8));
+                    const key =
+                        Math.floor(my / ATLAS_TILE) * ATLAS_COLS + Math.floor(mx / ATLAS_TILE);
+                    let segments = this.riverSegments.get(key);
+                    if (!segments) {
+                        segments = [];
+                        this.riverSegments.set(key, segments);
+                    }
+                    segments.push({ x, y, X, Y, major });
                 }
             }
         }
-        const material = new MeshBasicMaterial({
-            color: 0x527f89,
-            side: DoubleSide,
-            transparent: true,
-            depthWrite: false,
-            forceSinglePass: true,
-        });
-        this.riverMaterial = material;
-        for (const [chunks, group] of [
-            [tiles, this.rivers],
-            [majorTiles, this.majorRivers],
-        ] as const) {
-            for (const vertices of chunks.values()) {
-                const geometry = new BufferGeometry();
-                geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3));
-                geometry.computeBoundingSphere();
-                group.add(new Mesh(geometry, material));
-                this.geometries.push(geometry);
+    }
+    private riverMesh(index: number, lod: MapLod) {
+        if (lod === 'strategic') return;
+        const segments = this.riverSegments.get(index);
+        if (!segments?.length) return;
+        const vertices: number[] = [];
+        for (const { x, y, X, Y, major } of segments) {
+            if (lod === 'operational' && !major) continue;
+            const distance = Math.hypot(X - x, Y - y),
+                nx = (-(Y - y) / distance) * 0.035,
+                ny = ((X - x) / distance) * 0.035;
+            const ribbon = this.assets.surface.drapePolygon(
+                [
+                    [x + nx, y + ny],
+                    [x - nx, y - ny],
+                    [X - nx, Y - ny],
+                    [X + nx, Y + ny],
+                ],
+                lod,
+                0.028,
+            );
+            for (let i = 0; i < ribbon.length; i += 9) {
+                // Clip at the categorical shoreline in the fragment shader below.
+                vertices.push(...ribbon.slice(i, i + 9));
             }
         }
-        this.materials.push(material);
+        if (!vertices.length) return;
+        const geometry = new BufferGeometry();
+        geometry.setAttribute('position', new Float32BufferAttribute(vertices, 3));
+        geometry.computeBoundingSphere();
+        const mesh = new Mesh(geometry, this.riverMaterial);
+        mesh.onBeforeRender = () => {
+            this.submittedRiverTriangles += vertices.length / 9;
+        };
+        return mesh;
     }
-
+    private acquire(
+        key: string,
+        bounds: AtlasBounds,
+        lod: MapLod,
+        stride: AtlasStride,
+        index = -1,
+    ) {
+        const cached = this.cache.get(key);
+        if (cached) {
+            cached.used = this.frame;
+            this.cacheHits++;
+            return cached;
+        }
+        this.cacheMisses++;
+        const { positions, normals, uv, indices } = this.assets.surface.buffers(
+            bounds,
+            lod,
+            stride,
+        );
+        const geometry = new BufferGeometry();
+        geometry.setAttribute('position', new BufferAttribute(positions, 3));
+        geometry.setAttribute('normal', new BufferAttribute(normals, 3));
+        geometry.setAttribute('uv', new BufferAttribute(uv, 2));
+        geometry.setIndex(new BufferAttribute(indices, 1));
+        geometry.computeBoundingSphere();
+        const ground = new Mesh(geometry, this.ground);
+        const triangles = indices.length / 3;
+        ground.onBeforeRender = () => {
+            this.submittedTriangles += triangles;
+            this.submittedTerrainDraws++;
+        };
+        const river = this.riverMesh(index, lod);
+        const bytes =
+            levelCounts(bounds, stride).bytes +
+            (river?.geometry.attributes.position.array.byteLength ?? 0);
+        const entry = { ground, river, triangles, bytes, used: this.frame };
+        this.groundGroup.add(ground);
+        if (river) this.riverGroup.add(river);
+        this.cache.set(key, entry);
+        this.residentBytes += bytes;
+        return entry;
+    }
+    private evict(key: string, entry: Resident) {
+        this.groundGroup.remove(entry.ground);
+        entry.ground.geometry.dispose();
+        if (entry.river) {
+            this.riverGroup.remove(entry.river);
+            entry.river.geometry.dispose();
+        }
+        this.cache.delete(key);
+        this.residentBytes -= entry.bytes;
+        this.cacheEvictions++;
+    }
+    private updateVisible(
+        width: number,
+        height: number,
+        zoom: number,
+        ox: number,
+        oy: number,
+        tilt: number,
+    ) {
+        const lod = mapLod(zoom);
+        const needed = new Set<string>();
+        const add = (key: string, bounds: AtlasBounds, stride: AtlasStride, index?: number) => {
+            needed.add(key);
+            const entry = this.acquire(key, bounds, lod, stride, index);
+            entry.ground.visible = true;
+            if (entry.river) entry.river.visible = true;
+        };
+        if (lod === 'strategic') add('strategic', [0, 0, W, H], 12);
+        else {
+            const sy = zoom * Math.cos(tilt),
+                margin = ATLAS_HEIGHT_LIMIT * Math.tan(tilt) + 2;
+            const left = clamp(Math.floor((-ox / zoom - 1) / ATLAS_TILE), 0, ATLAS_COLS - 1);
+            const right = clamp(
+                Math.floor(((width - ox) / zoom + 1) / ATLAS_TILE),
+                0,
+                ATLAS_COLS - 1,
+            );
+            const top = clamp(Math.floor((-oy / sy - margin) / ATLAS_TILE), 0, ATLAS_ROWS - 1);
+            const bottom = clamp(
+                Math.floor(((height - oy) / sy + margin) / ATLAS_TILE),
+                0,
+                ATLAS_ROWS - 1,
+            );
+            for (let y = top; y <= bottom; y++)
+                for (let x = left; x <= right; x++) {
+                    const index = y * ATLAS_COLS + x,
+                        c = this.assets.manifest.chunks[index];
+                    add(lod + ':' + index, c.bounds, c.levels[lod].stride, index);
+                }
+        }
+        for (const key of this.activeKeys)
+            if (!needed.has(key)) {
+                const entry = this.cache.get(key);
+                if (entry) {
+                    entry.ground.visible = false;
+                    if (entry.river) entry.river.visible = false;
+                }
+            }
+        this.activeKeys = needed;
+        this.activeLod = lod;
+        if (this.cache.size > CACHE_COUNT || this.residentBytes > CACHE_BYTES) {
+            const old = [...this.cache]
+                .filter(([key]) => !needed.has(key))
+                .sort((a, b) => a[1].used - b[1].used);
+            for (const [key, entry] of old) {
+                if (this.cache.size <= CACHE_COUNT && this.residentBytes <= CACHE_BYTES) break;
+                this.evict(key, entry);
+            }
+        }
+    }
     setModels(candidates: readonly Miniature[], view: ModelView) {
         this.modelChanged = this.modelLayer.update(candidates, view) || this.modelChanged;
     }
-
     modelHit(x: number, y: number) {
         return this.modelLayer.hit(x, y);
     }
-
     setView(
         width: number,
         height: number,
@@ -443,6 +446,7 @@ export class TerrainScene {
         if (key === this.viewKey && !this.modelChanged) return;
         this.modelChanged = false;
         this.viewKey = key;
+        this.frame++;
         if (ratio !== this.pixelRatio) {
             this.pixelRatio = ratio;
             this.renderer.setPixelRatio(ratio);
@@ -461,45 +465,52 @@ export class TerrainScene {
         this.camera.position.set(cx, -cy - DISTANCE * Math.sin(tilt), DISTANCE * Math.cos(tilt));
         this.camera.lookAt(cx, -cy, 0);
         this.camera.updateProjectionMatrix();
-        this.activeLod = mapLod(zoom);
-        for (const [lod, group] of Object.entries(this.groundLods))
-            group.visible = lod === this.activeLod;
-        this.ground.uniforms.strategic.value = 1 - smoothstep(3.2, 4, zoom);
+        this.updateVisible(width, height, zoom, ox, oy, tilt);
         this.ground.uniforms.politicalMix.value = politicalWeight(mode, zoom);
-        this.ground.uniforms.detail.value = smoothstep(4, 18, zoom);
-        const showTerrain = mode === 'political' || mode === 'terrain';
-        this.rivers.visible = showTerrain && this.activeLod === 'tactical';
-        this.majorRivers.visible = showTerrain && this.activeLod === 'operational' && zoom >= 6;
-        if (this.riverMaterial) this.riverMaterial.opacity = smoothstep(6, 12, zoom) * 0.82;
+        this.ground.uniforms.thematic.value = mode === 'political' || mode === 'terrain' ? 0 : 1;
+        this.ground.uniforms.refine.value = zoom >= 4 ? 1 : 0;
+        this.riverGroup.visible = (mode === 'political' || mode === 'terrain') && zoom >= 6;
+        this.riverMaterial.uniforms.alpha.value = smoothstep(6, 12, zoom) * 0.82;
+        this.submittedTriangles = 0;
+        this.submittedRiverTriangles = 0;
+        this.submittedTerrainDraws = 0;
         this.renderer.render(this.scene, this.camera);
         this.renderCount++;
     }
-
     diagnostics() {
         return {
             lod: this.activeLod,
             resolution: this.pixelRatio,
-            triangles: this.renderer.info.render.triangles,
+            triangles: this.submittedTriangles,
+            totalTriangles: this.assets.manifest.totals[this.activeLod],
+            riverTriangles: this.submittedRiverTriangles,
+            terrainDraws: this.submittedTerrainDraws,
             drawCalls: this.renderer.info.render.calls,
             renders: this.renderCount,
+            residentChunks: this.cache.size,
+            residentBytes: this.residentBytes,
+            activeChunks: this.activeKeys.size,
+            cacheHits: this.cacheHits,
+            cacheMisses: this.cacheMisses,
+            cacheEvictions: this.cacheEvictions,
+            geometries: this.renderer.info.memory.geometries,
+            textures: this.renderer.info.memory.textures,
             models: this.modelLayer.diagnostics(),
         };
     }
-
     updateTexture() {
         this.texture.needsUpdate = true;
         this.textureRevision++;
     }
-
     destroy() {
         if (this.disposed) return;
         this.disposed = true;
         this.modelLayer.dispose();
-        for (const geometry of this.geometries) geometry.dispose();
-        for (const material of this.materials) material.dispose();
-        this.texture.dispose();
-        this.physical.dispose();
-        this.biome.dispose();
+        for (const [key, entry] of this.cache) this.evict(key, entry);
+        this.ground.dispose();
+        this.riverMaterial.dispose();
+        for (const texture of [this.texture, this.physical, this.lookup, this.patterns])
+            texture.dispose();
         this.renderer.dispose();
         this.renderer.forceContextLoss();
         this.renderer.domElement.remove();

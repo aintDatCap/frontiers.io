@@ -35,7 +35,7 @@ Active target: [STRATEGIC_COMMAND.md](docs/STRATEGIC_COMMAND.md) and [ART_BIBLE.
 
 ## Strategic Atlas map and 3D assets
 
-Read [MAP.md](docs/MAP.md) for the approved map rework (pending implementation).
+Read [MAP.md](docs/MAP.md) for the implemented Strategic Atlas contract.
 Preserve geographic data and map identity, not legacy realistic rendering.
 Political colors must remain legible at all zoom levels. For new 3D models
 and map look development use Blender MCP and the mandatory modeling cycle
