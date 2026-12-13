@@ -23,9 +23,8 @@ La build frontiers.io implementa un insieme ampio di meccaniche indipendenti. **
 
 ## Stato e verifiche
 
-La specifica attiva è [STRATEGIC_COMMAND.md](STRATEGIC_COMMAND.md).
-La revisione Strategic Atlas è implementata in parte; il nuovo rework visivo
-della mappa è definito in [MAP.md](MAP.md) e non ancora implementato.
+La nuova direzione gameplay approvata, non ancora implementata, è [UNIFIED_GAMEPLAY.md](UNIFIED_GAMEPLAY.md); [STRATEGIC_COMMAND.md](STRATEGIC_COMMAND.md) conserva i contratti condivisi. La tabella sopra descrive la build v5, non il target.
+La revisione visiva Strategic Atlas è implementata; vedere [MAP.md](MAP.md) e [STRATEGIC_ATLAS_REVIEW.md](STRATEGIC_ATLAS_REVIEW.md).
 Il formato corrente dei salvataggi è v5. Le precedenti versioni non sono supportate.
 I risultati storici dei test sono nella storia Git; verificare HEAD con i
 comandi del README. Non sono certificate campagne complete fino al 1948,

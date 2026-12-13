@@ -51,10 +51,11 @@ La build è giocabile. I risultati dei test dipendono dalla revisione; eseguire 
 
 ## Documentazione attiva
 
-- [STRATEGIC_COMMAND.md](docs/STRATEGIC_COMMAND.md): gameplay, economia, ricerca, produzione e UX.
+- [UNIFIED_GAMEPLAY.md](docs/UNIFIED_GAMEPLAY.md): nuova direzione approvata, da implementare, per produzione, ricerca, addestramento e guerra.
+- [STRATEGIC_COMMAND.md](docs/STRATEGIC_COMMAND.md): contratti condivisi di simulazione, UX, economia e diplomazia.
 - [GAME_INTERFACE.md](docs/GAME_INTERFACE.md): interfaccia di gioco, componenti, responsive layout e criteri di verifica.
 - [ART_BIBLE.md](docs/ART_BIBLE.md): direzione artistica e pipeline.
-- [MAP.md](docs/MAP.md): nuovo atlante 3D stilizzato, colori politici persistenti, LOD e accettazione (implementazione in attesa).
+- [MAP.md](docs/MAP.md): nuovo atlante 3D stilizzato, colori politici persistenti, LOD e accettazione (implementato).
 - [UNIT_MODELS.md](docs/UNIT_MODELS.md): modelli, animazioni, LOD e ciclo di revisione indipendente.
 - [MANPOWER.md](docs/MANPOWER.md): contabilità del personale.
 - [GAME_DESIGN_GUIDE.md](docs/GAME_DESIGN_GUIDE.md): standard di progettazione e workflow LLM.

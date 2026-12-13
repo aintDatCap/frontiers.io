@@ -1,11 +1,12 @@
-# Strategic Command — game systems and interaction redesign
+# Strategic Command — shared simulation and interaction contracts
 
-Status: active game-system and UX contract; Strategic Command and Strategic
-Experience Overhaul are implemented in substantial part, not fully certified.
-The latest UX baseline is commit 6502410. MAP.md defines the approved pending
-map visual rework and supersedes prior rendering requirements. Read
-ART_BIBLE.md, MANPOWER.md, UNIT_MODELS.md, IMPORT.md and AGENTS.md.
-All example coefficients are gameplay assumptions, not historical measurements.
+Status: active shared contracts. [UNIFIED_GAMEPLAY.md](UNIFIED_GAMEPLAY.md)
+owns the approved, not-yet-implemented redesign of industry, production,
+research, training and operational command. This document retains shared
+constraints, not superseded gameplay controls. Baseline 55f9c11; actual
+runtime remains v5 until implementation. Read ART_BIBLE.md, MANPOWER.md,
+MAP.md, UNIT_MODELS.md, IMPORT.md and AGENTS.md.
+Example coefficients are gameplay assumptions, not historical measurements.
 
 ## 1. Product and scope
 
@@ -51,9 +52,8 @@ strategy.ts, game.ts and saves.ts. Inventory all callers, tests and scenario/cus
 initializers. Replace old per-institute/organization/project funding controls,
 discipline weights, manual institute assignments, manual state programs, old
 channel-specific queue actions, arbitrary stock reserve numbers, redundant
-production planning and country dropdowns, not just hide them. Retain useful
-phase accounting, organizational expertise and provenance only when they affect
-actual decisions; derive rather than persist aggregates when possible.
+production planning and country dropdowns, not just hide them. Retain necessary physical cost accounting, relevant expertise and provenance
+under the unified gameplay contract; derive rather than persist aggregates.
 Remove old aliases, fallback execution paths, retired types, exports, UI actions
 and migration-specific fixtures. Do not retain obsolete implementations behind
 advanced toggles. Keep map importer schema separate from campaign saves.
@@ -71,15 +71,15 @@ validation, replay determinism, explicit errors and robust import/export.
 Keep seven primary materials (coal, crude oil, ferrous metals, aluminum,
 copper, rubber, strategic alloys), non-stockable daily energy, fuel, supplies,
 money, integer personnel and gear. Quantities are normalized gameplay units,
-not real tonnes or dollars. Five real sectors: civilian, armament, vehicle,
-aircraft, shipbuilding; do not invent factory counts or a sixth sector.
-Province sites and damage are authoritative, national ledgers are derived.
+not real tonnes or dollars. Industrial establishments, shipyards and specialization are defined in
+[UNIFIED_GAMEPLAY.md](UNIFIED_GAMEPLAY.md). Province sites and damage are
+authoritative, national ledgers are derived.
 Preserve extraction/deposit limits, workforce and occupation effects,
 power/refining/synthesis, civilian essentials, storage, investment/retool
 downtime, repair, local docks and finite transport/merchant fleet.
 No unbounded industrial conversion, food commodity or low-level supply chains.
 
-Allocate actual work subject to funds, materials, energy and sector/dock
+Allocate actual work subject to funds, materials, energy and exclusively assigned establishment/dock
 capacity. Debit executed work once, produce actual integer items with bounded
 fractional carry, enforce storage/overflow and nonnegative balances.
 Daily worldwide trade must not favor iteration order or spend incoming funds
@@ -129,7 +129,7 @@ keyboard shortcuts compatible with map and focused controls.
 
 Single formatting/parse policy shared by all domains: compact stocks and
 manpower (12.4k, 1.24M); exact integer gear and people in drilldown/tooltips;
-signed net/day, meaningful one decimal work/day or small flow, integer
+signed net/day, integer establishment assignments, meaningful small flows, integer
 percentages, days to completion, explicit units. Small nonzero values must
 not masquerade as zero. Never print raw floating point or internal IDs in
 player UI, including input initial values and error messages. Internal
@@ -167,118 +167,14 @@ automatic within explicit funds/risk/embargo limits. Show source reliability,
 route, price, deliverable capacity and estimated remaining deficit; prefer
 eligible suppliers, never assume nominal offered quantity will arrive.
 
-Industry view: five sector utilization bars (installed/effective/used/idle,
-unavailable), regional drilldowns, civilian needs and workforce, expansion,
-repair and retool investment. Simple goal-oriented investment proposals plus
-meaningful direct commands with preview of real cost/time/location.
-Government: leadership presets Balanced, Scientific modernization,
-Military mobilization, International influence; advanced normalized allocation
-sums to 100%. Example research/officers/diplomacy/intelligence shares
-40/30/20/10, 65/20/10/5, 20/60/10/10, 25/20/35/20 respectively. Same semantic
-approach for civilian supply/investment/training policy and mobilization.
-Avoid layering presets on top of conflicting independent state.
+Industrial establishments, production, construction, research, training and
+national priorities are specified in [UNIFIED_GAMEPLAY.md](UNIFIED_GAMEPLAY.md)
+sections 2–5. Do not retain fractional production assignments, five independent
+capacity pools, mandatory public/private funding shares, four line goals or
+arbitrary competing budget sliders as legacy controls. Preserve physical costs,
+capacity, demand, stock, experience and legal trade constraints.
 
-## 7. Production — Lines / Equipment needs
-
-Production lines is the entry view. Equipment needs is a dedicated linked view. By equipment family show gross requirement (existing
-reinforcements, queued formations, upgrades, reserve target), compatible usable
-stock, committed/reserved inventory, expected net output over an explicit
-horizon (30 days default), uncovered need. Distinguish immediate shortage
-from projected deficit/surplus; do not double count stock or orders. Expose
-model compatibility, losses, readiness, demand by theatre, cost and uncertainty.
-Shared demand calculation is authoritative for AI and player forecasts.
-No assumption that obsolete or incompatible gear fills every need.
-
-Production: group lines by real sector, compact rows with original artwork,
-model, assigned/actual capacity, +/- discrete capacity, items/day, efficiency,
-goal, priority, lock/pause and status. Status must explain actual bottleneck
-(material, work, dock, retool, funds, fulfilled target), not raw internal string
-alone. Expand for inputs, costs, forecast, efficiency loss and model comparison.
-Use appropriate small increments for minor economies; no invented factories.
-Goals: Meet demand (derived requirement), Build reserves (policy derived),
-Continuous, Fixed order (integer target). Pause, cancel, switch model and
-lock remain real validated actions. Explain sunk work/gear and retool cost.
-No infinite hidden overproduction after demand is met.
-
-Industrial management modes: Manual (no autonomous line edits), Assisted
-(recommend plan, inspect impact, accept all/individual or adjust), Automatic
-(periodic rebalancing of unlocked lines only). Common planner considers
-replacements vs expansion, resources, actual available capacity, forecast
-demand, efficiency, retool cost and minimum commitments. Prioritize existing
-units, expansion or stockpiles via the national production priority; Balanced retains the prior weighting. The policy changes planner weights, not the physical reinforcement and equipment distribution rules. No daily churn, no overriding locks or
-explicit orders; explain unachievable goals and leave unspent capacity visible.
-Assisted preview must not mutate world or reserve gear twice; acceptance
-revalidates against current state. Reuse existing AI demand logic where sound,
-replace duplicated logic rather than build another planner.
-
-Recruitment lives under Military; construction under Economy. Recruitment: choose formation/template, count, reserve/active, deployment
-location and priority; show manpower, gear, training, docks, availability
-and estimated readiness before confirming. Queue creates real demand and
-reserves personnel once; cancellation releases only unspent reservations.
-Allow land/air/naval orders and existing HQ/brigade options. Separate
-recruitment, hull building and infrastructure where their costs differ.
-Create equipment plan from recruitment, not fake output. Show progress and
-deployment conditions; select theater or province geographically.
-
-## 8. Research — ownership-neutral goal-driven system
-
-The current public/industrial split is not a player obligation. One national
-knowledge network, project portfolio, capacity, budget, scheduler and validated
-catalog. Public institutions/state design bureaus AND private contractors
-can perform fundamental, applied, prototype, industrialization and doctrine
-work, and originate new equipment proposals. Ownership/control affects how
-work is directed and initiated, not blanket speed multipliers or exclusive
-tech availability. Industrial specialization is not synonymous with private
-ownership. No forced private work to unlock an industrial model, no forced
-public micro for doctrines. At equal resources/skills and priorities every
-channel can achieve equivalent required outcomes; any differences must be
-grounded in actual competence, funding, facilities, materials or commitment.
-Do not penalize nation for choosing automation or ownership model.
-
-National policy: public work share 0–100% (step 5, complementary private
-share), single investment level Limited/Standard/High with displayed actual
-budget/capacity/work and daily cost. State-directed 100%, Mixed 50%, Private-led
-20% illustrative presets. Example starts SOV 100%, USA 20%, GER 45%, ENG 50%
-public; not claims of historical shares. Both endpoints fully viable for
-every nation with sufficient resources. Real capacity depends on skilled
-workforce/education/infrastructure/knowledge/leadership/funds; no duplicate
-staff or independent budget multipliers. If privately financed work exists,
-account for its actual source within the same resource/capacity ledger.
-Changing ownership policy reassigns eligible work without deleting progress,
-free completion, double debit or deadlock; explain transitions.
-
-Priorities Low/Normal/High for land warfare, air, naval, industry, electronics,
-logistics and fundamental science; include doctrines in appropriate domains.
-Both public and private scheduling automated by default; optional explicit
-pin/priority/pause/cancel or manual project selection uses same scheduler.
-Goal (e.g. improved medium tank) expands real acyclic prerequisites and
-remaining phases, deduplicates shared prerequisites/goals, exposes estimated
-path, bottlenecks and resource requirements. Schedule feasible useful work
-when another project is blocked, retain progress, prevent starvation and
-unbounded project spam. No date-only arbitrary research lock or free points
-from shortages. Use stable ordering and bounded commitment; test scarce
-resources, zero funding, small nations and extreme investment.
-Theory may progress without aluminum; physical tests/prototypes require
-actual specific resources, work and funds, resume upon supply. Validated
-design cannot be produced before required stages. Preserve experience,
-knowledge effects, substitution, licensing and procurement.
-
-Four R&D views: Strategy (default: share, investment, priorities, goals and
-automation), Technologies (real prerequisite graph, inspect or pin target),
-Projects (one portfolio, phase, allocated work, ETA/bottleneck, provider
-provenance and controls), Designs (catalog, comparison, commission/offer,
-license/procurement). Remove separate public-vs-industrial start buttons,
-per-institute and organization funding, per-project funding shares, manual
-discipline weights and manual participant/program assembly. Optional
-organizational information is read-only unless demonstrably strategic.
-Research providers may originate useful competing designs under same
-constraints. Show stat deltas, production work/input costs, reliability,
-retool time and adoption fee. Offer automation: keep, review, or accept
-improvements within configurable meaningful cost/benefit limits; acceptance
-does not silently switch locked or existing production lines. No automatic
-licensing/foreign purchase without authorized budget and diplomatic eligibility.
-
-## 9. Map-first country interaction
+## 7. Map-first country interaction
 
 One reusable country selector/context used by diplomacy, trade, intelligence,
 licenses/procurement, lend-lease, scenario and custom setup where applicable.
@@ -296,17 +192,17 @@ Country picker accessible by keyboard; no compulsory geography knowledge.
 Trade shortage drilldown ranks actual eligible suppliers by deliverable
 quantity/cost/reliability/route; show constraints, not invented availability.
 
-## 10. Military and operational integration
+## 8. Military and operational integration
 
-Preserve detailed HQ hierarchy, land/air/naval/operations, logistics, theaters,
-plans, missions and manual orders. Hierarchical overview with readiness,
-personnel, supply and gear, expandable formations, posture and objectives.
-Select formation vs Locate on map are separate clear actions. Theater requests
-feed national demand without duplicating formation requirements. Follow MAP.md for the new visual geometry; preserve gameplay behavior and effects, including movement loops and combat
-feedback in UNIT_MODELS.md. New UI must not cover critical targets or change
-unit stats for visual purposes.
+Follow [UNIFIED_GAMEPLAY.md](UNIFIED_GAMEPLAY.md) sections 5–7 for contextual
+multi-selection, hierarchy, executable plans and single order ownership.
+Preserve valid movement, land/air/naval missions, logistics, combat mechanisms
+and casualty accounting except where explicitly replaced. Theater priorities
+and equipment requests must not duplicate formation requirements. Preserve
+MAP.md geometry and UNIT_MODELS.md visual effects. Select versus Locate remains
+distinct; do not expose hidden enemy state.
 
-## 11. Pause menu / Credits
+## 9. Pause menu / Credits
 
 Remove Save, Load, Export and Main menu from permanent footer. Menu button
 top right; Esc dismiss top overlay, then management view, then open pause
@@ -323,72 +219,24 @@ Remove scattered credits from map/HUD, not actual attribution obligations.
 Settings covers graphics/interface/gameplay/controls including existing
 auto-pause and scaling. Footer minimal contextual state only.
 
-## 12. Delivery stages and acceptance
+## 10. Delivery and acceptance
 
-All mandatory; stages are dependency order, not stop points. Follow [DEVELOPMENT_WORKFLOW.md](DEVELOPMENT_WORKFLOW.md), including separate independent visual and code reviewers for this hybrid redesign and a verified local commit after approval. Parent coordinates non-overlapping subagent ownership, reserves independent reviewer capacity, integrates and verifies.
+Follow the implementation order and end-to-end acceptance in
+[UNIFIED_GAMEPLAY.md](UNIFIED_GAMEPLAY.md), [GAME_DESIGN_GUIDE.md](GAME_DESIGN_GUIDE.md)
+and [DEVELOPMENT_WORKFLOW.md](DEVELOPMENT_WORKFLOW.md). Additional cross-cutting gates:
 
-1. Read skills/docs, identify HEAD and concurrent work, measure baseline
-   tests/LOC/state owners/flows/performance; architecture alternatives and gates.
-2. Art direction/pipeline and shared interactions/formatters; menu/credits/picker.
-3. Research policy and portfolio replacement, AI, scenarios, save schema.
-4. Production/needs/recruitment and economy reserve/trade/government integration.
-5. Art integration (all relevant screens/map/miniatures), military/navigation
-   polish, remove superseded code, audit every input and country selector.
-6. Integrated QA, independent review, fixes, document actual design, commit.
+- Test actual eligible suppliers, reserves, finite transport, embargoes,
+  trade drafts, country picker actions, cancellation/focus and invalidation.
+- Verify menu pause/resume, save/load/export, credits, settings, search and
+  persistence. Keep map identity, camera, selected entities and shortcuts.
+- Preserve political, diplomatic, intelligence and campaign actions and
+  custom setup. Update scenario initializers and validation with the new state.
+- Capture actual integrated UI, verify art provenance and asset coverage,
+  map interaction/LOD/zoom, performance and deterministic simulation. Do not
+  claim parity, historical precision, measured improvements or completion
+  without evidence. Retired contracts and earlier reports are in Git history.
 
-Acceptance evidence:
-
-- All current feature contracts remain reachable; no old duplicate UI/engine,
-  migration paths, arbitrary weight fields, oversized country dropdowns or
-  raw float leak. Verify search by source and exercised behavior, not LOC quota.
-- 0%, 50%, 100% public research: progress and complete representative theory,
-  technology, doctrine, model, phase and offer with actual constraints, same
-  budget/people not double spent. Switch policy mid-project; stable save/replay.
-  Run SOV/USA/GER/ENG and minor without per-project micro; shortage and zero
-  funding cases, shared prerequisite dedup, no deadlock or free unlock.
-- Demand, reserve forecasts and plan preview match actual steady-state results;
-  test replacement/recruitment/reserve and incompatible stock, no double count,
-  no stock lockout, energy flow, finite trade/docks, scarcity, embargo and
-  occupation damage, zero capacity, locks, cancellation, retool hysteresis.
-- Same planner commands/constraints for AI/player, all three production modes.
-  Multi-month peace/stress simulations on actual map with repeat hashes and
-  resource/personnel/gear/funding/capacity invariants. Test custom setup and
-  scenarios, new schema round trips and malformed/old rejection.
-- End-to-end map picker for every action and cancellation/focus/draft recovery;
-  verify existing combat/LOD/zoom/idle/keyboard/order tests. Menu pause/resume,
-  save/load/export, credits and confirmations. Test running simulation while
-  editing. Check exact alerts and no broken controls, console errors or overflow.
-- Capture and inspect real screenshots of every main/secondary view, modal and
-  key map zoom at reference, smaller and ultrawide sizes; review all generated
-  icons at actual HUD size and verify asset provenance/coverage. Keep generated
-  QA captures ignored; commit actual assets and reproducible scripts/reports.
-- Run npm run format:check, npm test, npm run build, full Playwright suite
-  (PLAYWRIGHT_CHANNEL=chrome npm run test:browser), Python importer tests and
-  ruff when affected. Run actual-map economic benchmark/profile scripts or
-  update them to current contracts; compare p95 tick/frame/interaction cost
-  and save size to measured baseline, justify regressions. Resolve baseline
-  formatting issues without overwriting concurrent work. Do not claim parity,
-  historical precision, performance gain or completion without evidence.
-- Final implementation report maps each section to actual files, tests,
-  measurements, retired symbols and decisions; honest open blockers only.
-  No stopping at documentation, green partial slice or mockup. Commit all
-  completed owned changes, no push unless authorized.
-
-## Current UX implementation baseline
-
-The seven command areas, compact HUD, sector-grouped production, equipment
-needs, national production priority, Military recruitment and Economy
-construction are implemented. Balanced, reinforcement, expansion and
-stockpile weight assisted/automatic allocation; physical equipment issuance,
-locked and fixed orders are unchanged. Recruitment previews personnel and
-equipment without mutation, pins a deployment province, revalidates it
-on confirmation, reserves personnel exactly once and optionally assigns HQ
-on completion (independent fallback if the HQ is unavailable). Research,
-laws, hierarchy and briefing have been reorganized. No React migration,
-full division designer or independent prediction engine was introduced.
-
-At 6502410: 143 unit tests, eight targeted browser cases and independent
-source review passed; build passed with a large-bundle warning. Full browser
-regression, long-war playtesting and global formatting were not certified.
-This is historical evidence for that revision only; retest current HEAD.
-Earlier implementation reports are available in Git, not active contracts.
+The seven command areas and existing v5 production/research interfaces are the
+implementation baseline, not a second target. The visual overhaul at 55f9c11
+retains its art direction; new gameplay is pending and must supersede the
+old mechanics rather than layering a second implementation on them.

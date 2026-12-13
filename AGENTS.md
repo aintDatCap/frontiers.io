@@ -29,13 +29,17 @@ Read and follow [DEVELOPMENT_WORKFLOW.md](docs/DEVELOPMENT_WORKFLOW.md) for ever
 
 Every completed repository-changing task must end with a verified local Git commit of only owned changes after review and verification; report its hash. Preserve concurrent work and the existing index; never push without explicit authorization. Parent owns delivery and integration even when delegating implementation.
 
-## Strategic Command redesign
+## Unified Gameplay redesign
 
-Active target: [STRATEGIC_COMMAND.md](docs/STRATEGIC_COMMAND.md) and [ART_BIBLE.md](docs/ART_BIBLE.md), superseding retired overhaul specifications. Preserve the map, importer, personnel and unit model contracts. Retired specifications and reports are available in Git history, not active instructions. Apply deep-refactoring for architecture/refactoring and mandatory code review as specified in the development workflow. Coordinate owned files and preserve concurrent work. Verify all acceptance gates before claiming completion.
+Read [UNIFIED_GAMEPLAY.md](docs/UNIFIED_GAMEPLAY.md) before implementing or reviewing gameplay. It is the approved pending target for discrete industrial establishments, integrated research, recruitment/training, logistics and map-first executable operations. It supersedes the former gameplay controls; do not preserve them behind advanced toggles. The existing v5 implementation is the baseline, not the target. Preserve shared simulation invariants and follow the complete implementation/review gates.
+
+## Strategic Command shared contracts
+
+Active shared contracts: [STRATEGIC_COMMAND.md](docs/STRATEGIC_COMMAND.md) and [ART_BIBLE.md](docs/ART_BIBLE.md), with gameplay changes governed by Unified Gameplay. Preserve the map, importer, personnel and unit model contracts. Retired specifications and reports are available in Git history, not active instructions. Apply deep-refactoring for architecture/refactoring and mandatory code review as specified in the development workflow. Coordinate owned files and preserve concurrent work. Verify all acceptance gates before claiming completion.
 
 ## Game Interface — visual and interaction design
 
-Read [GAME_INTERFACE.md](docs/GAME_INTERFACE.md) for all HUD, management screen, menu, UI asset and Studio work. The Painted Military Command Atlas extends the Art Bible with an asset-driven DOM-native game interface; preserve Strategic Command behavior. Use real in-game screenshots and independent visual/code review; Studio-only approval does not certify the game.
+Read [GAME_INTERFACE.md](docs/GAME_INTERFACE.md) for all HUD, management screen, menu, UI asset and Studio work. The Painted Military Command Atlas extends the Art Bible with an asset-driven DOM-native game interface; preserve shared Strategic Command behavior and implement the approved Unified Gameplay changes. Use real in-game screenshots and independent visual/code review; Studio-only approval does not certify the game.
 
 ## Strategic Atlas map and 3D assets
 

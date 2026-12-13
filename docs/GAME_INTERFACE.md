@@ -3,19 +3,19 @@
 Status: active visual and interaction contract. Read [ART_BIBLE.md](ART_BIBLE.md),
 [STRATEGIC_COMMAND.md](STRATEGIC_COMMAND.md), [GAME_DESIGN_GUIDE.md](GAME_DESIGN_GUIDE.md)
 and [DEVELOPMENT_WORKFLOW.md](DEVELOPMENT_WORKFLOW.md). Extend Painted Military
-Miniatures; do not replace simulation, save, map, or numerical contracts.
+Miniatures. [UNIFIED_GAMEPLAY.md](UNIFIED_GAMEPLAY.md) owns the pending mechanic changes; this document owns presentation and interaction quality.
 
 ## Experience and architecture
 
 The player commands a nation from an illustrated military tabletop, not a
 corporate dashboard. Preserve the persistent map, full management workspaces
-where useful, seven command areas, all actions, camera, selection, drafts,
+where useful, seven command areas, retained valid actions, camera, selection, drafts,
 scroll and keyboard behavior. World remains the sole authoritative state.
 
 The independent screenshot audit found that a color-only skin is insufficient:
 existing palette and icons are already useful. A separate canvas or framework
 UI would duplicate layout, hit testing and accessibility. Select asset-driven
-native TypeScript/DOM/CSS, preserve domain commands and semantic controls,
+native TypeScript/DOM/CSS, preserve valid domain commands and semantic controls,
 replace generic presentation and obsolete styles where feasible, and avoid
 unnecessary DOM replacement. No new UI framework, duplicate simulation or state
 store. Measure runtime effects rather than assuming gains.
@@ -46,17 +46,14 @@ store. Measure runtime effects rather than assuming gains.
 | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Start / campaign             | Original key art, recognizable title, compact scenario and nation selection, persistent visible start action; search and continue/custom/load/settings/credits retained.                                        |
 | HUD / map                    | Nation identity, strategic indicators, compact department dock, legible time controls, contextual province/formation inspector and reserved safe space for map tools. No permanent dashboard or forced minimap. |
-| Production                   | Illustrated model identity, aligned capacity, throughput, efficiency, sector utilization, bottleneck/goal/priority and pause/lock; detailed settings and forecasts reachable.                                   |
-| Equipment needs              | Comparable shortage, stock, committed quantities, expected output and next action; explicit horizon and pending states.                                                                                         |
-| Economy                      | Material silhouettes, tabular stocks and flows, supply/autonomy/depletion, visible risk and sector capacity. Explain awaiting first settlement once; unknown is not zero.                                       |
-| Research                     | Illustrated technical plates, real dependency graph, selected path, levels, goals, known capability/effect/constraints and project status; preserve strategy and model comparisons.                             |
-| Military                     | Compact hierarchical formation symbols and readiness indicators with exact text; select and locate distinct; recruitment keeps choice/configuration/consequence workflow.                                       |
+| Production                   | Illustrated models, integer establishment allocation with bulk controls, actual throughput, efficiency, shortages, stock, conversion and model switch; needs integrated into lines.                             |
+| Economy                      | Material silhouettes, tabular stocks and flows, supply/autonomy/depletion, visible risk, establishment commitments, trade and construction. Unknown is not zero.                                                |
+| Research                     | Illustrated finite capability tree, selected prerequisite path, active programs, concrete unlocks, constraints and progress; model comparison contextual.                                                       |
+| Military                     | Compact formation hierarchy and readiness; recruitment choice/configuration/consequence workflow; map-first multi-selection and contextual executable orders.                                                   |
 | Government / diplomacy       | Dossiers and institutional controls, national identity, real policy consequences, actions and trade constraints.                                                                                                |
 | Briefing / alerts / settings | Actionable cause, severity, next action; consistent dialogs, focus, feedback and accessible controls.                                                                                                           |
 
-Do not alter actual production capacity, research prerequisites, resource
-calculations, personnel or eligibility to improve visuals. No fictional factory
-counts or forecasts. Label synthetic Studio examples explicitly.
+Do not alter physical calculations to improve visuals. Establishment counts and other gameplay changes must follow UNIFIED_GAMEPLAY.md, backed by authoritative state, not display-only conversions. No invented forecasts. Label synthetic Studio examples explicitly.
 
 ## Interaction and Studio
 

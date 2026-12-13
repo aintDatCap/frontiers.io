@@ -120,7 +120,7 @@ design; durations describe player attention, not simulation tick contracts.
 | Strategic (session)          | Achieve national objective.             | Set industry, research, trade and military goals; commit scarce funds and capacity. | New capabilities, deficits, changing diplomatic/military position.          |
 | Campaign (multiple sessions) | Navigate the evolving world.            | Adapt grand strategy to consequences and opposition.                                | Milestones, setbacks, victory/defeat and an interpretable campaign history. |
 
-Canonical cross-system loop (from Strategic Command):
+Canonical cross-system loop (see [UNIFIED_GAMEPLAY.md](UNIFIED_GAMEPLAY.md) for the approved pending product design):
 
     Observe world and threats
       -> choose strategic goal and constraints
@@ -202,7 +202,7 @@ Use a stock/flow/capacity diagram for new systemic mechanics. Explicitly
 define units, sources, sinks, conversion, storage, constraints, timing,
 failure states, ownership, information boundaries and side effects.
 Separate stock (equipment in reserve), flow (units/day), capacity (maximum
-work/day), and committed amounts. A reserve is not free usable stock.
+work/day internally; discrete establishments for player allocation), and committed amounts. A reserve is not free usable stock.
 
 Identify reinforcing and balancing loops [R08, R09]. Reinforcing feedback
 can reward success or create runaway advantage; balancing feedback can
@@ -316,17 +316,17 @@ assets or exact layout.
 
 Write a task map before a wireframe:
 
-| Screen     | First question                              | Next actions and drill-down                                |
-| ---------- | ------------------------------------------- | ---------------------------------------------------------- |
-| Command    | What requires attention?                    | Prioritize or locate issue; inspect cause and resolution.  |
-| Economy    | Can we sustain the current plan?            | Resource risks, stock/flow, eligible supply, investment.   |
-| Production | What equipment is missing and why?          | Needs, lines, retooling, recruitment, plan preview.        |
-| Research   | What capability should we pursue?           | Goal path, portfolio, bottlenecks, designs and adoption.   |
-| Government | What policies best serve current goals?     | Presets, budget effect, constraints, deliberate overrides. |
-| Diplomacy  | What can we do with this nation?            | Relations, available actions, acceptance and limits.       |
-| Military   | Are forces ready and where are they needed? | Hierarchy, orders, supply, mission feedback and locate.    |
+| Screen     | First question                              | Next actions and drill-down                                                                  |
+| ---------- | ------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Command    | What requires attention?                    | Prioritize or locate issue; inspect cause and resolution.                                    |
+| Economy    | Can we sustain the current plan?            | Resource risks, stock/flow, eligible supply, investment.                                     |
+| Production | What equipment is missing and why?          | Needs, lines, retooling, recruitment, plan preview.                                          |
+| Research   | What capability should we pursue?           | Capability prerequisites, active programs, blockers, validated model unlocks and comparison. |
+| Government | What policies best serve current goals?     | Presets, budget effect, constraints, deliberate overrides.                                   |
+| Diplomacy  | What can we do with this nation?            | Relations, available actions, acceptance and limits.                                         |
+| Military   | Are forces ready and where are they needed? | Hierarchy, orders, supply, mission feedback and locate.                                      |
 
-Preserve approved navigation. Each screen needs a clear purpose, primary
+Follow the approved navigation in UNIFIED_GAMEPLAY.md when implementing the pending redesign. Each screen needs a clear purpose, primary
 action or question, visible context (nation, selection, time), secondary
 actions and a predictable way back. Do not cram all metrics into the HUD.
 Use the map for spatial questions, management workspaces for comparisons and
@@ -650,7 +650,7 @@ At minimum consider:
   and approve a plan, advance time, confirm actual inventory/readiness,
   cancel or retool under scarce capacity.
 - Research: goal/prerequisite path, funding, constrained phase, resume,
-  model adoption cost, ownership/automation endpoints where relevant.
+  model unlock and production transition; license costs or ownership/automation only where retained.
 - Map/diplomacy: locate country, inspect relations, select partner, confirm
   or cancel, return with draft/camera intact; no accidental army orders.
 - Military: inspect hierarchy/readiness, issue/modify order, observe
