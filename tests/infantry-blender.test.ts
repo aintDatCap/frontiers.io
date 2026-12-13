@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Matrix4, Vector3 } from 'three';
+import { Matrix4, Vector3, BufferGeometry, Float32BufferAttribute } from 'three';
+import { blendTargets, hasJointBlend } from '../src/unit-models/infantry-blend';
 import { figureBind, figurePartPose } from '../src/unit-models/figure-animation';
 import { cycleSeconds, type Pose } from '../src/unit-models/pose';
 import { AnimationTrack, loopSample } from '../src/unit-models/animation-state';
-import type { ModelManifest, ModelPart } from '../src/unit-models/assets';
+import type { ModelAsset, ModelManifest, ModelPart } from '../src/unit-models/assets';
 
 const manifest = JSON.parse(
     readFileSync('public/models/units/infantry-blender-manifest.json', 'utf8'),
@@ -31,6 +32,26 @@ test('Blender infantry assets are isolated, have matching rigid names and valid 
         for (const mesh of gltf.meshes)
             for (const p of mesh.primitives) {
                 assert.ok('COLOR_0' in p.attributes && 'NORMAL' in p.attributes);
+                const bin = 20 + b.readUInt32LE(12) + 8;
+                const weights = ['_BLEND_A', '_BLEND_B'].map((name) => {
+                    const accessor = gltf.accessors[p.attributes[name]];
+                    assert.equal(accessor.type, 'SCALAR');
+                    assert.equal(accessor.componentType, 5126);
+                    assert.equal(accessor.count, gltf.accessors[p.attributes.POSITION].count);
+                    const view = gltf.bufferViews[accessor.bufferView];
+                    return Array.from({ length: accessor.count }, (_, i) =>
+                        b.readFloatLE(
+                            bin +
+                                (view.byteOffset ?? 0) +
+                                (accessor.byteOffset ?? 0) +
+                                i * (view.byteStride ?? 4),
+                        ),
+                    );
+                });
+                for (let i = 0; i < weights[0].length; i++) {
+                    assert.ok(weights[0][i] >= 0 && weights[1][i] >= 0);
+                    assert.ok(weights[0][i] + weights[1][i] <= 1.00001);
+                }
                 triangles += gltf.accessors[p.indices].count / 3;
             }
         assert.equal(triangles, e.triangles);
@@ -82,4 +103,28 @@ test('prototype rigid articulation maintains grip and finite matrices during loo
             const t = j + i / 60;
             check(pose, t, track.sample(pose, t));
         }
+});
+
+test('continuous prototype surfaces resolve the expected neighbouring joint matrices', () => {
+    const parts = manifest.entries[0].movingParts.map((name) => ({
+        name,
+        geometry: new BufferGeometry()
+            .setAttribute('_blend_a', new Float32BufferAttribute([0.5], 1))
+            .setAttribute('_blend_b', new Float32BufferAttribute([0], 1)),
+    }));
+    const asset = { parts } as ModelAsset;
+    assert.ok(hasJointBlend(asset));
+    for (const [i, p] of parts.entries()) {
+        const [a, b] = blendTargets(asset, i);
+        if (p.name.includes('upper')) {
+            assert.equal(parts[a].name, p.name.replace('upper', 'lower'));
+            assert.ok(parts[b].name.endsWith('body_blender'));
+        } else if (p.name.endsWith('thigh_blender')) {
+            assert.equal(parts[a].name, p.name.replace('thigh', 'shin'));
+            assert.ok(parts[b].name.endsWith('body_blender'));
+        } else if (p.name.endsWith('shin_blender')) {
+            assert.equal(parts[a].name, p.name.replace('shin', 'foot'));
+            assert.equal(b, i);
+        } else assert.deepEqual([a, b], [i, i]);
+    }
 });

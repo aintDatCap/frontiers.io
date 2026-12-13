@@ -11,7 +11,12 @@ PALETTE = {
     "cloth": "737b64",
     "pants": "626a54",
     "clothLight": "848975",
-    "helmet": "666c65",
+    "helmet": "555e57",
+    "rim": "3e4842",
+    "packFlap": "9a8865",
+    "packDark": "675a43",
+    "bootHighlight": "49463d",
+    "eyeWhite": "b3a28a",
     "skin": "c1a083",
     "skinShadow": "9a735b",
     "leather": "4c4031",
@@ -45,11 +50,12 @@ class Surface:
         self.verts = []
         self.faces = []
         self.colors = []
+        self.weights = []
 
-    def add(self, rings, color, n=10, sculpt=None):
+    def add(self, rings, color, n=10, sculpt=None, weights=None, fixed_axis=None):
         if QUALITY == "lod1":
             n = min(n, 8 if color in ("helmet", "skin") else 6)
-            if len(rings) > 3:
+            if len(rings) > 3 and weights is None and sculpt is None:
                 if isinstance(color, list):
                     indices = sorted(set((0, 2, 3, 4, len(rings) - 2, len(rings) - 1)))
                     color = [color[i] for i in indices]
@@ -69,6 +75,8 @@ class Surface:
             axis = (
                 centers[min(j + 1, len(rings) - 1)] - centers[max(0, j - 1)]
             ).normalized()
+            if fixed_axis is not None:
+                axis = Vector(fixed_axis)
             u = Vector((1, 0, 0))
             if abs(axis.dot(u)) > 0.92:
                 u = Vector((0, 0, 1))
@@ -81,6 +89,7 @@ class Surface:
                     a, b, h = sculpt(j, t, a, b)
                 p = center + u * a + w * b + axis * h
                 self.verts.append(world(p))
+                self.weights.append(weights[j] if weights else (0.0, 0.0))
                 shade = 1 + 0.09 * sin(t) - 0.05 * cos(t) + 0.035 * sin(j * 1.7 + t * 2)
                 self.colors.append(
                     tuple(
@@ -129,6 +138,7 @@ class Surface:
         for offset in (-thickness, 0):
             for x, y, z in points:
                 self.verts.append(world((x, y, z + offset)))
+                self.weights.append((0.0, 0.0))
                 self.colors.append(rgb(PALETTE[color]))
         self.faces += [
             tuple(start + i for i in reversed(range(n))),
@@ -146,6 +156,10 @@ class Surface:
         for d, c in zip(attr.data, self.colors):
             d.color = (*c, 1)
         m.color_attributes.active_color = attr
+        for index, attr_name in enumerate(("_blend_a", "_blend_b")):
+            attribute = m.attributes.new(name=attr_name, type="FLOAT", domain="POINT")
+            for item, weight in zip(attribute.data, self.weights):
+                item.value = weight[index]
         bm = bmesh.new()
         bm.from_mesh(m)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
@@ -159,9 +173,14 @@ class Surface:
         return ob
 
 
-def vertical(surface, rows, color, n=10, sculpt=None):
+def vertical(surface, rows, color, n=10, sculpt=None, weights=None):
     surface.add(
-        [((x, y, z), rx, rz) for y, x, z, rx, rz in rows], color, n, sculpt=sculpt
+        [((x, y, z), rx, rz) for y, x, z, rx, rz in rows],
+        color,
+        n,
+        sculpt=sculpt,
+        weights=weights,
+        fixed_axis=(0, 1, 0),
     )
 
 

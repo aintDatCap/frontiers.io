@@ -2,6 +2,7 @@ import * as T from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hasPartOpacity } from './pose';
 import type { ModelAsset } from './assets';
+import { blendTargets, hasJointBlend } from './infantry-blend';
 
 // Rigid part matrices are stored in a texture indexed by instance and part.
 // A single instanced draw per archetype replaces one draw per moving limb.
@@ -26,6 +27,7 @@ export class AnimatedBatch {
         );
         this.texture.magFilter = this.texture.minFilter = T.NearestFilter;
         this.texture.needsUpdate = true;
+        const blend = hasJointBlend(asset);
         const geometries = asset.parts.map((part, i) => {
             const geometry = part.geometry.clone();
             geometry.setAttribute(
@@ -35,6 +37,18 @@ export class AnimatedBatch {
                     1,
                 ),
             );
+            if (blend) {
+                const [a, b] = blendTargets(asset, i);
+                const count = geometry.getAttribute('position').count;
+                geometry.setAttribute(
+                    'jointIndexA',
+                    new T.BufferAttribute(new Float32Array(count).fill(a), 1),
+                );
+                geometry.setAttribute(
+                    'jointIndexB',
+                    new T.BufferAttribute(new Float32Array(count).fill(b), 1),
+                );
+            }
             return geometry;
         });
         const geometry = mergeGeometries(geometries);
@@ -50,8 +64,9 @@ export class AnimatedBatch {
                 uniform highp sampler2D rigidMatrices;
                 attribute float rigidPart;
                 varying float rigidAlpha;
-                mat4 rigidTransform() {
-                    int x = int(rigidPart) * 4;
+                ${blend ? 'attribute float _blend_a; attribute float _blend_b; attribute float jointIndexA; attribute float jointIndexB;' : ''}
+                mat4 rigidTransform(float part) {
+                    int x = int(part) * 4;
                     int y = gl_InstanceID;
                     return mat4(texelFetch(rigidMatrices, ivec2(x,y), 0),
                                 texelFetch(rigidMatrices, ivec2(x+1,y), 0),
@@ -62,7 +77,11 @@ export class AnimatedBatch {
             shader.vertexShader = shader.vertexShader
                 .replace(
                     '#include <beginnormal_vertex>',
-                    '#include <beginnormal_vertex>\n mat4 rigid = rigidTransform();\n rigidAlpha = rigid[3][3]; rigid[3][3] = 1.0;\n objectNormal = normalize(mat3(rigid)*objectNormal);',
+                    `#include <beginnormal_vertex>
+                    mat4 rigid = rigidTransform(rigidPart);
+                    rigidAlpha = rigid[3][3]; rigid[3][3] = 1.0;
+                    ${blend ? 'mat4 a = rigidTransform(jointIndexA); mat4 b = rigidTransform(jointIndexB); a[3][3] = 1.0; b[3][3] = 1.0; rigid = rigid*(1.0-_blend_a-_blend_b)+a*_blend_a+b*_blend_b;' : ''}
+                    objectNormal = normalize(mat3(rigid)*objectNormal);`,
                 )
                 .replace(
                     '#include <begin_vertex>',
@@ -75,7 +94,8 @@ export class AnimatedBatch {
                     'diffuseColor.a *= rigidAlpha;\n #include <alphahash_fragment>',
                 );
         };
-        material.customProgramCacheKey = () => 'rigid-miniature-v1';
+        material.customProgramCacheKey = () =>
+            blend ? 'rigid-miniature-blend-v1' : 'rigid-miniature-v1';
         this.mesh = new T.InstancedMesh(geometry, material, capacity);
         this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
         this.mesh.count = 0;

@@ -5,6 +5,9 @@ test('Blender infantry prototype remains opt-in and supports A/B, LODs and poses
 }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (m) => {
+        if (m.type() === 'error' && /shader|WebGLProgram/i.test(m.text())) errors.push(m.text());
+    });
     await page.goto('/model-studio.html?review');
     await expect(page.locator('#status')).toContainText('Loaded');
     await expect(page.locator('#infantry-source')).toHaveValue('procedural');
@@ -26,6 +29,17 @@ test('Blender infantry prototype remains opt-in and supports A/B, LODs and poses
     await page.locator('#play').click();
     await expect(page.locator('#play')).toHaveText('Pause');
     await page.locator('#play').click();
+    const stats = await page.evaluate(async () => {
+        const review = window as unknown as {
+            benchmarkInfantry: (
+                key: string,
+                count: number,
+            ) => Promise<{ calls: number; triangles: number }>;
+        };
+        return review.benchmarkInfantry('infantry-blender-lod2', 4);
+    });
+    expect(stats.calls).toBe(1);
+    expect(stats.triangles).toBeGreaterThan(0);
     await page.selectOption('#model', 'medium_armor');
     await expect(page.locator('#infantry-source')).toBeDisabled();
     await expect(page.locator('#palette')).toBeEnabled();

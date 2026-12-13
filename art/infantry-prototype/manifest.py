@@ -22,7 +22,8 @@ for lod in (1, 2):
         for n in gltf["nodes"]
     )
     assert all(
-        "COLOR_0" in p["attributes"] and "NORMAL" in p["attributes"] for p in primitives
+        all(k in p["attributes"] for k in ("COLOR_0", "NORMAL", "_BLEND_A", "_BLEND_B"))
+        for p in primitives
     )
     names = [n["name"] for n in gltf["nodes"]]
     assert len(names) == len(set(names)) == 12

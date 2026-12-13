@@ -29,6 +29,7 @@ import {
 } from './animation-state';
 import { effectGeometry, effectMaterial } from './combat-effects';
 import { AnimatedBatch } from './animated-batch';
+import { blendTargets, hasJointBlend, studioJointBlend } from './infantry-blend';
 const by = <E extends HTMLElement>(id: string) => document.getElementById(id) as E;
 const select = (id: string) => by<HTMLSelectElement>(id);
 const input = (id: string) => by<HTMLInputElement>(id);
@@ -150,7 +151,8 @@ function clear() {
 }
 function makeModel(asset: ModelAsset, color: number, wire = false, unlit = false) {
     const model = new T.Group();
-    for (const part of asset.parts) {
+    const blend = hasJointBlend(asset);
+    for (const [i, part] of asset.parts.entries()) {
         const material = unlit
             ? new T.MeshBasicMaterial({ vertexColors: true, wireframe: wire, color })
             : new T.MeshStandardMaterial({
@@ -163,6 +165,11 @@ function makeModel(asset: ModelAsset, color: number, wire = false, unlit = false
         material.alphaHash = hasPartOpacity(part.name);
         const mesh = new T.Mesh(part.geometry, material);
         mesh.name = part.name;
+        if (blend) {
+            mesh.userData.jointBlend = studioJointBlend(material);
+            mesh.userData.jointTargets = blendTargets(asset, i);
+            mesh.frustumCulled = false;
+        }
         mesh.matrixAutoUpdate = false;
         mesh.matrix.copy(part.matrix);
         model.add(mesh);
@@ -189,11 +196,19 @@ function poseModel(
     const seconds = normalized * cycleSeconds(asset.entry.id, animation);
     const state = sample ?? loopSample(seconds, animation);
     const body = bodyPose(asset.entry.category, seconds, animation, true, asset.entry.id, state);
+    const matrices = asset.parts.map((part) =>
+        body.clone().multiply(partPose(part, seconds, animation, true, asset.entry.id, state)),
+    );
     for (const [j, part] of asset.parts.entries()) {
         const mesh = model.children[j];
-        mesh.matrix
-            .copy(body)
-            .multiply(partPose(part, seconds, animation, true, asset.entry.id, state));
+        mesh.matrix.copy(matrices[j]);
+        const blend = mesh.userData.jointBlend;
+        if (blend) {
+            const [a, b] = mesh.userData.jointTargets as [number, number];
+            const inverse = matrices[j].clone().invert();
+            blend.a.value.copy(inverse).multiply(matrices[a]);
+            blend.b.value.copy(inverse).multiply(matrices[b]);
+        }
         mesh.matrixWorldNeedsUpdate = true;
         if (mesh instanceof T.Mesh) {
             const opacity = partOpacity(part, state, true);
