@@ -6,9 +6,13 @@ await mkdir(folder, { recursive: true });
 const browser = await chromium.launch({ channel: process.env.PLAYWRIGHT_CHANNEL || 'chrome' });
 try {
     const page = await browser.newPage({ viewport: { width: 1000, height: 800 } });
+    // Fixed chrome viewBoxes are functional nine-slice/texture geometry, not illustration margins.
     const art = await Promise.all(
-        manifest.map(async (a) => ({ ...a, source: await readFile('public' + a.path, 'utf8') })),
+        manifest
+            .filter((a) => a.kind !== 'chrome')
+            .map(async (a) => ({ ...a, source: await readFile('public' + a.path, 'utf8') })),
     );
+    const chrome = manifest.filter((a) => a.kind === 'chrome');
     const report = [];
     for (const a of art) {
         await page.setContent(a.source);
@@ -94,10 +98,26 @@ try {
             });
         }
     }
+    const chromeUrls = Object.fromEntries(
+        await Promise.all(
+            chrome.map(async (a) => [
+                a.id,
+                'data:image/svg+xml;base64,' +
+                    Buffer.from(await readFile('public' + a.path, 'utf8')).toString('base64'),
+            ]),
+        ),
+    );
+    await page.setViewportSize({ width: 1240, height: 1040 });
+    await page.setContent(
+        `<style>body{margin:12px;background:#181d24;color:#eee8da;font:15px sans-serif}img{display:block}.row{display:flex;gap:12px;align-items:center;margin-top:12px}.sample{box-sizing:border-box;display:grid;place-items:center;background:#252d37}.frame{width:310px;height:135px;border:12px solid transparent;border-image:url('${chromeUrls.frame}') 12 stretch}.button{width:160px;height:44px;border:6px solid transparent;border-image:url('${chromeUrls.button}') 12 stretch}.texture{width:160px;height:135px;background:#252d37 url('${chromeUrls.texture}')} </style><img width=1200 height=720 src="${chromeUrls.campaign}"><div class=row><div class="sample frame">Window frame</div><div class="sample button">Command button</div><img width=320 height=64 src="${chromeUrls.plate}"><div class=texture></div></div>`,
+    );
+    await page.locator('img').evaluateAll((imgs) => Promise.all(imgs.map((i) => i.decode())));
+    await page.screenshot({ path: folder + '/chrome-native.png', fullPage: true });
     await writeFile(folder + '/bounds.json', JSON.stringify(report, null, 2));
     console.log(
         JSON.stringify({
             assets: art.length,
+            fixedChrome: chrome.length,
             clipped: report.filter((a) => a.clipped),
             small: report.filter((a) => a.occupancy < 0.8).map((a) => a.id),
         }),

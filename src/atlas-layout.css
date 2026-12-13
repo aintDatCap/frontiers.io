@@ -365,7 +365,235 @@
         line-height: 1.3;
     }
     .strategic-line-identity img.ui-equipment {
-        max-height: 30px;
-        max-width: 60px;
+        max-height: 48px;
+        max-width: 96px;
+    }
+}
+
+/* Department-specific surfaces: physical ledgers, force register and work orders. */
+.recruit-catalog,
+.recruit-order,
+.recruit-queue,
+.recruit-impact-column > #recruit-impact,
+.atlas-split > section,
+.law-group {
+    background: var(--plate);
+    border-color: #5b6973;
+    box-shadow: var(--edge-light);
+}
+.recruit-catalog,
+.recruit-order,
+.recruit-queue {
+    border-top: 3px solid #7d8974;
+}
+.recruit-templates {
+    max-height: 58vh;
+    overflow: auto;
+    scrollbar-width: thin;
+    padding: 2px;
+}
+.recruit-templates .list-row {
+    overflow-wrap: anywhere;
+}
+.atlas-oob {
+    gap: 14px;
+}
+.atlas-oob > section {
+    background: var(--plate);
+    padding: 12px;
+    border: 1px solid #53606d;
+    box-shadow: var(--edge-light);
+}
+.atlas-oob > section > h3:first-child,
+.dossier-sheet > h3:first-child {
+    margin-top: 0;
+}
+.force-group {
+    margin-top: 12px;
+}
+.force-group > h4 {
+    margin: 0 0 4px;
+    padding: 6px 8px;
+    background: var(--enamel);
+    border-bottom: 1px solid #71808a;
+    font-family: var(--heading);
+    letter-spacing: 0.045em;
+    text-transform: uppercase;
+}
+.force-group > h4 small {
+    margin-left: 6px;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+}
+.atlas-tree .tree-node {
+    border-left-color: #6a7968;
+}
+.atlas-tree .force-row {
+    background: var(--plate);
+    border-color: #56636d;
+    box-shadow: var(--edge-light);
+    padding: 8px;
+}
+.atlas-tree .force-row.active {
+    background: var(--enamel-selected);
+    border-color: var(--olive);
+    box-shadow: inset 3px 0 var(--brass);
+}
+.force-row-body,
+.force-name {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.force-select {
+    box-shadow: none;
+    min-height: 34px;
+    padding: 3px;
+}
+.force-identity {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.force-symbol {
+    color: var(--ivory);
+    background: #39483e;
+    border: 1px solid #7e8e74;
+    flex-shrink: 0;
+}
+.force-row-actions {
+    display: grid;
+    justify-items: end;
+    gap: 6px;
+}
+.force-equipment img {
+    width: 76px;
+    height: 38px;
+    object-fit: contain;
+    filter: drop-shadow(0 2px 2px #0007);
+}
+.readiness-item {
+    min-width: 0;
+    display: grid;
+    gap: 2px;
+}
+.readiness-item > span {
+    color: var(--muted);
+}
+.readiness-bar,
+.industry-inline-meter {
+    display: block;
+    width: 100%;
+    height: 0.85em;
+}
+.readiness-bar::-webkit-meter-bar,
+.industry-inline-meter::-webkit-meter-bar {
+    background: #141a20;
+    border: 1px solid #66717b;
+    border-radius: 1px;
+}
+.readiness-bar::-webkit-meter-optimum-value,
+.industry-inline-meter::-webkit-meter-optimum-value {
+    background: linear-gradient(180deg, #a4b893, #718362);
+    border-radius: 0;
+}
+.readiness-bar::-webkit-meter-suboptimum-value {
+    background: linear-gradient(180deg, #d6aa73, #946745);
+}
+.readiness-bar::-webkit-meter-even-less-good-value {
+    background: linear-gradient(180deg, #ce827c, #88484a);
+}
+.dossier-sheet {
+    border-top: 3px solid #8a9b88;
+}
+.diplomatic-dossier .callout {
+    background: var(--instrument);
+    padding: 14px;
+}
+.diplomatic-dossier .callout .ui-flag {
+    width: 56px;
+    height: 38px;
+    vertical-align: middle;
+    object-fit: contain;
+    margin-right: 8px;
+}
+.dossier-sheet > .line {
+    border-bottom: 1px solid var(--line);
+    min-height: 30px;
+}
+.production-priorities,
+.industry-policy-card {
+    background: var(--plate);
+    border-color: #5b6973;
+    box-shadow: var(--edge-light);
+}
+.strategic-line-identity img.ui-equipment,
+.strategic-need-grid img.ui-equipment {
+    max-width: 100px;
+    max-height: 50px;
+    object-fit: contain;
+    filter: drop-shadow(0 2px 2px #0007);
+}
+.strategic-line-identity .illustrated-heading {
+    font-size: 1.02em;
+}
+.strategic-line-overview .strategic-line-actions {
+    margin-top: 4px;
+}
+.industry-bottleneck-row {
+    box-shadow: inset 3px 0 var(--crimson);
+}
+.industry-line-demand {
+    color: var(--warning);
+}
+@media (max-width: 800px) {
+    .atlas-tree .readiness {
+        grid-template-columns: repeat(auto-fit, minmax(min(70px, 100%), 1fr));
+    }
+    .force-equipment img {
+        width: 54px;
+    }
+}
+@media (max-width: 720px) {
+    .atlas-oob > section {
+        padding: 8px;
+    }
+    .atlas-tree .force-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .force-row-actions {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+    }
+    .recruit-templates {
+        max-height: 14rem;
+    }
+}
+
+.narrow-return,
+.production-jump {
+    display: none;
+}
+.industry-disclosure-body,
+.resource-row > .line {
+    max-width: 76ch;
+}
+@media (max-width: 720px) {
+    .narrow-return,
+    .production-jump {
+        display: block;
+        margin: 0 0 8px;
+    }
+    #formation-inspector {
+        scroll-margin-block: 10px;
+    }
+    #formation-inspector:focus-visible {
+        outline: 2px solid var(--brass);
+        outline-offset: -2px;
+    }
+    .production-toolbar {
+        padding: 8px;
+        gap: 4px;
     }
 }

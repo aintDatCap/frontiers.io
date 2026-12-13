@@ -8,7 +8,11 @@ test('manpower HUD, ledger, reserve production and refunds', async ({ page }) =>
     const mp = page.locator('#stocks button.stock[data-value=ledger]');
     await expect(mp).toBeVisible({ timeout: 30000 });
     await expect(mp.locator('b')).toHaveText(/^\d+(?:\.\d+)?[kMB]$/);
-    await expect(mp).toHaveAttribute('title', /Available: [\d,]+/);
+    await mp.hover();
+    await expect(page.locator('#command-tooltip')).toContainText(/Available: [\d,]+/);
+    await expect(mp).toHaveAttribute('aria-describedby', 'command-tooltip');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#command-tooltip')).toBeHidden();
     const original = await mp.getAttribute('aria-label');
     await mp.click();
     await expect(page.locator('#right')).toContainText('Military personnel');

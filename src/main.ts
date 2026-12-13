@@ -9,7 +9,14 @@ import {
 import { formatCompact, formatInput } from './ui-format';
 import { researchCatalog } from './research-system';
 import { provinceIndustrialCapacity } from './industrial-core';
-import { resourceIcon, nationFlag, equipmentIcon, industryIcon } from './ui-assets';
+import {
+    resourceIcon,
+    nationFlag,
+    equipmentIcon,
+    industryIcon,
+    navIcon,
+    controlIcon,
+} from './ui-assets';
 import { primaryNav, secondaryNav, viewTitle, isMapView } from './ui-shell';
 import {
     formatManpower,
@@ -35,6 +42,7 @@ import {
 import { customPage, customCountryResults } from './custom-ui';
 import './style.css';
 import './atlas-layout.css';
+import { installInterfaceTooltips } from './ui-tooltip';
 import {
     resourceLedger,
     industryPanel,
@@ -129,6 +137,7 @@ const LEADERSHIP_PRESETS: Record<
     'International influence': { research: 25, officers: 20, diplomacy: 35, espionage: 20 },
 };
 const root = document.querySelector<HTMLDivElement>('#app')!;
+installInterfaceTooltips(root);
 const esc = (x: unknown) =>
     String(x ?? '').replace(
         /[&<>"']/g,
@@ -149,6 +158,9 @@ function settingsMarkup() {
     return (
         '<label class="field-label">Auto-pause when a new war involves your nation<input type="checkbox" data-input="autoPauseWar" ' +
         (preferences.autoPauseWar ? 'checked' : '') +
+        '></label>' +
+        '<label class="field-label">Interface sound feedback<input type="checkbox" data-input="soundFeedback" ' +
+        (preferences.soundFeedback ? 'checked' : '') +
         '></label>' +
         '<label class="field-label">Interface text size<select data-input="uiTextSize">' +
         [14, 16, 18]
@@ -393,6 +405,10 @@ function rememberDraft(el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaEl
 function clearDraftKeys(...keys: string[]) {
     const draft = draftByView.get(panel);
     for (const key of keys) draft?.delete(key);
+    // Explicitly resetting a draft must restore authoritative values even if the
+    // generated markup is identical to the last render.
+    const right = document.getElementById('right');
+    if (right) renderedMarkup.delete(right);
 }
 function refreshResearchSharePreview() {
     const input = document.querySelector<HTMLInputElement>('#research-public-share');
@@ -422,10 +438,11 @@ function restoreDraft() {
 }
 
 const preferenceKey = 'frontiers-ui-v4';
-let preferences = { autoPauseWar: false, textSize: 14 };
+let preferences = { autoPauseWar: false, textSize: 14, soundFeedback: false };
 try {
     const stored = JSON.parse(localStorage.getItem(preferenceKey) ?? '{}');
     preferences.autoPauseWar = stored.autoPauseWar === true;
+    preferences.soundFeedback = stored.soundFeedback === true;
     if ([14, 16, 18].includes(stored.textSize)) preferences.textSize = stored.textSize;
 } catch {
     /* browser storage may be unavailable */
@@ -436,6 +453,39 @@ function applyPreferences() {
         localStorage.setItem(preferenceKey, JSON.stringify(preferences));
     } catch {
         /* session-only */
+    }
+}
+let feedbackAudio: AudioContext | undefined;
+let lastFeedback = -Infinity;
+function playInterfaceFeedback(action: string) {
+    if (!preferences.soundFeedback || performance.now() - lastFeedback < 90) return;
+    if (typeof AudioContext === 'undefined') return;
+    try {
+        const audio = (feedbackAudio ??= new AudioContext());
+        lastFeedback = performance.now();
+        // This function is called only from trusted user activation.
+        if (audio.state === 'suspended') void audio.resume().catch(() => undefined);
+        if (audio.state !== 'running') return;
+        const now = audio.currentTime;
+        const oscillator = audio.createOscillator();
+        const volume = audio.createGain();
+        const navigation = ['tab', 'mode', 'scenario', 'menuNation'].includes(action);
+        oscillator.type = 'triangle';
+        oscillator.frequency.setValueAtTime(navigation ? 420 : 290, now);
+        oscillator.frequency.exponentialRampToValueAtTime(navigation ? 310 : 210, now + 0.045);
+        volume.gain.setValueAtTime(0.001, now);
+        volume.gain.linearRampToValueAtTime(0.035, now + 0.006);
+        volume.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+        oscillator.connect(volume);
+        volume.connect(audio.destination);
+        oscillator.onended = () => {
+            oscillator.disconnect();
+            volume.disconnect();
+        };
+        oscillator.start(now);
+        oscillator.stop(now + 0.07);
+    } catch {
+        // Audio is optional; unsupported devices must not interrupt game input.
     }
 }
 let comparedModel = '';
@@ -475,6 +525,22 @@ const n = () => w.nations[w.player];
 const p = () => w.provinces.find((p) => p.id === selected);
 const u = () => w.units.find((u) => u.id === unitId);
 const byId = (id: string) => document.getElementById(id)!;
+const renderedMarkup = new WeakMap<HTMLElement, string>();
+function setMarkup(el: HTMLElement, html: string, force = false): boolean {
+    if (!force && renderedMarkup.get(el) === html) return false;
+    el.innerHTML = html;
+    renderedMarkup.set(el, html);
+    return true;
+}
+function labeledControl(
+    label: string,
+    text: string,
+    action: string,
+    value: string | number = '',
+    active?: boolean,
+) {
+    return `<button class="${active ? 'active' : ''}" data-action="${action}" data-value="${esc(value)}" aria-label="${esc(label)}" title="${esc(label)}"${active === undefined ? '' : ` aria-pressed="${active}"`}>${text === '−' ? controlIcon('minus') : text === '+' ? controlIcon('plus') : text === 'Ⅱ' ? controlIcon('pause') : text === '▶' ? controlIcon('play') : text === '⏭' ? controlIcon('fastForward') : esc(text)}</button>`;
+}
 const modes: MapMode[] = [
     'political',
     'terrain',
@@ -510,28 +576,25 @@ function toast(text: string) {
 }
 function menuNationResults() {
     const q = menuNationQuery.trim().toLowerCase();
+    if (!q) return '';
     return (
         Object.keys(data.capitals)
             .filter(
-                (tag) =>
-                    !q ||
-                    tag.toLowerCase().includes(q) ||
-                    data.names[tag].toLowerCase().includes(q),
+                (tag) => tag.toLowerCase().includes(q) || data.names[tag].toLowerCase().includes(q),
             )
             .sort((a, b) => data.names[a].localeCompare(data.names[b]))
-            .slice(0, q ? 24 : 8)
-            .map((tag) =>
-                button(
-                    data.names[tag] + ' · ' + tag,
-                    'menuNation',
-                    tag,
-                    tag === menuNation ? 'list-row active' : 'list-row',
-                ),
+            .slice(0, 24)
+            .map(
+                (tag) =>
+                    `<button class="list-row ${tag === menuNation ? 'active' : ''}" data-action="menuNation" data-value="${esc(tag)}" aria-pressed="${tag === menuNation}">${nationFlag(tag)} ${esc(data.names[tag])} · ${esc(tag)}</button>`,
             )
             .join('') || '<p class="muted">No matching countries.</p>'
     );
 }
 function menu() {
+    const focus = document.activeElement;
+    const menuScroll =
+        root.querySelector('.menu-main:not(.custom-menu) .menu-grid')?.scrollTop ?? 0;
     if (!availableScenarios(data).some((s) => s.id === menuScenario))
         menuScenario = availableScenarios(data)[0].id;
     if (interval) clearInterval(interval);
@@ -540,25 +603,38 @@ function menu() {
     map?.destroy();
     modalReturnSpeed = 0;
     modalPauseActive = false;
-    root.innerHTML = `<div class="menu"><div class="menu-bg"></div><main class="menu-main"><div class="kicker">GRAND STRATEGY • 1936–1948</div><h1>frontiers<em>.io</em></h1><p class="subtitle">A world in the balance.</p><div class="menu-grid"><section class="menu-panel"><h2>Choose your campaign</h2><div class="scenario-list">${availableScenarios(
+    root.innerHTML = `<div class="menu"><div class="menu-bg"></div><main class="menu-main"><header class="menu-title"><div class="kicker">GRAND STRATEGY • 1936–1948</div><h1>frontiers<em>.io</em></h1><p class="subtitle">A world in the balance.</p></header><div class="menu-grid"><section class="menu-panel campaign-picker"><h2><small class="stage-number">01</small> Choose your campaign</h2><div class="scenario-list">${availableScenarios(
         data,
     )
         .map(
             (s) =>
-                `<button data-action="scenario" data-value="${s.id}" class="scenario ${s.id === menuScenario ? 'active' : ''}"><strong>${s.year}</strong><span>${esc(s.name)}</span><small>${new Date(Date.UTC(s.year, s.month, s.day)).toLocaleDateString('en-GB', { timeZone: 'UTC' })}</small></button>`,
+                `<button data-action="scenario" data-value="${s.id}" class="scenario ${s.id === menuScenario ? 'active' : ''}" aria-pressed="${s.id === menuScenario}"><strong>${s.year}</strong><span>${esc(s.name)}</span><small>${new Date(Date.UTC(s.year, s.month, s.day)).toLocaleDateString('en-GB', { timeZone: 'UTC' })}</small></button>`,
         )
         .join(
             '',
-        )}</div><label class="field-label">Map source<select id="chooseMap"><option value="fallback" ${data.source !== 'local-hoi3' ? 'selected' : ''}>Independent fallback geography</option>${localData ? '<option value="local-hoi3" ' + (data.source === 'local-hoi3' ? 'selected' : '') + '>Local HOI3 imported snapshot</option>' : ''}</select></label><div class="warning">Independent reimplementation • approximate historical setup and mechanics.</div></section><section class="menu-panel"><h2>Choose your nation</h2><div class="nation-tiles">${capitals
+        )}</div><label class="field-label">Map source<select id="chooseMap"><option value="fallback" ${data.source !== 'local-hoi3' ? 'selected' : ''}>Independent fallback geography</option>${localData ? '<option value="local-hoi3" ' + (data.source === 'local-hoi3' ? 'selected' : '') + '>Local HOI3 imported snapshot</option>' : ''}</select></label><div class="warning">Independent reimplementation • approximate historical setup and mechanics.</div></section><section class="menu-panel nation-picker"><h2><small class="stage-number">02</small> Choose your nation</h2><div class="nation-tiles">${capitals
         .filter((t) => data.capitals[t] !== undefined)
         .map(
             (t) =>
-                `<button class="nation-tile ${menuNation === t ? 'active' : ''}" data-action="menuNation" data-value="${t}"><span class="tag">${nationFlag(t)} ${t}</span>${esc(data.names[t])}</button>`,
+                `<button class="nation-tile ${menuNation === t ? 'active' : ''}" data-action="menuNation" data-value="${t}" aria-pressed="${menuNation === t}"><span class="tag">${nationFlag(t)} ${t}</span>${esc(data.names[t])}</button>`,
         )
         .join(
             '',
-        )}</div><label class="field-label">Find playable nation<input id="menuNationQuery" value="${esc(menuNationQuery)}" placeholder="Country name or tag"></label><p class="muted">Selected: ${esc(data.names[menuNation])}</p><div id="menuNationResults" class="country-results">${menuNationResults()}</div><div class="menu-actions">${button('Begin campaign', 'start', '', 'primary')}${button('Custom setup', 'customOpen')}${button('Load save', 'import')}${saved ? button('Continue', 'continue') : ''}${button('Settings', 'settings')}${button('Credits', 'credits')}</div></section></div><footer>frontiers.io / DEVELOPMENT BUILD · TypeScript + PixiJS + Three.js · Map data: ${data.source === 'local-hoi3' ? 'Local installation' : 'Natural Earth'}</footer></main></div><input type="file" id="file" accept=".json" hidden>`;
+        )}</div><label class="field-label">Find playable nation<input id="menuNationQuery" value="${esc(menuNationQuery)}" placeholder="Country name or tag"></label><div id="menuNationResults" class="country-results">${menuNationResults()}</div></section></div><div class="menu-launch"><div class="campaign-selection">${nationFlag(menuNation)}<div><small>Selected command</small><strong>${esc(data.names[menuNation])}</strong></div></div><div class="menu-actions">${button('Begin campaign', 'start', '', 'primary')}${button('Custom setup', 'customOpen')}${button('Load save', 'import')}${saved ? button('Continue', 'continue') : ''}${button('Settings', 'settings')}${button('Credits', 'credits')}</div></div><footer>DEVELOPMENT BUILD · Map data: ${data.source === 'local-hoi3' ? 'Local installation' : 'Natural Earth'}</footer></main></div><input type="file" id="file" accept=".json" hidden>`;
     bindFile();
+    const choices = root.querySelector('.menu-main:not(.custom-menu) .menu-grid');
+    if (choices) choices.scrollTop = menuScroll;
+    if (focus instanceof HTMLElement && !focus.isConnected) {
+        if (focus.id) document.getElementById(focus.id)?.focus({ preventScroll: true });
+        else if (focus.dataset.action)
+            [...root.querySelectorAll<HTMLElement>('[data-action]')]
+                .find(
+                    (el) =>
+                        el.dataset.action === focus.dataset.action &&
+                        el.dataset.value === focus.dataset.value,
+                )
+                ?.focus({ preventScroll: true });
+    }
 }
 async function begin(world: World) {
     const source = world.mapSource === 'local-hoi3' ? localData : fallbackData;
@@ -595,7 +671,7 @@ async function begin(world: World) {
     brigadeUnit = -1;
     mapMode = 'political';
     isRunning = true;
-    root.innerHTML = `<div class="game"><header class="topbar"><div class="brand"><b>frontiers<span>.io</span></b><small>COMMAND INTERFACE</small></div><div id="national" class="national"></div><div id="stocks" class="stocks"></div><div id="clock" class="clock"></div>${button('Menu', 'pauseMenu', '', 'menu-trigger')}</header><nav id="nav" class="nav" aria-label="Main command areas"></nav><main class="workspace"><aside id="left" class="left sidebar"></aside><div class="map-area"><div id="map"></div><div class="map-top"><div id="map-label" class="map-label">POLITICAL MAP</div><div class="map-tools">${button('⌖ Capital', 'capital')}${button('−', 'zoom', -1)}${button('+', 'zoom', 1)}${button('World', 'worldView')}${button('Search', 'tab', 'search')}${button('Chronicle', 'tab', 'chronicle')}${button('Briefing', 'tab', 'briefing')}</div></div><div id="hover" class="hover"></div><div class="map-bottom"><div id="modes" class="modes"></div><small>Drag / WASD to pan · Wheel to zoom · Right-click to order</small></div></div><section id="right" class="right sidebar" aria-label="Management"></section><div id="toast" class="toast" role="status" aria-live="polite"></div></main><footer class="statusbar"><div id="status"></div></footer><input type="file" id="file" accept=".json" hidden></div>`;
+    root.innerHTML = `<div class="game"><header class="topbar"><div id="national" class="national"></div><div id="stocks" class="stocks"></div><div id="clock" class="clock"></div>${button('Menu', 'pauseMenu', '', 'menu-trigger')}</header><nav id="nav" class="nav departments" aria-label="Main command areas"></nav><main class="workspace"><aside id="left" class="left sidebar province-inspector" aria-label="Province inspector"></aside><div class="map-area"><div id="map"></div><div class="map-top"><div id="map-label" class="map-label">POLITICAL MAP</div><div class="map-tools">${button('⌖ Capital', 'capital')}${labeledControl('Zoom out', '−', 'zoom', -1)}${labeledControl('Zoom in', '+', 'zoom', 1)}${button('World', 'worldView')}${button('Search', 'tab', 'search')}${button('Chronicle', 'tab', 'chronicle')}${button('Briefing', 'tab', 'briefing')}</div></div><div id="hover" class="hover"></div><div class="map-bottom"><div id="modes" class="modes"></div><small>Drag / WASD to pan · Wheel to zoom · Right-click to order</small></div></div><section id="right" class="right sidebar" aria-label="Management"></section><div id="toast" class="toast" role="status" aria-live="polite"></div></main><footer class="statusbar"><div id="status"></div></footer><input type="file" id="file" accept=".json" hidden></div>`;
     planId = -1;
     planOrigin = -1;
     planMarker = false;
@@ -712,8 +788,10 @@ function renderTop() {
             ? document.activeElement
             : null;
     const a = n();
-    byId('national').innerHTML =
-        `<span class="nation-chip" style="--nation:${color(a.color)}">${nationFlag(a.tag)}<small>${a.tag}</small></span><div><strong>${esc(a.name)}</strong><small>${esc(a.faction || 'Non-aligned')}</small></div>`;
+    setMarkup(
+        byId('national'),
+        `<span class="nation-chip" style="--nation:${color(a.color)}">${nationFlag(a.tag)}<small>${a.tag}</small></span><div><strong>${esc(a.name)}</strong><small>${esc(a.faction || 'Non-aligned')}</small></div>`,
+    );
     const mp = manpowerSummary(w, a);
     const mpTitle = [
         'Available: ' + fmt(mp.available),
@@ -750,16 +828,21 @@ function renderTop() {
         esc(target) +
         '" aria-label="' +
         esc(label + ': ' + value) +
-        '" title="' +
+        '" data-tooltip="' +
         esc(hint) +
         '"><small>' +
-        (key === 'industry' ? industryIcon('civilian') : resourceIcon(key)) +
+        (key === 'industry'
+            ? industryIcon('civilian')
+            : key === 'ledger' || key === 'logistics'
+              ? navIcon(key)
+              : resourceIcon(key)) +
         ' ' +
         esc(label) +
         '</small><b>' +
         esc(value) +
         '</b></button>';
-    byId('stocks').innerHTML =
+    setMarkup(
+        byId('stocks'),
         stockButton(
             'manpower',
             'Manpower',
@@ -768,61 +851,64 @@ function renderTop() {
             'ledger',
             mpTitle,
         ) +
-        stockButton(
-            'metal',
-            'Usable industry',
-            compact(effective),
-            'tab',
-            'industry',
-            'Effective sector work/day',
-        ) +
-        stockButton(
-            'money',
-            'Treasury',
-            compact(a.resources.money),
-            'tab',
-            'resources',
-            fmt(a.resources.money) + ' funds',
-        ) +
-        stockButton(
-            'fuel',
-            'Fuel',
-            compact(a.resources.fuel),
-            'searchMaterial',
-            'fuel',
-            fmt(a.resources.fuel) + ' fuel units',
-        ) +
-        stockButton(
-            'supplies',
-            'Resource risk',
-            a.industry?.lastDay === -1
-                ? 'Pending'
-                : risks.length
-                  ? risks.length + ' alerts'
-                  : 'Stable',
-            risks.length ? 'searchMaterial' : 'tab',
-            risks[0]?.key ?? 'resources',
-            a.industry?.lastDay === -1
-                ? 'Awaiting first economic settlement'
-                : risks.length
-                  ? risks.map((r) => r.detail).join('; ')
-                  : 'No near-term resource alerts',
-            risks.length > 0,
-        ) +
-        stockButton(
-            'supplies',
-            'Briefing',
-            'Review',
-            'tab',
-            'briefing',
-            'National situation, equipment demand, research offers and military alerts',
-        );
+            stockButton(
+                'industry',
+                'Usable industry',
+                compact(effective),
+                'tab',
+                'industry',
+                'Effective sector work/day',
+            ) +
+            stockButton(
+                'money',
+                'Treasury',
+                compact(a.resources.money),
+                'tab',
+                'resources',
+                fmt(a.resources.money) + ' funds',
+            ) +
+            stockButton(
+                'fuel',
+                'Fuel',
+                compact(a.resources.fuel),
+                'searchMaterial',
+                'fuel',
+                fmt(a.resources.fuel) + ' fuel units',
+            ) +
+            stockButton(
+                'logistics',
+                'Resource risk',
+                a.industry?.lastDay === -1
+                    ? 'Pending'
+                    : risks.length
+                      ? risks.length + ' alerts'
+                      : 'Stable',
+                risks.length ? 'searchMaterial' : 'tab',
+                risks[0]?.key ?? 'resources',
+                a.industry?.lastDay === -1
+                    ? 'Awaiting first economic settlement'
+                    : risks.length
+                      ? risks.map((r) => r.detail).join('; ')
+                      : 'No near-term resource alerts',
+                risks.length > 0,
+            ) +
+            stockButton(
+                'ledger',
+                'Briefing',
+                'Review',
+                'tab',
+                'briefing',
+                'National situation, equipment demand, research offers and military alerts',
+            ),
+    );
     const d = dateOf(w);
-    byId('clock').innerHTML =
-        `<div class="date"><b>${d.toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })}</b><small>${String(d.getUTCHours()).padStart(2, '0')}:00 UTC</small></div><div class="speed">${button(speed ? 'Ⅱ' : '▶', 'pause', '', speed ? '' : 'active')}${[1, 2, 3, 4, 5].map((i) => button(String(i), 'speed', i, speed === i ? 'active' : '')).join('')}${button('⏭', 'step')}</div>`;
+    setMarkup(
+        byId('clock'),
+        `<div class="date"><b>${d.toLocaleDateString('en-GB', { timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' })}</b><small>${String(d.getUTCHours()).padStart(2, '0')}:00 UTC</small></div><div class="speed">${labeledControl(speed ? 'Pause campaign' : 'Resume campaign', speed ? 'Ⅱ' : '▶', 'pause', '', !speed)}${[1, 2, 3, 4, 5].map((i) => labeledControl('Speed ' + i, String(i), 'speed', i, speed === i)).join('')}${labeledControl('Advance one day', '⏭', 'step')}</div>`,
+    );
     const nav = primaryNav(countryPicker?.origin ?? panel);
     if (byId('nav').dataset.view !== panel) {
-        byId('nav').innerHTML = nav;
+        setMarkup(byId('nav'), nav);
         byId('nav').dataset.view = panel;
     }
     byId('status').textContent =
@@ -848,25 +934,53 @@ function renderTop() {
     }
 }
 function renderModes() {
-    byId('modes').innerHTML = modes
-        .map((m) => button(m, 'mode', m, mapMode === m ? 'active' : ''))
-        .join('');
+    const region = byId('modes');
+    const active = document.activeElement;
+    setMarkup(
+        region,
+        modes.map((m) => labeledControl(m + ' map', m, 'mode', m, mapMode === m)).join(''),
+    );
+    if (active instanceof HTMLElement && !active.isConnected && active.dataset.action === 'mode')
+        [...region.querySelectorAll<HTMLElement>('[data-action="mode"]')]
+            .find((el) => el.dataset.value === active.dataset.value)
+            ?.focus({ preventScroll: true });
     byId('map-label').textContent = recruitPicking
         ? 'SELECT DEPLOYMENT SITE · ESC TO CANCEL'
         : mapMode.toUpperCase() + ' MAP';
 }
 function renderLeft() {
+    const left = byId('left');
+    const replaceInspector = (html: string) => {
+        const body = left.querySelector<HTMLElement>('.panel-body');
+        const scroll = body?.scrollTop ?? 0;
+        const focus = document.activeElement;
+        if (!setMarkup(left, html)) return;
+        if (left.dataset.province === String(selected)) {
+            const next = left.querySelector<HTMLElement>('.panel-body');
+            if (next) next.scrollTop = scroll;
+        }
+        left.dataset.province = String(selected);
+        if (focus instanceof HTMLElement && !focus.isConnected && focus.dataset.action)
+            [...left.querySelectorAll<HTMLElement>('[data-action]')]
+                .find(
+                    (el) =>
+                        el.dataset.action === focus.dataset.action &&
+                        el.dataset.value === focus.dataset.value,
+                )
+                ?.focus({ preventScroll: true });
+    };
     if (recruitPicking) {
-        byId('left').innerHTML =
+        replaceInspector(
             '<div class="panel-header"><h2>Choose deployment site</h2></div><div class="panel-body"><p>Click an owned, controlled land province. The order will still require confirmation.</p>' +
-            button('Cancel selection', 'recruitCancelPick', '', 'wide') +
-            '</div>';
+                button('Cancel selection', 'recruitCancelPick', '', 'wide') +
+                '</div>',
+        );
         return;
     }
     const province = p(),
         unit = u();
     if (!province) {
-        byId('left').innerHTML = '<p class="muted">Select a province.</p>';
+        replaceInspector('<p class="muted">Select a province.</p>');
         return;
     }
     const own = province.controller === w.player,
@@ -875,8 +989,9 @@ function renderLeft() {
     const stack = w.units.filter(
         (v) => v.province === province.id && (visible || v.tag === w.player),
     );
-    byId('left').innerHTML =
-        `<div class="panel-header"><div class="eyebrow">PROVINCE ${button(inspectorOpen ? '−' : '+', 'toggleInspector', '', 'inspector-toggle')}</div><h2>${esc(province.name)}</h2><span class="muted">${nation && nation.tag !== w.player ? '<button class="country-inspector" data-action="provinceDiplomacy" data-value="' + esc(nation.tag) + '">' + nationFlag(nation.tag) + ' ' + esc(nation.name) + '</button>' : (nation ? nationFlag(nation.tag) : '') + ' ' + esc(nation?.name ?? 'International waters')} · ${esc(province.terrain)}</span></div><div class="panel-body"><div class="metrics"><div><small>Industry</small><b>${fmt(provinceIndustrialCapacity(province))}</b></div><div><small>Victory</small><b>${province.vp}</b></div><div><small>Supply</small><b>${fmt(province.supply)}%</b></div></div><div class="line"><span>Population</span><b title="${fmt(populationAt(w, province))}">${formatManpower(populationAt(w, province))}</b></div><div class="line"><span>Infrastructure</span><b>${fmt(province.infrastructure)}%</b></div>${bar(province.infrastructure)}<div class="line"><span>Port / Airbase / Fort</span><b>${province.port} / ${province.airbase} / ${province.fort}</b></div><div class="line"><span>Owner</span><b>${esc(w.nations[province.owner]?.name ?? '—')}</b></div>${visible ? provinceIndustry(province) : ''}${own ? button('Invest in province', 'tab', 'industry', 'wide') : button('Diplomatic view', 'provinceDiplomacy', province.controller, 'wide')}${own ? button('Build in province', 'tab', 'construction', 'wide') + button('Recruit here', 'recruitHere', province.id, 'wide') : ''}<h3>Formations <span class="muted">${stack.length}</span></h3>${stack.map((v) => `<button class="unit-row ${v.id === unitId ? 'active' : ''}" data-action="unit" data-value="${v.id}"><span class="unit-icon ${v.kind}">${v.kind === 'land' ? '×' : v.kind === 'hq' ? 'HQ' : v.kind === 'air' ? '✈' : '≈'}</span><span><b>${esc(v.name)}</b><small>${v.tag} · ${v.kind} · ${fmt(v.organization)}% org</small></span></button>`).join('') || '<p class="muted">No formations stationed here.</p>'}${unit ? `<h3>Selected formation</h3><div class="line"><b>${esc(unit.name)}</b></div><div class="line"><span>Strength</span><b>${fmt(unit.strength)}%</b></div>${bar(unit.strength)}<div class="line"><span>Personnel</span><b>${fmt(personnel(unit))} / ${fmt(establishment(unit.brigades))}</b></div>${unitEquipment(unit)}<div class="line"><span>Organization</span><b>${fmt(unit.organization)}%</b></div>${bar(unit.organization, 'blue')}<div class="line"><span>Supplies / Fuel</span><b>${fmt(unit.supply)} / ${fmt(unit.fuel)}</b></div><div class="line"><span>Brigades</span><b>${unit.brigades.length}</b></div><p class="muted">${unit.brigades.map(esc).join(' · ')}</p><p class="muted">${unit.order.length ? 'En route: ' + esc(w.provinces.find((p) => p.id === unit.order.at(-1))?.name) + ' (' + unit.order.length + ' steps)' : 'Standing by'}</p>${unit.tag === w.player ? `<div class="row-actions">${button(moveMode ? 'Choose destination…' : 'Move / attack', 'move', '', moveMode ? 'active' : 'primary')}${button('Halt', 'halt')}</div>${button('Manage formation', 'tab', 'army', 'wide')}` : ''}` : ''}</div>`;
+    replaceInspector(
+        `<div class="panel-header"><div class="eyebrow">PROVINCE <button class="inspector-toggle" data-action="toggleInspector" data-value="" aria-expanded="${inspectorOpen}" aria-label="${inspectorOpen ? 'Collapse' : 'Expand'} province inspector">${inspectorOpen ? '−' : '+'}</button></div><h2>${esc(province.name)}</h2><span class="muted">${nation && nation.tag !== w.player ? '<button class="country-inspector" data-action="provinceDiplomacy" data-value="' + esc(nation.tag) + '">' + nationFlag(nation.tag) + ' ' + esc(nation.name) + '</button>' : (nation ? nationFlag(nation.tag) : '') + ' ' + esc(nation?.name ?? 'International waters')} · ${esc(province.terrain)}</span></div><div class="panel-body inspector-body"><div class="metrics"><div><small>Industry</small><b>${fmt(provinceIndustrialCapacity(province))}</b></div><div><small>Victory</small><b>${province.vp}</b></div><div><small>Supply</small><b>${fmt(province.supply)}%</b></div></div><div class="line"><span>Population</span><b title="${fmt(populationAt(w, province))}">${formatManpower(populationAt(w, province))}</b></div><div class="line"><span>Infrastructure</span><b>${fmt(province.infrastructure)}%</b></div>${bar(province.infrastructure)}<div class="line"><span>Port / Airbase / Fort</span><b>${province.port} / ${province.airbase} / ${province.fort}</b></div><div class="line"><span>Owner</span><b>${esc(w.nations[province.owner]?.name ?? '—')}</b></div>${visible ? provinceIndustry(province) : ''}<div class="province-actions">${own ? button('Invest in province', 'tab', 'industry', 'wide') : button('Diplomatic view', 'provinceDiplomacy', province.controller, 'wide')}${own ? button('Build in province', 'tab', 'construction', 'wide') + button('Recruit here', 'recruitHere', province.id, 'wide') : ''}</div><h3>Formations <span class="muted">${stack.length}</span></h3>${stack.map((v) => `<button class="unit-row ${v.id === unitId ? 'active' : ''}" data-action="unit" data-value="${v.id}"><span class="unit-icon ${v.kind}">${v.kind === 'land' ? '×' : v.kind === 'hq' ? 'HQ' : v.kind === 'air' ? '✈' : '≈'}</span><span><b>${esc(v.name)}</b><small>${v.tag} · ${v.kind} · ${fmt(v.organization)}% org</small></span></button>`).join('') || '<p class="muted">No formations stationed here.</p>'}${unit ? `<h3>Selected formation</h3><div class="line"><b>${esc(unit.name)}</b></div><div class="line"><span>Strength</span><b>${fmt(unit.strength)}%</b></div>${bar(unit.strength)}<div class="line"><span>Personnel</span><b>${fmt(personnel(unit))} / ${fmt(establishment(unit.brigades))}</b></div>${unitEquipment(unit)}<div class="line"><span>Organization</span><b>${fmt(unit.organization)}%</b></div>${bar(unit.organization, 'blue')}<div class="line"><span>Supplies / Fuel</span><b>${fmt(unit.supply)} / ${fmt(unit.fuel)}</b></div><div class="line"><span>Brigades</span><b>${unit.brigades.length}</b></div><p class="muted">${unit.brigades.map(esc).join(' · ')}</p><p class="muted">${unit.order.length ? 'En route: ' + esc(w.provinces.find((p) => p.id === unit.order.at(-1))?.name) + ' (' + unit.order.length + ' steps)' : 'Standing by'}</p>${unit.tag === w.player ? `<div class="row-actions">${button(moveMode ? 'Choose destination…' : 'Move / attack', 'move', '', moveMode ? 'active' : 'primary')}${button('Halt', 'halt')}</div>${button('Manage formation', 'tab', 'army', 'wide')}` : ''}` : ''}</div>`,
+    );
 }
 const range = (key: string, value: number, action: string) =>
     `<label class="range"><span>${esc(key)} <b>${fmt(value)}</b></span><input type="range" min="0" max="100" step="1" value="${value}" data-input="${action}" data-key="${key}"></label>`;
@@ -897,7 +1012,10 @@ function renderRight() {
                 ),
             );
         }
-        if (previous !== panel) right.replaceChildren();
+        if (previous !== panel) {
+            right.replaceChildren();
+            renderedMarkup.delete(right);
+        }
         right.dataset.view = panel;
         const workspace = right.parentElement!;
         workspace.classList.remove('management-open', 'plans-open', 'country-picking');
@@ -927,7 +1045,7 @@ function renderRight() {
             html = nationalBriefing(w, a);
             break;
         case 'preferences':
-            html = `<div class="industry-card"><h3>Campaign preferences</h3><label class="field-label"><span>Auto-pause when a new war involves your nation</span><input type="checkbox" data-input="autoPauseWar" ${preferences.autoPauseWar ? 'checked' : ''}></label><label class="field-label">Management text size<select data-input="uiTextSize">${[14, 16, 18].map((v) => `<option value="${v}" ${v === preferences.textSize ? 'selected' : ''}>${v}px</option>`).join('')}</select></label><p class="muted">Ctrl/Cmd+K: global search · Esc: return to map · Space: pause · 1–5: speed</p></div>`;
+            html = `<div class="industry-card"><h3>Campaign preferences</h3><label class="field-label"><span>Auto-pause when a new war involves your nation</span><input type="checkbox" data-input="autoPauseWar" ${preferences.autoPauseWar ? 'checked' : ''}></label><label class="field-label">Management text size<select data-input="uiTextSize">${[14, 16, 18].map((v) => `<option value="${v}" ${v === preferences.textSize ? 'selected' : ''}>${v}px</option>`).join('')}</select></label><label class="field-label">Interface sound feedback<input type="checkbox" data-input="soundFeedback" ${preferences.soundFeedback ? 'checked' : ''}></label><p class="muted">Ctrl/Cmd+K: global search · Esc: return to map · Space: pause · 1–5: speed</p></div>`;
             break;
         case 'search':
             html = `<label class="field-label">Find a province, nation, formation, technology, equipment or material<input id="provinceSearch" data-input="search" value="${esc(search)}" placeholder="Search the campaign…"></label><div id="searchResults">${searchResults()}</div>`;
@@ -956,7 +1074,7 @@ function renderRight() {
                 button('Review equipment needs', 'tab', 'needs') +
                 button('Recruit formations', 'tab', 'recruitment') +
                 '</div>' +
-                productionLines(a) +
+                productionLines(a, w) +
                 '<details id="production-stockpile"><summary>Stockpile and maintenance</summary>' +
                 equipmentLedger(w, a) +
                 '</details>';
@@ -1018,7 +1136,7 @@ function renderRight() {
                 '</details>';
             break;
         case 'diplomacy':
-            html = `<div class="atlas-split"><section>${countryButton('target', targetTag)}${
+            html = `<div class="atlas-split diplomatic-dossier"><section class="dossier-sheet">${countryButton('target', targetTag)}${
                 target
                     ? `<div class="callout"><h2>${nationFlag(target.tag)} ${esc(target.name)}</h2><p>${esc(target.faction || 'Non-aligned')} · ${atWar(w, a.tag, target.tag) ? 'At war' : 'At peace'}</p></div><div class="line"><span>Relations</span><b>${fmt(a.relations[target.tag] ?? 0)}</b></div><div class="line"><span>Neutrality</span><b>${fmt(target.neutrality)}%</b></div><div class="line"><span>National unity</span><b>${fmt(target.unity)}%</b></div><div class="row-actions">${button('Locate capital', 'targetCapital')}${button('Influence', 'influence')}</div>${atWar(w, a.tag, target.tag) ? button('Make peace', 'peace', '', 'wide') : button('Declare war', 'war', '', 'danger-btn wide')}<p class="muted">War declarations and influence use simplified campaign rules.</p></section><section>${section('Trade agreement')}${countryButton('trade', targetTag)}<div class="industry-card"><p>${a.laws['embargo:' + target.tag] === 'true' ? 'Your embargo is active.' : target.laws['embargo:' + a.tag] === 'true' ? 'Partner embargo is active.' : tradeBlocked ? 'Trade blocked by war or trade law.' : 'Trade subject to route, relations, stock and funds.'}</p>${button(a.laws['embargo:' + target.tag] === 'true' ? 'Lift embargo' : 'Impose embargo', 'tradeEmbargo', target.tag, a.laws['embargo:' + target.tag] === 'true' ? '' : 'danger-btn')}</div><div class="line"><span>Diplomatic points</span><b>${(st.diplomaticPoints[a.tag] ?? 0).toFixed(1)}</b></div><label class="field-label">Direction<select data-input="tradeDirection"><option value="import" ${tradeDirection === 'import' ? 'selected' : ''}>Import from partner</option><option value="export" ${tradeDirection === 'export' ? 'selected' : ''}>Export to partner</option></select></label><label class="field-label">Resource<select data-input="tradeResource">${resources
                           .filter((r) => r !== 'energy' && r !== 'money' && r !== 'manpower')
@@ -1032,7 +1150,7 @@ function renderRight() {
                           )
                           .join(
                               '',
-                          )}</select></label><div class="two-fields"><label class="field-label">Units/day<input type="number" min="0.1" max="1000" step="0.1" value="${formatInput(tradeAmount, 1)}" data-input="tradeAmount"></label><label class="field-label">Price/unit<input type="number" min="0.01" step="0.01" value="${formatInput(tradePrice, 2)}" data-input="tradePrice"></label></div>${tradeBlocked ? '<button class="wide" disabled title="Trade blocked by war, embargo or trade law">Create trade</button>' : button('Create trade', 'trade', '', 'wide')}${st.trades
+                          )}</select></label><div class="two-fields"><label class="field-label">Units/day<input type="number" min="0.1" max="1000" step="0.1" value="${formatInput(tradeAmount, 1)}" data-input="tradeAmount"></label><label class="field-label">Price/unit<input type="number" min="0.01" step="0.01" value="${formatInput(tradePrice, 2)}" data-input="tradePrice"></label></div>${tradeBlocked ? '<button class="wide" disabled title="Trade blocked by war, embargo or trade law">Create trade</button>' : button('Create trade', 'trade', '', 'primary wide')}${st.trades
                           .filter((t) => t.from === a.tag || t.to === a.tag)
                           .map(
                               (t) =>
@@ -1072,7 +1190,15 @@ function renderRight() {
                 section('Order of battle') +
                 button('Recruit formations', 'tab', 'recruitment', 'primary') +
                 forceHierarchy(w, a, units, unitId) +
-                '</section><section>' +
+                '</section><section id="formation-inspector" tabindex="-1" aria-label="Formation inspector">' +
+                button(
+                    units.some((unit) => unit.id === unitId)
+                        ? 'Return to selected formation'
+                        : 'Return to formation list',
+                    'returnFormationList',
+                    '',
+                    'narrow-return',
+                ) +
                 section('Formation inspector') +
                 formationManagement() +
                 '</section></div>';
@@ -1129,15 +1255,15 @@ function renderRight() {
         case 'government': {
             const g = ensureGovernment(w).nations[a.tag];
             html =
-                `<div class="callout"><h2>${esc(PARTIES.find((p) => p.id === g.rulingParty)?.name)}</h2><p>${esc(g.regime)} · Political capital: ${fmt(g.politicalCapital)}</p><p>${g.nextElectionDay === null ? 'No scheduled election' : 'Next election: ' + new Date(Date.UTC(1936, 0, 1) + g.nextElectionDay * 86400000).toISOString().slice(0, 10)}</p></div>` +
-                '<div class="atlas-split"><section>' +
+                `<div class="callout dossier-heading"><div class="eyebrow">${nationFlag(a.tag)} National government</div><h2>${esc(PARTIES.find((p) => p.id === g.rulingParty)?.name)}</h2><p>${esc(g.regime)} · Political capital: ${fmt(g.politicalCapital)}</p><p>${g.nextElectionDay === null ? 'No scheduled election' : 'Next election: ' + new Date(Date.UTC(1936, 0, 1) + g.nextElectionDay * 86400000).toISOString().slice(0, 10)}</p></div>` +
+                '<div class="atlas-split government-dossier"><section class="dossier-sheet">' +
                 section('Party support') +
                 PARTIES.map(
                     (p) =>
                         `<div class="line"><span>${esc(p.name)}</span><b>${fmt(g.parties[p.id].popularity)}%</b></div>${bar(g.parties[p.id].popularity)}<div class="line"><span>Organization ${fmt(g.parties[p.id].organization)}%</span>${button('Organize (5)', 'partyOrganize', p.id)}</div>`,
                 ).join('') +
                 button('Hold due election', 'election', '', 'wide') +
-                '</section><section>' +
+                '</section><section class="dossier-sheet">' +
                 section('Ministers') +
                 MINISTER_ROLES.map(
                     (role) =>
@@ -1274,8 +1400,12 @@ function renderRight() {
     byId('left').inert = management || Boolean(countryPicker);
     workspace.querySelector<HTMLElement>('.map-area')!.inert = management;
     byId('right').dataset.view = panel;
-    byId('right').innerHTML =
-        `<div class="panel-header management-header"><div class="management-title"><div><div class="eyebrow">WAR ROOM / ${esc(w.player)}</div><h2>${heading}</h2></div>${management || panel === 'plans' ? button('Return to map', 'tab', 'overview') : ''}</div><nav id="screen-nav" class="screen-nav" aria-label="Area navigation">${countryPicker ? '' : secondaryNav(panel)}</nav></div><div class="panel-body">${html}</div>`;
+    const changed = setMarkup(
+        byId('right'),
+        `<div class="panel-header management-header"><div class="management-title"><div><div class="eyebrow">${esc(a.name)} · ${esc(a.faction || 'Non-aligned')}</div><h2>${heading}</h2></div>${management || panel === 'plans' ? button('Return to map', 'tab', 'overview') : ''}</div><nav id="screen-nav" class="screen-nav" aria-label="Area navigation">${countryPicker ? '' : secondaryNav(panel)}</nav></div><div class="panel-body">${html}</div>`,
+        !sameView || ['resources', 'production', 'industry'].includes(panel),
+    );
+    if (!changed) return;
     for (const detail of byId('right').querySelectorAll<HTMLDetailsElement>(
         'details[data-material]',
     )) {
@@ -2068,8 +2198,38 @@ async function action(key: string, val: string) {
                 map.drawOverlay();
                 renderLeft();
                 renderRight();
+                if (window.matchMedia('(max-width: 720px)').matches) {
+                    const inspector = document.getElementById('formation-inspector');
+                    inspector?.focus({ preventScroll: true });
+                    inspector?.scrollIntoView({ block: 'start' });
+                }
             }
             return;
+        case 'returnFormationList': {
+            const row =
+                document.querySelector<HTMLElement>(
+                    '#right [data-action=inspectFormation][data-value="' + unitId + '"]',
+                ) ??
+                document.querySelector<HTMLElement>('#right [data-action=inspectFormation]') ??
+                document.querySelector<HTMLElement>(
+                    '#right [data-action=tab][data-value=recruitment]',
+                );
+            row?.focus({ preventScroll: true });
+            row?.scrollIntoView({ block: 'nearest' });
+            return;
+        }
+        case 'jumpProductionLines': {
+            const first =
+                Array.from(
+                    document.querySelectorAll<HTMLElement>(
+                        '#right [data-line-id] button:not(:disabled)',
+                    ),
+                ).find((button) => button.getClientRects().length > 0) ??
+                document.getElementById('industry-line-filter');
+            first?.focus({ preventScroll: true });
+            first?.scrollIntoView({ block: 'center' });
+            return;
+        }
         case 'locateUnit':
             {
                 panel = 'overview';
@@ -2445,11 +2605,13 @@ async function action(key: string, val: string) {
 }
 root.addEventListener('click', (e) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');
-    if (el)
+    if (el && !el.matches(':disabled')) {
+        if (e.isTrusted) playInterfaceFeedback(el.dataset.action ?? '');
         void action(el.dataset.action!, el.dataset.value ?? '').catch((e) => {
             console.error(e);
             toast(String(e));
         });
+    }
 });
 root.addEventListener('input', (e) => {
     const el = e.target as HTMLInputElement;
@@ -2471,6 +2633,12 @@ root.addEventListener('input', (e) => {
             customDraft,
             customQuery,
         );
+        return;
+    }
+    if (el.dataset.input === 'soundFeedback') {
+        preferences.soundFeedback = el.checked;
+        applyPreferences();
+        if (el.checked && e.isTrusted) playInterfaceFeedback('settings');
         return;
     }
     if (el.dataset.input === 'autoPauseWar') {

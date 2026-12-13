@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newWorld, save, load, tick } from '../src/game';
 import { dailyEconomy } from '../src/economy';
+import { industryPanel } from '../src/industry-ui';
 import {
     damageProvinceIndustry,
     provinceIndustrialCapacity,
@@ -194,4 +195,31 @@ test('obsolete saves are rejected; current format round trips deterministically'
     const bad = JSON.parse(save(w));
     bad.world.nations.GER.industry.models.rifle_1936.recipe = {};
     assert.throws(() => load(JSON.stringify(bad)), /Invalid save/);
+});
+
+test('industrial UI meters preserve real productive bonuses and shortfalls', () => {
+    const w = fixture(),
+        n = w.nations.GER;
+    w.provinces[0].population = 100_000_000;
+    n.laws.economy = 'total';
+    n.tech.industry = 12;
+    n.dissent = 0;
+    beginIndustryDay(w);
+    const state = industry(n);
+    assert.ok(state.effective.civilian > state.installed.civilian);
+    assert.ok(state.effective.shipbuilding < state.installed.shipbuilding);
+    const html = industryPanel(w, n, w.provinces[0]);
+    const meters = [
+        ...html.matchAll(/aria-label="([^"]+ effective work\/day)">([\s\S]*?)<\/div>/g),
+    ];
+    assert.equal(meters.length, SECTORS.length);
+    for (const [, label, bars] of meters) {
+        const widths = [...bars.matchAll(/width:([\d.e+-]+)%/g)].map((m) => Number(m[1]));
+        assert.ok(Math.abs(widths.reduce((sum, width) => sum + width, 0) - 100) < 0.00001, label);
+    }
+    const before = state.civilianDemand;
+    n.tech.agriculture = (n.tech.agriculture ?? 0) + 1;
+    w.hour += 24;
+    beginIndustryDay(w);
+    assert.ok(state.civilianDemand < before);
 });

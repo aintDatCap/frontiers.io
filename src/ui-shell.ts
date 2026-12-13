@@ -84,7 +84,7 @@ export function primaryNav(view: string): string {
                 '<button data-action="tab" data-value="' +
                 area.views[0][0] +
                 '" class="' +
-                (active ? 'active' : '') +
+                (active ? 'department active' : 'department') +
                 '" aria-pressed="' +
                 active +
                 '">' +

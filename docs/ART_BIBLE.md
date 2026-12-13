@@ -3,6 +3,7 @@
 Status: target art direction for Strategic Command, not evidence of generated
 assets. The existing miniature models set the reference for the entire game.
 See STRATEGIC_COMMAND.md, UNIT_MODELS.md and MAP.md for functional contracts.
+[GAME_INTERFACE.md](GAME_INTERFACE.md) extends this identity with structural UI assets, screen composition and a shared UI Studio.
 
 ## Identity
 

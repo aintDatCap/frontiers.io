@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="64" viewBox="0 0 320 64" preserveAspectRatio="none">
+  <title>Stamped technical instrument plate</title>
+  <defs>
+    <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
+      <stop stop-color="#343f4c"/><stop offset=".13" stop-color="#29333c"/><stop offset="1" stop-color="#202831"/>
+    </linearGradient>
+  </defs>
+  <path d="M7 1H313L319 7V57L313 63H7L1 57V7Z" fill="#141a20" stroke="#6b7369"/>
+  <path d="M9 4H311L316 9V55L311 60H9L4 55V9Z" fill="url(#face)" stroke="#141a20"/>
+  <path d="M9 4H311L316 9M4 55V9L9 4" fill="none" stroke="#899087" stroke-opacity=".5"/>
+  <path d="M316 10V55L311 60H9" fill="none" stroke="#10151a"/>
+  <g fill="none" stroke="#a4987b" stroke-opacity=".55">
+    <path d="M14 16V10H45M306 16V10H275M14 48V54H45M306 48V54H275"/>
+    <path d="M52 10H268M52 54H268" stroke-dasharray="1 9" opacity=".48"/>
+  </g>
+  <g fill="#a29878" stroke="#242b2a">
+    <circle cx="10" cy="32" r="2.1"/><circle cx="310" cy="32" r="2.1"/>
+  </g>
+  <path d="M9 33L11 31M309 33L311 31" stroke="#564d3a" stroke-width=".8"/>
+</svg>

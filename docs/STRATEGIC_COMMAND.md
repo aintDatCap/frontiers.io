@@ -94,6 +94,8 @@ bounded decision cadence and histories, no wall-clock simulation randomness.
 
 ## 4. Art, HUD and navigation
 
+[GAME_INTERFACE.md](GAME_INTERFACE.md) owns the expanded visual composition, asset-driven controls and Studio requirements; the functional contracts below remain binding.
+
 All illustrative UI assets must be purpose-built 2D SVG/PNG artwork, not
 rendered captures of the existing 3D models. The miniatures remain visual
 references only. Replace previously baked icons and their obsolete generation

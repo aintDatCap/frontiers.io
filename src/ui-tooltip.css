@@ -1,0 +1,23 @@
+.command-tooltip {
+    position: fixed;
+    z-index: 20;
+    max-width: min(340px, calc(100vw - 16px));
+    max-height: calc(100dvh - 16px);
+    overflow: auto;
+    padding: 10px 13px;
+    color: var(--ivory, #eee8da);
+    background: var(--graphite, #181d24);
+    border: 1px solid var(--brass, #c5a46d);
+    border-radius: 2px;
+    box-shadow:
+        inset 0 1px 0 #ffffff0f,
+        0 6px 16px #0008;
+    font: inherit;
+    font-size: max(0.9rem, 12px);
+    line-height: 1.5;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+}
+.command-tooltip[hidden] {
+    display: none;
+}

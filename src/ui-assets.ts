@@ -207,3 +207,30 @@ const navigation: Record<string, string> = {
 export function navIcon(area: string): string {
     return artwork('navigation', navigation[area.trim().toLowerCase()] ?? 'map', 'nav', 32, 32);
 }
+
+// Original functional controls, separate from the painted catalog artwork.
+// Decorative only: callers must provide the accessible name and state.
+const controls = {
+    close: 'M6 6l12 12M18 6L6 18',
+    back: 'M10 5l-7 7 7 7M3 12h18',
+    chevronDown: 'M6 9l6 6 6-6',
+    chevronRight: 'M9 6l6 6-6 6',
+    plus: 'M12 5v14M5 12h14',
+    minus: 'M5 12h14',
+    search: 'M16 16l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0z',
+    menu: 'M4 6h16M4 12h16M4 18h16',
+    pause: 'M8 5h2v14H8zM14 5h2v14h-2z',
+    play: 'M8 5l11 7-11 7z',
+    fastForward: 'M4 5l8 7-8 7zM12 5l8 7-8 7z',
+    check: 'M4 12l5 5L20 6',
+    alert: 'M12 3l10 17H2zM12 9v5M12 17v.1',
+    info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 11v6M12 7v.1',
+    layers: 'M2 8l10-5 10 5-10 5zM2 12l10 5 10-5M2 16l10 5 10-5',
+    target: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 1v6M12 17v6M1 12h6M17 12h6',
+    save: 'M4 3h13l3 3v15H4zM8 3v6h8V3M8 21v-8h8v8',
+    clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 6v6l4 2',
+};
+
+export function controlIcon(name: keyof typeof controls): string {
+    return svg('control', '0 0 24 24', outline(path(controls[name])));
+}

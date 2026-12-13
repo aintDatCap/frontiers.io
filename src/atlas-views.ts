@@ -4,7 +4,7 @@ import { STOCKS } from './industry-types';
 import { equipmentDemand } from './industrial-ai';
 import { equipmentReadiness } from './equipment';
 import { formatCompact } from './ui-format';
-import { nationFlag } from './ui-assets';
+import { equipmentIcon, nationFlag } from './ui-assets';
 import type { Nation, World, Unit } from './types';
 import { atWar } from './types';
 const esc = (x: unknown) =>
@@ -138,14 +138,33 @@ export function nationalBriefing(w: World, n: Nation) {
         esc(n.faction || 'Non-aligned') +
         ' · ' +
         (opponents.length ? 'At war' : 'At peace') +
-        '</p></div><h3>Requires attention</h3>' +
+        '</p></div><h3>Requires attention</h3><div class="briefing-alert-summary">' +
+        ['critical', 'warning', 'info']
+            .map(
+                (severity) =>
+                    '<span class="briefing-alert-count ' +
+                    severity +
+                    '"><b>' +
+                    alerts.filter((a) => a.severity === severity).length +
+                    '</b> ' +
+                    (severity === 'info'
+                        ? 'advisories'
+                        : severity === 'warning'
+                          ? 'warnings'
+                          : 'critical') +
+                    '</span>',
+            )
+            .join('') +
+        '</div>' +
         (n.industry?.lastDay === -1
             ? '<p class="muted">Economy has not settled its first day. Current stocks and unit readiness are shown; daily flows are pending.</p>'
             : '') +
         (alerts
             .map(
                 (a) =>
-                    '<article class="atlas-alert"><div><small class="' +
+                    '<article class="atlas-alert atlas-alert-' +
+                    a.severity +
+                    '"><div><small class="' +
                     (a.severity === 'critical'
                         ? 'danger'
                         : a.severity === 'warning'
@@ -158,7 +177,19 @@ export function nationalBriefing(w: World, n: Nation) {
                     '</h4><p>' +
                     esc(a.detail) +
                     '</p></div>' +
-                    button('Review', a.action, a.value) +
+                    button(
+                        a.action === 'searchMaterial'
+                            ? 'Review supply'
+                            : a.value === 'needs'
+                              ? 'Review needs'
+                              : a.value === 'production'
+                                ? 'Review production'
+                                : a.value === 'logistics'
+                                  ? 'Review logistics'
+                                  : 'Review designs',
+                        a.action,
+                        a.value,
+                    ) +
                     '</article>',
             )
             .join('') || '<p class="muted">No current alerts.</p>') +
@@ -186,8 +217,48 @@ export function nationalBriefing(w: World, n: Nation) {
         '</section></div>'
     );
 }
+const domainLabels: Record<Unit['kind'], string> = {
+    hq: 'Headquarters',
+    land: 'Land',
+    air: 'Air',
+    naval: 'Naval',
+};
+function formationSymbol(u: Unit): string {
+    const mark =
+        u.kind === 'hq'
+            ? '<path d="M3 21V27M8 11V17M8 14H12M12 11V17M17 11V16L20 19M17 11C12 11 12 17 17 17C22 17 22 11 17 11Z"/>'
+            : u.kind === 'air'
+              ? '<path d="M14 7V20M4 13L14 10L24 13M10 19L14 17L18 19"/>'
+              : u.kind === 'naval'
+                ? '<path d="M14 7V19M8 11H20M5 15Q14 25 23 15"/>'
+                : u.brigades.some((b) => b.includes('armor') || b === 'tank_destroyer')
+                  ? '<ellipse cx="14" cy="14" rx="8" ry="4"/>'
+                  : '<path d="M4 7L24 21M24 7L4 21"/>';
+    return (
+        '<svg class="force-symbol" width="32" height="32" viewBox="0 0 28 28" aria-hidden="true" focusable="false"><g fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="6" width="24" height="16" rx="1"/>' +
+        mark +
+        '</g></svg>'
+    );
+}
+function readiness(label: string, value: number): string {
+    const pct = Math.max(0, Math.min(100, Math.round(value)));
+    return (
+        '<span class="readiness-item"><span>' +
+        label +
+        '</span><b class="' +
+        (pct < 60 ? 'danger' : '') +
+        '">' +
+        pct +
+        '%</b><meter class="readiness-bar" min="0" max="100" low="60" optimum="100" value="' +
+        pct +
+        '" aria-label="' +
+        label +
+        '"></meter></span>'
+    );
+}
 export function forceHierarchy(w: World, n: Nation, units: Unit[], selected: number) {
     const own = new Map(units.map((u) => [u.id, u]));
+    const provinces = new Map(w.provinces.map((p) => [p.id, p.name]));
     const child = new Map<number, Unit[]>();
     for (const u of units)
         if (u.parent !== null && own.has(u.parent)) {
@@ -200,50 +271,71 @@ export function forceHierarchy(w: World, n: Nation, units: Unit[], selected: num
         if (seen.has(u.id)) return '';
         seen.add(u.id);
         const equip = Math.round(equipmentReadiness(u, n) * 100);
-        const status = (v: number) => (v < 60 ? 'danger' : '');
-        const location = w.provinces.find((p) => p.id === u.province)?.name ?? 'Unknown location';
+        const location = provinces.get(u.province) ?? 'Unknown location';
+        const subordinate = child.get(u.id) ?? [];
         return (
-            '<div class="tree-node"><div class="list-row ' +
+            '<div class="tree-node"><div class="list-row force-row ' +
             (selected === u.id ? 'active' : '') +
-            '"><div><button class="force-select" data-action="inspectFormation" data-value="' +
+            '"><div class="force-row-body"><button class="force-select" data-action="inspectFormation" data-value="' +
             u.id +
             '" aria-pressed="' +
             (selected === u.id) +
-            '"><b>' +
+            '"><span class="force-identity">' +
+            formationSymbol(u) +
+            '<span class="force-name"><b>' +
             esc(u.name) +
             '</b><small>' +
+            domainLabels[u.kind] +
+            ' · ' +
             esc(location) +
-            '</small></button><div class="readiness"><span>Strength <b class="' +
-            status(u.strength) +
-            '">' +
-            Math.round(u.strength) +
-            '%</b></span><span>Equipment <b class="' +
-            status(equip) +
-            '">' +
-            equip +
-            '%</b></span><span>Supply <b class="' +
-            status(u.supply) +
-            '">' +
-            Math.round(u.supply) +
-            '%</b></span></div></div>' +
-            '<button data-action="locateUnit" data-value="' +
+            (u.reserve ? ' · Reserve' : '') +
+            (subordinate.length ? ' · ' + subordinate.length + ' subordinate(s)' : '') +
+            '</small></span></span></button><div class="readiness">' +
+            readiness('Strength', u.strength) +
+            readiness('Equipment', equip) +
+            readiness('Supply', u.supply) +
+            '</div></div><div class="force-row-actions">' +
+            '<span class="force-equipment">' +
+            equipmentIcon(
+                u.kind === 'hq'
+                    ? 'hq'
+                    : (u.brigades[0] ??
+                          { land: 'infantry', air: 'fighter', naval: 'destroyer' }[u.kind]),
+            ) +
+            '</span><button data-action="locateUnit" data-value="' +
             u.id +
             '" aria-label="Locate ' +
             esc(u.name) +
-            '">Locate</button>' +
+            '">Locate</button></div>' +
             '</div>' +
-            (child.get(u.id) ?? []).map(row).join('') +
+            subordinate.map(row).join('') +
             '</div>'
         );
     };
     const roots = units.filter((u) => u.parent === null || !own.has(u.parent));
+    const groups = (['hq', 'land', 'air', 'naval'] as const)
+        .map((kind) => {
+            const group = roots.filter((u) => u.kind === kind);
+            return group.length
+                ? '<section class="force-group"><h4>' +
+                      domainLabels[kind] +
+                      ' <small>' +
+                      group.length +
+                      ' independent command(s)</small></h4>' +
+                      group.map(row).join('') +
+                      '</section>'
+                : '';
+        })
+        .join('');
     return (
         '<div class="atlas-tree">' +
-        roots.map(row).join('') +
-        units
-            .filter((u) => !seen.has(u.id))
-            .map(row)
-            .join('') +
+        (units.length
+            ? groups +
+              units
+                  .filter((u) => !seen.has(u.id))
+                  .map(row)
+                  .join('')
+            : '<p class="muted">No formations. Recruit a formation to establish a command.</p>') +
         '</div>'
     );
 }

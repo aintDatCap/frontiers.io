@@ -32,7 +32,15 @@ test('map-first command navigation, research graph, search and accessibility pre
     await expect(panel.locator('#provinceSearch')).toBeFocused();
     await panel.locator('#provinceSearch').fill('industry');
     await panel.locator('[data-action=searchTech][data-value=industry]').click();
-    await expect(panel.locator('.tech-inspector')).toContainText('In progress');
+    await expect(panel.locator('.tech-inspector')).toContainText('Project queued');
+    await panel.locator('.tech-inspector [data-value=researchProjects]').click();
+    await panel
+        .locator('[data-research-id]')
+        .filter({ hasText: 'Industrial efficiency' })
+        .getByRole('button', { name: 'Pause', exact: true })
+        .click();
+    await panel.locator('#screen-nav [data-value=technology]').click();
+    await expect(panel.locator('.tech-inspector')).toContainText('Paused');
     await panel.locator('#screen-nav [data-value=researchDesigns]').click();
     await expect(panel.locator('.compare-table')).toBeVisible();
     await panel.locator('#compare-base').selectOption('rifle_1936');

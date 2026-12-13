@@ -33,6 +33,10 @@ Every completed repository-changing task must end with a verified local Git comm
 
 Active target: [STRATEGIC_COMMAND.md](docs/STRATEGIC_COMMAND.md) and [ART_BIBLE.md](docs/ART_BIBLE.md), superseding retired overhaul specifications. Preserve the map, importer, personnel and unit model contracts. Retired specifications and reports are available in Git history, not active instructions. Apply deep-refactoring for architecture/refactoring and mandatory code review as specified in the development workflow. Coordinate owned files and preserve concurrent work. Verify all acceptance gates before claiming completion.
 
+## Game Interface — visual and interaction design
+
+Read [GAME_INTERFACE.md](docs/GAME_INTERFACE.md) for all HUD, management screen, menu, UI asset and Studio work. The Painted Military Command Atlas extends the Art Bible with an asset-driven DOM-native game interface; preserve Strategic Command behavior. Use real in-game screenshots and independent visual/code review; Studio-only approval does not certify the game.
+
 ## Strategic Atlas map and 3D assets
 
 Read [MAP.md](docs/MAP.md) for the implemented Strategic Atlas contract.

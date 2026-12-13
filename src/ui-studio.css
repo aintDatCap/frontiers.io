@@ -1,0 +1,119 @@
+/* Studio shell only; specimen styling comes from the actual game stylesheets. */
+.studio {
+    width: min(100%, 1640px);
+    margin-inline: auto;
+    padding: 24px clamp(12px, 3vw, 40px) 48px;
+}
+.studio-heading {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: start;
+    gap: 16px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line);
+}
+.studio-heading h1 {
+    margin: 0;
+    font-size: 2rem;
+    color: var(--ivory);
+}
+.studio-heading p {
+    max-width: 76ch;
+    margin: 8px 0;
+}
+.studio-game-link {
+    display: inline-block;
+    color: var(--information);
+    padding: 8px;
+}
+.studio > section {
+    margin-top: 24px;
+}
+.studio-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: 12px;
+}
+.studio-controls label {
+    display: grid;
+    gap: 4px;
+    min-width: min(160px, 100%);
+}
+.studio-controls select {
+    min-height: 36px;
+    padding: 4px 8px;
+}
+.studio-frame-well {
+    max-width: 100%;
+    max-height: 78dvh;
+    overflow: auto;
+    border: 1px solid var(--control-border);
+    background: var(--graphite);
+    scrollbar-color: var(--control-border) var(--graphite);
+}
+.studio-frame-well iframe {
+    display: block;
+    border: 0;
+    max-width: none;
+}
+.studio-atlas-group {
+    margin-block: 16px;
+    border-top: 1px solid var(--line);
+}
+.studio-atlas-group > h3 {
+    text-transform: capitalize;
+}
+.studio-atlas-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(126px, 100%), 1fr));
+    gap: 4px;
+}
+.studio-art {
+    display: grid;
+    grid-template-rows: 76px auto;
+    align-items: center;
+    margin: 0;
+    padding: 4px;
+    min-width: 0;
+    background: var(--gunmetal);
+    border: 1px solid var(--line);
+}
+.studio-art-slot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 0;
+}
+.studio-art-slot.stock,
+.studio-art-slot.nav {
+    padding: 0;
+    border: 0;
+}
+.studio-art-slot.nav {
+    justify-content: center;
+}
+.studio-art figcaption {
+    text-align: center;
+    overflow-wrap: anywhere;
+    color: var(--muted);
+    padding: 4px;
+}
+.studio-preview .list-row {
+    width: 100%;
+    text-align: left;
+}
+.studio-preview .statusbar {
+    font-size: 0.85rem;
+}
+
+.studio-chrome .studio-art-slot {
+    max-height: 76px;
+}
+.studio-chrome-art {
+    max-width: 100%;
+    max-height: 72px;
+    object-fit: contain;
+    height: auto;
+}

@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <title>Riveted gunmetal frame, 12-unit nine-slice</title>
+  <!-- 12px slices on all edges; transparent center for CSS state and surface colors. -->
+  <path d="M6 0H42L48 6V42L42 48H6L0 42V6Z M12 6L6 12V36L12 42H36L42 36V12L36 6Z" fill="#171c22" fill-rule="evenodd"/>
+  <path d="M6 1.5H42L46.5 6V42L42 46.5H6L1.5 42V6Z M11 7L7 11V37L11 41H37L41 37V11L37 7Z" fill="#424b4d" fill-rule="evenodd"/>
+  <path d="M2.5 7L7 2.5H41L45.5 7M3.5 40V8L8 3.5" fill="none" stroke="#899087" stroke-width="1"/>
+  <path d="M45 8V41L41 45H7L3 41" fill="none" stroke="#10151b" stroke-width="1.5"/>
+  <path d="M7.5 11L11 7.5H37L40.5 11V37L37 40.5H11L7.5 37Z" fill="none" stroke="#10171e" stroke-width="1"/>
+  <g fill="#b9a376" stroke="#242b2a" stroke-width=".7">
+    <circle cx="7.5" cy="7.5" r="2"/><circle cx="40.5" cy="7.5" r="2"/>
+    <circle cx="7.5" cy="40.5" r="2"/><circle cx="40.5" cy="40.5" r="2"/>
+  </g>
+  <g stroke="#594d36" stroke-width=".65">
+    <path d="M6.5 8.5L8.5 6.5M39.5 8.5L41.5 6.5M6.5 41.5L8.5 39.5M39.5 41.5L41.5 39.5"/>
+  </g>
+</svg>

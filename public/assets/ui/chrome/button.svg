@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">
+  <title>Stamped olive-metal control, 12-unit nine-slice</title>
+  <!-- Transparent center lets the control's CSS fill signal hover/pressed/disabled. -->
+  <path d="M5 0H43L48 5V43L43 48H5L0 43V5Z M9 5L5 9V39L9 43H39L43 39V9L39 5Z" fill="#141b1d" fill-rule="evenodd"/>
+  <path d="M5 1H43L47 5V43L43 47H5L1 43V5Z M8 5L5 8V40L8 43H40L43 40V8L40 5Z" fill="#5b6557" fill-rule="evenodd"/>
+  <path d="M2 7L7 2H41L46 7M2 7V40" fill="none" stroke="#a8ad91" stroke-width="1.4"/>
+  <path d="M46 8V42L42 46H6L2 42" fill="none" stroke="#242c29" stroke-width="1.6"/>
+  <path d="M5.5 9L9 5.5H39L42.5 9V39L39 42.5H9L5.5 39Z" fill="none" stroke="#26302b" stroke-width="1"/>
+  <path d="M5 12V7L7 5H12M36 5H41L43 7V12" fill="none" stroke="#c5a46d" stroke-opacity=".65" stroke-width=".8"/>
+</svg>

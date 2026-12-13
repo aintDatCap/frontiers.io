@@ -195,5 +195,77 @@ for id,body in {'civilian':factory(),'armament':armament(),'vehicle':production(
     write('industries',id,64,64,body,id)
 for id,body in {'land':production(),'air':aircraft_works(),'naval':shipyard(),'industry':factory(),'electronics':radio(),'logistics':group(truck(),'translate(2 17) scale(.54)'),'science':science()}.items():
     write('research',id,64,64,body,id)
-(ROOT.parents[2]/'src/ui-art-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
-print(f'Created {len(manifest)} original 2D illustrations')
+
+
+# Chrome SVGs are tracked, hand-authored masters, not auto-fit illustrations.
+# Their fixed viewBoxes are part of the border-image and tiling contracts.
+def register_chrome():
+    from xml.etree import ElementTree
+
+    specs = [
+        (
+            "frame",
+            48,
+            48,
+            "Riveted gunmetal frame; 12-unit nine-slice on all four edges",
+            "fixed-canvas chrome; border-image slice 12; transparent center",
+        ),
+        (
+            "button",
+            48,
+            48,
+            "Stamped olive-metal control; 12-unit nine-slice on all four edges",
+            "fixed-canvas chrome; border-image slice 12; transparent center",
+        ),
+        (
+            "campaign",
+            1200,
+            720,
+            "Fictional military miniature campaign table at dusk",
+            "fixed-canvas campaign background; right-weighted composition",
+        ),
+        (
+            "plate",
+            320,
+            64,
+            "Stamped technical instrument plate",
+            "fixed-canvas decorative background",
+        ),
+        (
+            "texture",
+            96,
+            96,
+            "Low-contrast painted surface grain",
+            "fixed-canvas seamless tile",
+        ),
+    ]
+    for asset_id, width, height, description, variant in specs:
+        source = ROOT / "chrome" / (asset_id + ".svg")
+        root = ElementTree.parse(source).getroot()
+        if (
+            root.attrib.get("width") != str(width)
+            or root.attrib.get("height") != str(height)
+            or root.attrib.get("viewBox") != f"0 0 {width} {height}"
+        ):
+            raise ValueError(f"{source}: fixed chrome canvas has changed")
+        manifest.append(
+            dict(
+                id=asset_id,
+                kind="chrome",
+                path=f"/assets/ui/chrome/{asset_id}.svg",
+                width=width,
+                height=height,
+                origin="Original LLM-authored 2D vector artwork",
+                tool="Direct SVG authoring; no external source or 3D inputs",
+                recipe="Painted Military Miniatures chrome v1; tracked SVG is canonical master",
+                license="Original project artwork; same terms as project",
+                description=description,
+                variant=variant,
+                fallback="CSS surface or border; decorative only",
+            )
+        )
+
+
+register_chrome()
+(ROOT.parents[2] / "src/ui-art-manifest.json").write_text(json.dumps(manifest, indent=4) + "\n")
+print(f"Registered {len(manifest)} original 2D assets (including fixed chrome)")

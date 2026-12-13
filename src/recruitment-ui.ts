@@ -140,10 +140,17 @@ export function recruitmentImpact(
     const p = recruitSite(w, n, draft, selected),
         q = formationPreview(w, n, draft, p);
     if (!q) return '';
+    const gaps = q.gear.filter((g) => g.gap > 0);
     return (
-        '<div class="recruit-impact"><h3>Order impact</h3><div class="metrics"><div><small>Personnel required</small><b>' +
+        '<div class="recruit-impact"><h3>Order impact</h3><p class="recruit-order-context">' +
+        esc(p?.name ?? 'No eligible deployment site') +
+        ' · ' +
+        (draft.reserve ? 'Reserve' : 'Active duty') +
+        ' · ' +
+        ({ 25: 'Low', 50: 'Normal', 75: 'High' }[Number(draft.priority)] ?? 'Invalid') +
+        ' priority</p><div class="metrics"><div><small>Personnel required</small><b>' +
         number(q.people) +
-        '</b></div><div><small>Remaining</small><b class="' +
+        '</b></div><div><small>Available after queueing</small><b class="' +
         (q.remaining < 0 ? 'danger' : '') +
         '">' +
         number(q.remaining) +
@@ -155,7 +162,16 @@ export function recruitmentImpact(
         (q.naval ? ' and finished hulls' : '') +
         '.</p><h3>' +
         (q.naval ? 'Hull construction' : 'Equipment demand') +
-        '</h3><table class="atlas-table"><thead><tr><th>Equipment</th><th>Need</th><th>' +
+        '</h3><p class="recruit-equipment-outlook ' +
+        (!q.naval && gaps.length ? 'warning' : 'muted') +
+        '">' +
+        (q.naval
+            ? 'The shipyard must construct the required hulls before deployment.'
+            : gaps.length
+              ? gaps.length +
+                ' equipment family/families have a projected national shortfall. Equipment may delay deployment.'
+              : 'No projected equipment shortfall at current compatible stock levels; actual delivery depends on competing demand.') +
+        '</p><table class="atlas-table"><thead><tr><th>Equipment</th><th>Need</th><th>' +
         (q.naval ? 'Source' : 'Stock') +
         '</th><th>' +
         (q.naval ? 'Hull order' : 'National gap') +
@@ -183,11 +199,11 @@ export function recruitmentImpact(
         '</p><div class="row-actions">' +
         button('View production', 'tab', 'production') +
         '</div><p role="status" class="' +
-        (q.reason ? 'danger' : 'muted') +
+        (q.reason ? 'danger recruit-blocked' : 'recruit-ready') +
         '">' +
         esc(
             q.reason ??
-                'Ready to queue. Personnel will be reserved immediately; equipment and training are fulfilled over time.',
+                'Ready to queue. Personnel are reserved immediately; training, equipment and deployment are fulfilled over time. Training minimum is not a readiness date.',
         ) +
         '</p><button class="primary wide" data-action="confirmRecruit" ' +
         (q.reason ? 'disabled' : '') +

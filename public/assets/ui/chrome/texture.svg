@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <title>Matte painted surface grain, seamless low contrast tile</title>
+  <g fill="#eee8da" opacity=".045">
+    <circle cx="7" cy="8" r=".7"/><circle cx="23" cy="39" r=".6"/><circle cx="51" cy="12" r=".8"/>
+    <circle cx="86" cy="25" r=".6"/><circle cx="63" cy="58" r=".6"/><circle cx="39" cy="76" r=".7"/>
+    <circle cx="13" cy="66" r=".6"/><circle cx="81" cy="87" r=".7"/><circle cx="95" cy="53" r=".5"/>
+    <path d="M13 18h3v.7h-3zm57 17h4v.6h-4zM43 46h2v.6h-2zm-9 44h3v.7h-3zM89 5h2v.6h-2z"/>
+  </g>
+  <g fill="#10151a" opacity=".13">
+    <circle cx="36" cy="14" r=".6"/><circle cx="77" cy="7" r=".7"/><circle cx="15" cy="50" r=".6"/>
+    <circle cx="46" cy="59" r=".6"/><circle cx="91" cy="73" r=".8"/><circle cx="57" cy="86" r=".6"/>
+    <path d="M5 35h3v.7H5zm54-9h2v.8h-2zm18 21h2v.7h-2zm-49 10h3v.6h-3zm-7 27h3v.7h-3z"/>
+  </g>
+</svg>

@@ -4,6 +4,8 @@ import { technologyGraph } from './ui-research-graph';
 import { previewImports, applyTradeProposal, setTradePolicy, type TradeProposal } from './strategy';
 import {
     industrialDemand,
+    equipmentDemand,
+    productionGoalNeed,
     planIndustry,
     applyIndustryPlan,
     type IndustryPlan,
@@ -19,6 +21,7 @@ import {
     queueResearchGoal,
     researchGoalPath,
     researchPartnerAllowed,
+    projectDomain,
     configureResearchProject,
     cancelResearchProject,
     previewDesign,
@@ -75,9 +78,16 @@ const names: Record<Input, string> = {
 };
 const inputs: Input[] = [...MATERIALS, 'energy', 'fuel', 'supplies', 'money'];
 const row = (label: string, value: string) =>
-    `<div class="line"><span>${esc(label)}</span><b>${esc(value)}</b></div>`;
-const btn = (label: string, action: string, value: string | number = '', disabled = false) =>
-    `<button data-action="${action}" data-value="${esc(value)}"${disabled ? ' disabled' : ''}>${esc(label)}</button>`;
+    `<div class="line"><span>${esc(label)}</span><b>${settledText(value)}</b></div>`;
+const btn = (
+    label: string,
+    action: string,
+    value: string | number = '',
+    disabled = false,
+    accessibleLabel = '',
+    hint = '',
+) =>
+    `<button type="button" data-action="${action}" data-value="${esc(value)}"${disabled ? ' disabled' : ''}${accessibleLabel ? ` aria-label="${esc(accessibleLabel)}"` : ''}${hint ? ` title="${esc(hint)}"` : ''}>${esc(label)}</button>`;
 const opt = (v: string, label = v, selected = false) =>
     `<option value="${esc(v)}"${selected ? ' selected' : ''}>${esc(label)}</option>`;
 const section = (s: string) => `<h3>${esc(s)}</h3>`;
@@ -87,15 +97,52 @@ const choice = (id: string, values: readonly string[], selected: string) =>
     '<select id="' +
     id +
     '">' +
-    values.map((v) => opt(v, v[0].toUpperCase() + v.slice(1), v === selected)).join('') +
+    values.map((v) => opt(v, humanize(v), v === selected)).join('') +
     '</select>';
-const quantity = (id: string, value: number | '', min = 0, step = 1) =>
-    `<input id="${id}" type="number" min="${min}" step="${step}" value="${value === '' ? '' : formatInput(value)}">`;
+const quantity = (id: string, value: number | '', min = 0, step = 1, max?: number) =>
+    `<input id="${id}" type="number" min="${min}" step="${step}"${max === undefined ? '' : ` max="${max}"`} value="${value === '' ? '' : formatInput(value)}">`;
 const value = (id: string) =>
     document.querySelector<HTMLInputElement | HTMLSelectElement>('#' + id)?.value ?? '';
 const number = (id: string) => (value(id).trim() ? Number(value(id)) : NaN);
 const valid = (x: number) => Number.isFinite(x) && x >= 0;
 const unsettled = 'Not yet settled';
+const pendingCell =
+    '<span class="settlement-pending" role="img" aria-label="Not yet settled" title="Awaiting first daily settlement">—</span>';
+const settlementNotice = (settled: boolean) =>
+    settled
+        ? ''
+        : '<p class="muted industry-settlement-notice">Awaiting first daily settlement. Dashes mark unavailable daily measurements; existing stocks, assignments and policies are current.</p>';
+const settledText = (v: string) => (v === unsettled ? pendingCell : esc(v));
+const ratioPercent = (amount: number, total: number) =>
+    total > 0 ? Math.min(100, Math.max(0, (100 * amount) / total)) : 0;
+const capacityColors = {
+    used: '--olive',
+    idle: '--steel-blue',
+    unavailable: '--slate',
+    pending: '--muted',
+};
+const capacitySegment = (kind: keyof typeof capacityColors, amount: number, scale: number) =>
+    '<span class="capacity-' +
+    kind +
+    '" style="width:' +
+    ratioPercent(amount, scale) +
+    '%;background:var(' +
+    capacityColors[kind] +
+    ')" aria-hidden="true"></span>';
+const capacityLegend = (kind: keyof typeof capacityColors, label: string) =>
+    '<span class="capacity-' +
+    kind +
+    '"><i aria-hidden="true" style="display:inline-block;width:0.75em;height:0.75em;background:var(' +
+    capacityColors[kind] +
+    ')"></i> ' +
+    esc(label) +
+    '</span>';
+const lineConstraint = (bottleneck: string) =>
+    /shortage|capacity|unavailable|no controlled port/i.test(bottleneck);
+const bottleneckLabel = (reason: string) => {
+    const resource = inputs.find((key) => reason === key + ' shortage');
+    return resource ? names[resource] + ' shortage' : humanize(reason);
+};
 const humanize = (s: string) => s.replace(/[-_]/g, ' ').replace(/^./, (c) => c.toUpperCase());
 const stat = (label: string, value: string, warning = false) =>
     '<span class="strategic-stat' +
@@ -103,7 +150,7 @@ const stat = (label: string, value: string, warning = false) =>
     '"><small>' +
     esc(label) +
     '</small><b>' +
-    esc(value) +
+    settledText(value) +
     '</b></span>';
 const disclosure = (label: string, content: string, cls = '') =>
     '<details class="industry-disclosure ' +
@@ -134,7 +181,7 @@ export function resourceLedger(w: World, nation: Nation): string {
             resourceOutlook(nation, key).depletion !== null,
     );
     const policy =
-        '<div class="industry-card"><b>National reserve policy</b><p class="muted">A buffer of expected consumption. Trade protects the buffer; domestic production can draw on it.</p>' +
+        '<div class="industry-card industry-policy-card"><b>National reserve policy</b><p class="muted">A buffer of expected consumption. Trade protects the buffer; domestic production can draw on it.</p><div class="row-actions">' +
         RESERVE_POLICIES.map((policy) =>
             btn(
                 policy +
@@ -147,8 +194,8 @@ export function resourceLedger(w: World, nation: Nation): string {
                 state.reservePolicy === policy,
             ),
         ).join(' ') +
-        '</div>' +
-        '<div class="industry-card production-create"><b>Import authorization</b>' +
+        '</div></div>' +
+        '<div class="industry-card production-create industry-policy-card"><b>Import authorization</b>' +
         field(
             'Trade management',
             choice('trade-policy-mode', INDUSTRIAL_MANAGEMENT, state.tradePolicy.management),
@@ -159,7 +206,7 @@ export function resourceLedger(w: World, nation: Nation): string {
         ) +
         field(
             'Minimum expected delivery (%)',
-            quantity('trade-policy-risk', state.tradePolicy.minReliability * 100, 0, 5),
+            quantity('trade-policy-risk', state.tradePolicy.minReliability * 100, 0, 5, 100),
         ) +
         btn('Apply trade policy', 'industryTradePolicy') +
         btn('Preview import options', 'industryPreviewImports') +
@@ -192,7 +239,7 @@ export function resourceLedger(w: World, nation: Nation): string {
             : '');
     return (
         section('Material and energy ledger') +
-        '<div class="strategic-overview">' +
+        '<div class="strategic-overview resource-risk-overview">' +
         stat('Current shortages', settled ? String(risks.length) : unsettled, risks.length > 0) +
         stat(
             'Depleting stocks',
@@ -204,8 +251,13 @@ export function resourceLedger(w: World, nation: Nation): string {
             humanize(state.reservePolicy) + ' · ' + RESERVE_DAYS[state.reservePolicy] + ' days',
         ) +
         '</div>' +
-        '<p class="muted">Normalized units. Net/day is forecast using gross demand; expand for actual settled flows. Energy is never stockpiled.</p>' +
-        '<div class="resource-columns strategic-resource-grid"><span>Resource</span><span>Stock</span><span>Forecast net/day</span><span>Depletion / status</span><span>Autonomy</span><span>Reserve target</span></div>' +
+        (settled && risks.length
+            ? '<p class="resource-shortage industry-risk-summary">Unmet demand: ' +
+              risks.map((key) => esc(names[key])).join(' · ') +
+              '</p>'
+            : '') +
+        '<p class="muted">Net/day is a demand-based forecast. Expand a resource for actual settled flows and exact stock. Energy is never stockpiled. — = not yet settled; N/A = not applicable.</p>' +
+        '<div class="resource-columns strategic-resource-grid"><span>Resource</span><span>Stock (units)</span><span>Forecast net/day</span><span>Depletion / status</span><span>Autonomy</span><span>Reserve target</span></div>' +
         inputs
             .map((key) => {
                 const flow = state.flows[key];
@@ -224,27 +276,28 @@ export function resourceLedger(w: World, nation: Nation): string {
                           : 'Not applicable'
                       : days !== null
                         ? num(days) + ' days'
-                        : outlook.gross === 0
-                          ? 'No demand'
-                          : 'Stable';
+                        : unmet > 0
+                          ? 'Unmet demand'
+                          : outlook.gross === 0
+                            ? 'No demand'
+                            : 'Stable';
                 const autonomy = !reserveApplicable
-                    ? '—'
+                    ? 'N/A'
                     : !settled
                       ? unsettled
                       : outlook.autonomy === null
                         ? 'No demand'
                         : num(outlook.autonomy) + ' days';
                 const target = !reserveApplicable
-                    ? '—'
+                    ? 'N/A'
                     : !settled
                       ? unsettled
                       : num(outlook.target) + (outlook.storageLimited ? ' · limited' : '');
                 const stock =
                     key === 'energy'
                         ? 'Daily flow only'
-                        : formatCompact(nation.resources[key]) +
-                          (key === 'money' ? ' funds' : ' units stored');
-                return `<details class="industry-card resource-row" data-material="${key}"><summary class="strategic-resource-grid"><b>${resourceIcon(key)} ${names[key]}</b><span data-label="Stock">${esc(stock)}</span><span data-label="Forecast net/day" class="${settled && outlook.net < 0 ? 'resource-shortage' : ''}">${settled ? signed(outlook.net) + '/d' : unsettled}</span><span data-label="Depletion / status" class="${settled && (unmet > 0 || outlook.net < 0) ? 'resource-shortage' : ''}">${esc(duration)}${settled && unmet > 0 && reserveApplicable ? ' · SHORTAGE' : ''}</span><span data-label="Autonomy">${esc(autonomy)}</span><span data-label="Reserve target">${esc(target)}</span></summary>
+                        : formatCompact(nation.resources[key]) + (key === 'money' ? ' funds' : '');
+                return `<details class="industry-card resource-row ${settled && unmet > 0 ? 'industry-risk-row' : ''}" data-material="${key}"><summary class="strategic-resource-grid"><b>${resourceIcon(key)} ${names[key]}</b><span data-label="Stock">${esc(stock)}</span><span data-label="Forecast net/day" class="${settled && outlook.net < 0 ? 'resource-shortage' : ''}">${settledText(settled ? signed(outlook.net) + '/d' : unsettled)}</span><span data-label="Depletion / status" class="${settled && (unmet > 0 || outlook.net < 0) ? 'resource-shortage' : ''}">${settledText(duration)}${settled && unmet > 0 && days !== null ? ' · SHORTAGE' : ''}</span><span data-label="Autonomy">${settledText(autonomy)}</span><span data-label="Reserve target">${settledText(target)}</span></summary>
         ${key !== 'energy' ? row('Exact balance', num(nation.resources[key]) + (key === 'money' ? ' funds' : ' units')) : ''}
         ${settled ? row('Actual settled net/day', signed(balance)) : '<p class="muted">No daily industrial settlement yet.</p>'}
         ${
@@ -312,19 +365,54 @@ export function industryPanel(w: World, nation: Nation, province: Province | und
     const settled = state.lastDay >= 0;
     return (
         section('Industrial capacity · work/day') +
-        '<p class="muted">Compare installed and effective capacity. Used and idle reflect the last settlement.</p>' +
+        settlementNotice(settled) +
+        '<p class="muted">Meters use the larger of installed and effective capacity. Effective capacity above installed reflects productivity bonuses. Used and idle reflect the last settlement.</p>' +
+        '<div class="industry-capacity-legend row-actions">' +
+        (settled
+            ? capacityLegend('used', 'Used') + capacityLegend('idle', 'Idle')
+            : capacityLegend('pending', 'Effective · awaiting use')) +
+        capacityLegend('unavailable', 'Unavailable') +
+        '</div>' +
         '<div class="industry-sector-table"><div class="industry-sector-grid strategic-grid-header"><span>Sector</span><span>Installed</span><span>Effective</span><span>Used</span><span>Idle</span><span>Unavailable</span></div>' +
         SECTORS.map((sector) => {
             const installed = state.installed[sector];
             const effective = state.effective[sector];
             const used = state.used[sector];
-            const pct = Math.round(100 * Math.min(1, used / Math.max(0.01, installed)));
+            const idle = Math.max(0, effective - used);
+            const unavailableWork = Math.max(0, installed - effective);
+            const utilization = settled
+                ? num(used) + ' used, ' + num(idle) + ' idle'
+                : num(effective) + ' effective, use not yet settled';
+            const scale = Math.max(installed, effective);
+            const meter =
+                scale > 0
+                    ? '<div class="capacity-meter capacity-meter-segmented" style="display:flex" role="img" aria-label="' +
+                      esc(
+                          humanize(sector) +
+                              ': ' +
+                              utilization +
+                              ', ' +
+                              num(unavailableWork) +
+                              ' unavailable; ' +
+                              num(installed) +
+                              ' installed, ' +
+                              num(effective) +
+                              ' effective work/day',
+                      ) +
+                      '">' +
+                      (settled
+                          ? capacitySegment('used', used, scale) +
+                            capacitySegment('idle', idle, scale)
+                          : capacitySegment('pending', effective, scale)) +
+                      capacitySegment('unavailable', unavailableWork, scale) +
+                      '</div>'
+                    : '';
             return `<div class="industry-sector-grid"><b class="illustrated-heading">${industryIcon(sector)} ${humanize(sector)}</b>
                 ${stat('Installed', num(installed))}${stat('Effective', num(effective))}
                 ${stat('Used', settled ? num(used) : unsettled)}
-                ${stat('Idle', settled ? num(Math.max(0, effective - used)) : unsettled)}
-                ${stat('Unavailable', num(Math.max(0, installed - effective)))}
-                ${settled ? `<div class="capacity-meter" role="meter" aria-label="${sector} installed capacity used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div>` : ''}
+                ${stat('Idle', settled ? num(idle) : unsettled)}
+                ${stat('Unavailable', num(unavailableWork))}
+                ${meter}
             </div>`;
         }).join('') +
         '</div>' +
@@ -381,7 +469,7 @@ function productionPriorities(nation: Nation): string {
         '</div><small>Weights assisted proposals and automatic allocations toward existing forces, recruitment or reserve targets. Manual orders and locked lines are unchanged.</small></div>'
     );
 }
-export function productionLines(nation: Nation): string {
+export function productionLines(nation: Nation, world?: World): string {
     const state = nation.industry;
     if (!state) return unavailable;
     const models = Object.values(state.models)
@@ -398,8 +486,15 @@ export function productionLines(nation: Nation): string {
             .map((m) => opt(m.id, m.name + ' · ' + m.sector, m.id === selected))
             .join('');
     const settled = state.lastDay >= 0;
+    const demand = world
+        ? equipmentDemand(
+              nation,
+              world.units.filter((u) => u.tag === nation.tag),
+              false,
+          )
+        : undefined;
     const settings =
-        '<div class="industry-card"><b>Production management</b><p class="muted">Manual: your orders only. Assisted: review suggestions. Automatic: delegate unlocked lines.</p>' +
+        '<div class="industry-card industry-policy-card"><b>Production management</b><p class="muted">Manual: your orders only. Assisted: review suggestions. Automatic: delegate unlocked lines.</p><div class="row-actions">' +
         INDUSTRIAL_MANAGEMENT.map((mode) =>
             btn(
                 mode + (state.management === mode ? ' ✓' : ''),
@@ -408,7 +503,7 @@ export function productionLines(nation: Nation): string {
                 mode === state.management,
             ),
         ).join(' ') +
-        '</div>' +
+        '</div></div>' +
         `<div class="industry-card production-create">${field('Equipment model', '<select id="industry-line-model">' + options() + '</select>')}${field('Assigned work/day', quantity('industry-line-capacity', 1, 0.1, 0.1))}${field('Goal', choice('industry-line-goal', PRODUCTION_GOALS, 'meet-demand'))}${field('Fixed order quantity (items)', quantity('industry-line-target', '', 1))}${btn('Queue production line', 'industryQueueLine', '', models.length === 0)}</div>`;
     const lineRow = (l: (typeof state.lines)[number]) => {
         const m = state.models[l.model];
@@ -420,22 +515,63 @@ export function productionLines(nation: Nation): string {
               : num(remaining / l.output) + ' days at last output';
         const status = l.paused
             ? 'Paused'
-            : l.retool > 0
-              ? 'Retooling'
-              : l.capacity <= 0
-                ? 'No assigned work'
-                : l.target !== null && remaining === 0
-                  ? 'Target reached'
-                  : !settled
-                    ? unsettled
-                    : l.bottleneck || (l.output > 0 ? 'Producing' : 'No items completed last day');
+            : !m
+              ? 'Unavailable model'
+              : l.retool > 0
+                ? 'Retooling'
+                : l.capacity <= 0
+                  ? 'No assigned work'
+                  : l.target !== null && remaining === 0
+                    ? 'Target reached'
+                    : !settled
+                      ? unsettled
+                      : l.bottleneck
+                        ? 'Last: ' + bottleneckLabel(l.bottleneck)
+                        : l.output > 0
+                          ? 'Produced last day'
+                          : 'No items completed last day';
         const priorityLabel = l.priority < 38 ? 'Low' : l.priority > 62 ? 'High' : 'Normal';
-        return `<article class="industry-card strategic-production-row" data-line-id="${l.id}">
+        const goalNeed =
+            m && demand ? productionGoalNeed(l, m, demand, demand.stock[m.family] ?? 0) : remaining;
+        const targetText =
+            goalNeed === null
+                ? l.goal === 'continuous'
+                    ? 'Continuous order'
+                    : ''
+                : Number.isFinite(goalNeed)
+                  ? (l.goal === 'fixed-order'
+                        ? 'Order'
+                        : l.goal === 'build-reserves'
+                          ? 'Family reserve'
+                          : 'Family target') +
+                    ': ' +
+                    num(goalNeed) +
+                    ' items outstanding'
+                  : 'Continuous order';
+        const constrained =
+            settled && !l.paused && l.capacity > 0 && l.retool <= 0 && lineConstraint(l.bottleneck);
+        const efficiency = ratioPercent(l.efficiency, 1);
+        const effective = m ? state.effective[m.sector] : 0;
+        const canIncrease =
+            !!m &&
+            Math.round((l.capacity + 0.1) * 10) / 10 <=
+                Math.max(state.installed[m.sector], effective);
+        const capacityGauge =
+            effective > 0
+                ? '<meter class="industry-inline-meter capacity-assignment-meter" min="0" max="' +
+                  effective +
+                  '" value="' +
+                  Math.min(effective, l.capacity) +
+                  '" aria-label="Assigned work as share of effective sector capacity" title="' +
+                  esc(num(l.capacity) + ' of ' + num(effective) + ' work/day') +
+                  '"></meter>'
+                : '';
+        return `<article class="industry-card strategic-production-row ${constrained ? 'industry-bottleneck-row' : ''}" data-line-id="${l.id}">
         <div class="strategic-line-overview">
-            <div class="strategic-line-identity"><b class="illustrated-heading">${equipmentIcon(m?.family ?? l.model)} ${esc(m?.name ?? 'Unavailable model')}</b><small>${esc(humanize(l.goal))} · ${priorityLabel} priority · ${l.locked ? 'Locked' : 'Unlocked'}</small><span class="strategic-line-status">${esc(status)}</span></div>
-            <div class="strategic-line-capacity">${stat('Assigned work/day', num(l.capacity))}<div class="strategic-line-actions">${btn('− 0.1', 'industryCapacityDown', l.id, l.capacity <= 0)}${btn('+ 0.1', 'industryCapacityUp', l.id, !m || Math.round((l.capacity + 0.1) * 10) / 10 > Math.max(state.installed[m.sector], state.effective[m.sector]))}</div></div>
+            <div class="strategic-line-identity"><b class="illustrated-heading">${equipmentIcon(m?.family ?? l.model)} ${esc(m?.name ?? 'Unavailable model')}</b>${status === unsettled ? '' : `<span class="strategic-line-status ${constrained ? 'resource-shortage' : ''}">${settledText(status)}</span>`}<small>${esc(humanize(l.goal))} · ${priorityLabel} priority · ${l.locked ? 'Locked' : 'Unlocked'}</small>${targetText ? `<small class="industry-line-demand">${esc(targetText)}</small>` : ''}</div>
+            <div class="strategic-line-capacity">${stat('Assigned work/day', num(l.capacity), effective > 0 && l.capacity > effective)}${capacityGauge}<div class="strategic-line-actions">${btn('− 0.1', 'industryCapacityDown', l.id, l.capacity <= 0, 'Decrease assigned work by 0.1 per day', l.capacity <= 0 ? 'No assigned work to reduce' : '')}${btn('+ 0.1', 'industryCapacityUp', l.id, !canIncrease, 'Increase assigned work by 0.1 per day', !canIncrease ? 'Sector capacity limit or unavailable model' : '')}</div></div>
             ${stat('Items/day · last', settled ? num(l.output) : unsettled)}
-            ${stat('Efficiency', num(l.efficiency * 100) + '%')}
+            <div class="strategic-line-efficiency">${stat('Efficiency', num(efficiency) + '%')}<meter class="industry-inline-meter efficiency-meter" min="0" max="100" value="${efficiency}" aria-label="Production efficiency"></meter></div>
             <div class="strategic-line-actions">${btn(l.paused ? 'Resume' : 'Pause', 'industryPauseLine', l.id)}${btn(l.locked ? 'Unlock' : 'Lock', 'industryLockLine', l.id)}</div>
         </div>
         <details class="industry-disclosure production-line-settings"><summary>Details and line settings</summary><div class="industry-disclosure-body">
@@ -483,9 +619,29 @@ export function productionLines(nation: Nation): string {
         </div></details></article>`;
     };
     return (
+        (state.lines.length
+            ? '<button class="production-jump" data-action="jumpProductionLines">View production lines ↓</button>'
+            : '') +
         productionPriorities(nation) +
         section('Equipment production lines') +
-        '<p class="muted">Assignments in work/day; equipment items/day are from the last settlement. Actual capacity use is measured by sector and model, not stored individually for each line.</p>' +
+        '<p class="muted production-bottleneck-overview">' +
+        esc(String(state.lines.filter((l) => l.paused).length)) +
+        ' paused · ' +
+        (settled
+            ? esc(
+                  String(
+                      state.lines.filter(
+                          (l) =>
+                              !l.paused &&
+                              l.capacity > 0 &&
+                              l.retool <= 0 &&
+                              lineConstraint(l.bottleneck),
+                      ).length,
+                  ),
+              ) + ' constrained last settlement'
+            : 'Bottlenecks pending first settlement') +
+        '</p>' +
+        '<p class="muted">Assigned work is planned; items/day is last settled output. Actual work is measured by sector and model, not individual line. Family targets are shared, not additive.</p>' +
         (state.lines.length
             ? SECTORS.map((sector) => {
                   const lines = state.lines.filter((l) => state.models[l.model]?.sector === sector);
@@ -525,6 +681,7 @@ export function needsPanel(w: World, nation: Nation): string {
         false,
     );
     const management = nation.industry?.management;
+    const settled = (nation.industry?.lastDay ?? -1) >= 0;
     const proposal = industryProposals.get(w);
     const planning =
         productionPriorities(nation) +
@@ -570,12 +727,23 @@ export function needsPanel(w: World, nation: Nation): string {
         '</div>';
     return (
         section('National equipment needs') +
-        '<p class="muted">Replacement, training, stock and constrained 30-day output share the production planner’s demand calculation.</p>' +
+        '<p class="muted">Replacement, training, stock and constrained ' +
+        d.horizon +
+        '-day output share the production planner’s demand calculation.' +
+        (!settled
+            ? ' Forecasts use current plans and available inputs; no daily settlement yet.'
+            : '') +
+        '</p>' +
         '<div class="strategic-overview">' +
-        stat('Families short now', String(Object.values(d.immediate).filter((v) => v > 0).length)) +
+        stat(
+            'Families short now',
+            String(Object.values(d.immediate).filter((v) => v > 0).length),
+            Object.values(d.immediate).some((v) => v > 0),
+        ) +
         stat(
             'Families short in ' + d.horizon + ' days',
             String(Object.values(d.deficits).filter((v) => v > 0).length),
+            Object.values(d.deficits).some((v) => v > 0),
         ) +
         '</div><div class="needs-list">' +
         Object.keys(d.deficits)
@@ -588,18 +756,35 @@ export function needsPanel(w: World, nation: Nation): string {
             .map((family) => {
                 const deficit = d.deficits[family] ?? 0;
                 return (
-                    '<details class="industry-card strategic-need-row"><summary class="strategic-need-grid"><b class="illustrated-heading">' +
+                    '<details class="industry-card strategic-need-row' +
+                    ((d.immediate[family] ?? 0) > 0
+                        ? ' industry-risk-row'
+                        : deficit > 0
+                          ? ' industry-bottleneck-row'
+                          : '') +
+                    '"><summary class="strategic-need-grid"><b class="illustrated-heading">' +
                     equipmentIcon(family) +
                     ' ' +
                     esc(humanize(family)) +
                     '</b>' +
+                    '<div class="industry-need-stock">' +
                     stat('Warehouse stock', num(d.stock[family] ?? 0)) +
+                    '<small>Committed: ' +
+                    esc(num(d.committed[family] ?? 0)) +
+                    '</small></div>' +
+                    '<div class="industry-need-shortage">' +
                     stat(
                         'Immediate deficit',
                         num(d.immediate[family] ?? 0),
                         (d.immediate[family] ?? 0) > 0,
                     ) +
-                    stat('Forecast in ' + d.horizon + ' days', num(d.forecast[family] ?? 0)) +
+                    '</div>' +
+                    '<div class="industry-need-forecast">' +
+                    stat('Output in ' + d.horizon + ' days', num(d.forecast[family] ?? 0)) +
+                    '<small>Target: ' +
+                    esc(num(d.targets[family] ?? 0)) +
+                    '</small></div>' +
+                    '<div class="industry-need-balance">' +
                     stat(
                         deficit > 0
                             ? 'Projected deficit'
@@ -609,6 +794,7 @@ export function needsPanel(w: World, nation: Nation): string {
                         num(Math.abs(deficit)),
                         deficit > 0,
                     ) +
+                    '</div>' +
                     '</summary><div class="industry-disclosure-body">' +
                     row('Replacement needs', num(d.replacements[family] ?? 0)) +
                     row('Training needs remaining', num(d.training[family] ?? 0)) +
@@ -892,6 +1078,7 @@ export function researchPanel(
     comparedModel = '',
 ): string {
     const s = researchState(nation);
+    const settled = s.lastDay >= 0;
     const projects = s.projects
         .map((p) => {
             const title =
@@ -900,12 +1087,14 @@ export function researchPanel(
                     : p.kind === 'technology'
                       ? (researchCatalog().find((t) => t.id === p.technology)?.name ?? p.technology)
                       : p.model.name;
-            return `<article class="industry-card strategic-research-row" data-research-id="${p.id}"><div class="strategic-research-overview"><b>${esc(title)}</b>${stat('Phase', humanize(p.phase))}${stat('Status', p.paused ? 'Paused' : p.bottleneck || (s.lastDay < 0 ? unsettled : 'Active'))}${stat('Work/day', s.lastDay < 0 ? unsettled : num(p.lastWork))}</div>
+            const constrained = settled && !p.paused && p.priority > 0 && !!p.bottleneck;
+            const phaseWork = phaseRequirements(p).work;
+            return `<article class="industry-card strategic-research-row ${constrained ? 'industry-bottleneck-row' : ''}" data-research-id="${p.id}"><div class="strategic-research-overview"><div class="research-project-identity"><b class="illustrated-heading">${p.kind === 'design' ? equipmentIcon(p.model.family) : researchIcon(projectDomain(p))} ${esc(title)}</b><small class="research-project-priority">Priority ${esc(num(p.priority))} / 10</small></div>${stat('Phase', humanize(p.phase))}${stat('Status', p.paused ? 'Paused' : p.priority === 0 ? 'Priority zero' : !settled ? 'Queued' : p.bottleneck ? 'Last: ' + humanize(p.bottleneck) : p.lastWork > 0 ? 'Worked last day' : 'No recent work', constrained)}${stat('Work/day · last', settled ? num(p.lastWork) : unsettled)}</div>
       ${row('Work last day (public / private)', s.lastDay < 0 ? unsettled : num(p.publicWork) + ' / ' + num(p.privateWork))}
-      <progress class="research-progress" aria-label="Phase progress" value="${p.progress}" max="${phaseRequirements(p).work}"></progress>${row('Progress / phase work', num(p.progress) + ' / ' + num(phaseRequirements(p).work))}
-      ${row('Estimated phase days', s.lastDay < 0 ? unsettled : p.lastWork > 0 ? num(Math.ceil((phaseRequirements(p).work - p.progress) / p.lastWork)) : 'No recent work')}
+      <div class="research-phase-progress"><progress class="research-progress" aria-label="${esc(title)} phase progress" value="${p.progress}" max="${phaseWork}"></progress>${row('Progress / phase work', num(p.progress) + ' / ' + num(phaseWork))}</div>
+      ${row('Estimated phase days', !settled ? unsettled : p.paused || p.priority === 0 ? 'Paused' : p.lastWork > 0 ? num(Math.max(0, Math.ceil((phaseWork - p.progress) / p.lastWork))) + ' days at last rate' : 'No recent work')}
       <details class="research-settings"><summary>Advanced project settings</summary>
-      ${field('Priority (0–10)', quantity('research-priority-' + p.id, p.priority, 0, 0.1))}
+      ${field('Priority (0–10)', quantity('research-priority-' + p.id, p.priority, 0, 0.1, 10))}
       ${btn('Apply research settings', 'researchSystemConfigure', p.id)}</details>
       ${btn(p.paused ? 'Resume' : 'Pause', 'researchSystemPause', p.id)}
       ${btn('Cancel research project', 'researchSystemCancel', p.id)}
@@ -921,7 +1110,28 @@ export function researchPanel(
     const available = researchCatalog();
     const summary =
         section('Science and industrial R&D') +
-        `<div class="metrics"><div><small>Research capacity</small><b>${s.lastDay < 0 ? unsettled : num(s.capacity)}</b><small>work/day</small></div><div><small>Allocated work · last day</small><b>${s.lastDay < 0 ? unsettled : num(s.publicWork + s.privateWork)}</b></div><div><small>Active projects</small><b>${s.projects.length}</b><small>${s.projects.filter((p) => p.bottleneck && !p.paused).length} constrained</small></div></div>`;
+        settlementNotice(settled) +
+        '<div class="strategic-overview research-investment-overview">' +
+        stat('Capacity · work/day', settled ? num(s.capacity) : unsettled) +
+        stat('Allocated work · last day', settled ? num(s.publicWork + s.privateWork) : unsettled) +
+        stat(
+            'Budget / spent · last day',
+            settled ? num(s.budget) + ' / ' + num(s.spent) + ' funds' : unsettled,
+        ) +
+        stat(
+            'Active projects',
+            String(s.projects.filter((p) => !p.paused && p.priority > 0).length),
+        ) +
+        stat(
+            'Constrained projects',
+            settled
+                ? String(
+                      s.projects.filter((p) => p.bottleneck && !p.paused && p.priority > 0).length,
+                  )
+                : unsettled,
+            settled && s.projects.some((p) => p.bottleneck && !p.paused && p.priority > 0),
+        ) +
+        '</div>';
     if (view === 'researchProjects')
         return (
             summary +
@@ -933,36 +1143,23 @@ export function researchPanel(
     if (view === 'researchPolicy')
         return (
             summary +
-            section('Strategic goals') +
-            (s.goals
-                .map(
-                    (g) =>
-                        row(
-                            researchCatalog().find((t) => t.id === g.id)?.name ??
-                                nation.industry?.models[g.id]?.name ??
-                                g.id.replace('science:', 'Science: '),
-                            'Level ' + g.target,
-                        ) +
-                        '<p class="muted">Remaining path: ' +
-                        esc(
-                            (researchGoalPath(nation, g.id) ?? [])
-                                .map(
-                                    (id) =>
-                                        researchCatalog().find((t) => t.id === id)?.name ??
-                                        nation.industry?.models[id]?.name ??
-                                        id.replace('science:', 'Science: '),
-                                )
-                                .join(' → '),
-                        ) +
-                        '</p>',
-                )
-                .join('') ||
-                '<p class="muted">No explicit goals. Choose a technology to establish one.</p>') +
-            btn('Choose research goal', 'tab', 'technology') +
-            section('Active research projects') +
-            '<div class="strategic-research-list">' +
-            (projects || '<p class="muted">No active science or industrial projects.</p>') +
+            '<section class="research-strategy-overview"><h3>National research strategy</h3><div class="strategic-overview">' +
+            stat('Investment', humanize(s.investment)) +
+            stat('Public / private share', s.publicShare + '% / ' + (100 - s.publicShare) + '%') +
+            stat('Planning', s.automation ? 'Automatic' : 'Manual') +
+            stat('Adoption', humanize(s.adoption)) +
             '</div>' +
+            '<div class="research-priority-overview row-actions">' +
+            RESEARCH_DOMAINS.map(
+                (d) =>
+                    '<span class="research-priority-token illustrated-heading priority-' +
+                    s.priorities[d] +
+                    '">' +
+                    researchIcon(d) +
+                    stat(humanize(d), humanize(s.priorities[d])) +
+                    '</span>',
+            ).join('') +
+            '</div></section>' +
             '<details class="industry-card research-policy industry-disclosure"><summary>National research strategy and ownership policy</summary><div class="industry-disclosure-body"><p class="muted">One shared scientific programme. Public and private institutions can contribute to every research phase; changing the split preserves progress.</p>' +
             field(
                 'Public share (%)',
@@ -1005,14 +1202,16 @@ export function researchPanel(
             ) +
             '</div></details>' +
             '<details class="industry-disclosure"><summary>Research domain priorities</summary><div class="industry-disclosure-body">' +
-            '<div class="card-grid">' +
+            '<div class="card-grid research-domain-priorities">' +
             RESEARCH_DOMAINS.map(
                 (d) =>
                     '<div class="industry-card"><b class="illustrated-heading">' +
                     researchIcon(d) +
                     ' ' +
-                    esc(d) +
-                    '</b>' +
+                    esc(humanize(d)) +
+                    '</b><small>Current priority: ' +
+                    esc(humanize(s.priorities[d])) +
+                    '</small>' +
                     field(
                         'Priority',
                         choice(
@@ -1025,6 +1224,36 @@ export function researchPanel(
                     '</div>',
             ).join('') +
             '</div></div></details>' +
+            section('Strategic goals') +
+            (s.goals
+                .map(
+                    (g) =>
+                        row(
+                            researchCatalog().find((t) => t.id === g.id)?.name ??
+                                nation.industry?.models[g.id]?.name ??
+                                g.id.replace('science:', 'Science: '),
+                            'Level ' + g.target,
+                        ) +
+                        '<p class="muted">Remaining path: ' +
+                        esc(
+                            (researchGoalPath(nation, g.id) ?? [])
+                                .map(
+                                    (id) =>
+                                        researchCatalog().find((t) => t.id === id)?.name ??
+                                        nation.industry?.models[id]?.name ??
+                                        id.replace('science:', 'Science: '),
+                                )
+                                .join(' → '),
+                        ) +
+                        '</p>',
+                )
+                .join('') ||
+                '<p class="muted">No explicit goals. Choose a technology to establish one.</p>') +
+            btn('Choose research goal', 'tab', 'technology') +
+            section('Active research projects') +
+            '<div class="strategic-research-list">' +
+            (projects || '<p class="muted">No active science or industrial projects.</p>') +
+            '</div>' +
             section('Scientific knowledge') +
             DISCIPLINES.map(
                 (d) =>
@@ -1039,19 +1268,19 @@ export function researchPanel(
             summary +
             modelComparison(nation, comparedModel) +
             (section('Government design contract') +
-                `<div class="industry-card">${field('Base model', '<select id="research-design-model">' + models.map((m) => opt(m.id, m.name, m.id === comparedModel)).join('') + '</select>')}
-      <p class="muted">Design improvements are bounded 0–1. Higher demands increase work and production cost. Substitutions require relevant research.</p>
-      ${designStats.map((stat) => field(stat + ' (0–1)', quantity('research-design-' + stat, stat === 'firepower' ? 0.25 : 0, 0, 0.05))).join('')}
-      ${field('Substitution', '<select id="research-design-substitution">' + substitutions.map((v) => opt(v)).join('') + '</select>')}
-      ${btn('Preview design', 'researchSystemPreview', '', !models.length)}
-      ${btn('Commission design', 'researchSystemCommission', '', !models.length)}
+                `<div class="industry-card research-design-contract">${field('Base model', '<select id="research-design-model">' + models.map((m) => opt(m.id, m.name, m.id === comparedModel)).join('') + '</select>')}
+      <p class="muted">Design improvements are bounded 0–1. Higher demands increase work and production cost. Substitutions require relevant research. Preview before commissioning to inspect work and performance.</p>
+      <div class="research-design-fields">${designStats.map((stat) => field(stat + ' (0–1)', quantity('research-design-' + stat, stat === 'firepower' ? 0.25 : 0, 0, 0.05, 1))).join('')}
+      ${field('Substitution', '<select id="research-design-substitution">' + substitutions.map((v) => opt(v, humanize(v))).join('') + '</select>')}</div>
+      <div class="row-actions">${btn('Preview design', 'researchSystemPreview', '', !models.length)}
+      ${btn('Commission design', 'researchSystemCommission', '', !models.length)}</div>
       <p id="research-design-preview" aria-live="polite"></p>
     </div>` +
                 section('Design offers') +
                 (s.offers
                     .map(
                         (o) =>
-                            `<div class="industry-card"><b class="illustrated-heading">${equipmentIcon(o.model.family)} ${esc(o.model.name)}</b>${row('Status', o.status)}${row('Adoption fee', num(o.fee) + ' funds')}${row('Work per item', num(o.model.work))}${btn('Adopt offer', 'researchSystemAdopt', o.model.id, o.status !== 'pending')}${btn('Decline offer', 'researchSystemDecline', o.model.id, o.status !== 'pending')}</div>`,
+                            `<div class="industry-card research-design-offer"><b class="illustrated-heading">${equipmentIcon(o.model.family)} ${esc(o.model.name)}</b>${row('Status', o.status)}${row('Adoption fee', num(o.fee) + ' funds')}${row('Work per item', num(o.model.work))}${btn('Adopt offer', 'researchSystemAdopt', o.model.id, o.status !== 'pending')}${btn('Decline offer', 'researchSystemDecline', o.model.id, o.status !== 'pending')}</div>`,
                     )
                     .join('') || '<p class="muted">No design offers.</p>') +
                 section('Foreign licensing and procurement') +
@@ -1100,7 +1329,7 @@ export function modelComparison(n: Nation, selected = '', other = ''): string {
         num(y - x) +
         '</td></tr>';
     return (
-        '<section id="model-comparison" class="industry-card"><h3>Compare equipment models</h3><div class="two-fields">' +
+        '<section id="model-comparison" class="industry-card research-model-comparison"><h3>Compare equipment models</h3><div class="two-fields">' +
         field(
             'Reference model',
             '<select id="compare-base" data-input="compareModel">' +

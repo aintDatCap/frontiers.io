@@ -33,6 +33,10 @@ uv pip install --python .venv/bin/python Pillow
 
 Scegliere scenario e nazione, oppure personalizzare diplomazia, tecnologie e schieramenti con Custom Game. La simulazione parte in pausa. Selezionare province e unità sulla mappa, impartire ordini e regolare la velocità. Le schede consentono di gestire industria, ricerca, comando, operazioni, politica, diplomazia, intelligence, convogli, piani e statistiche. Salvataggi locali in IndexedDB con esportazione/importazione JSON. Il formato corrente è frontiers.io v5: le versioni precedenti e Iron Atlas non sono supportate; i dati precedenti non vengono cancellati. Avviare una nuova campagna. La mappa supporta trascinamento, WASD/frecce, zoom graduale verso il cursore, rilievi 3D e selezione delle province.
 
+## UI Studio
+
+Aprire http://127.0.0.1:5173/ui-studio.html per esaminare componenti, stati e illustrazioni della nuova interfaccia. I dati dimostrativi dello Studio sono sintetici; il gioco continua a usare lo stato reale della campagna.
+
 ## Architettura
 
 - TypeScript: stato serializzabile, simulazione oraria/giornaliera, moduli economici, militari e politici.
@@ -48,6 +52,7 @@ La build è giocabile. I risultati dei test dipendono dalla revisione; eseguire 
 ## Documentazione attiva
 
 - [STRATEGIC_COMMAND.md](docs/STRATEGIC_COMMAND.md): gameplay, economia, ricerca, produzione e UX.
+- [GAME_INTERFACE.md](docs/GAME_INTERFACE.md): interfaccia di gioco, componenti, responsive layout e criteri di verifica.
 - [ART_BIBLE.md](docs/ART_BIBLE.md): direzione artistica e pipeline.
 - [MAP.md](docs/MAP.md): nuovo atlante 3D stilizzato, colori politici persistenti, LOD e accettazione (implementazione in attesa).
 - [UNIT_MODELS.md](docs/UNIT_MODELS.md): modelli, animazioni, LOD e ciclo di revisione indipendente.

@@ -1,4 +1,8 @@
 import { defineConfig } from 'vite';
 export default defineConfig({
-    build: { rollupOptions: { input: { game: 'index.html', studio: 'model-studio.html' } } },
+    build: {
+        rollupOptions: {
+            input: { game: 'index.html', studio: 'model-studio.html', uiStudio: 'ui-studio.html' },
+        },
+    },
 });
