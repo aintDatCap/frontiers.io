@@ -775,7 +775,7 @@ navigation. Use both. For performance claims capture data, not impressions.
 
 ### 13.3 Delegation and independent review
 
-Use one agent when sufficient. Parallelize independent research, design
+Use one implementer when sufficient, but reserve an independent reviewer for substantive changes. Parallelize independent research, design
 critique, implementation in owned paths, asset production, simulation and
 QA only when dependencies and tool access are clear. Respect the user's
 and active spec's agent limit (Strategic Command currently limits its
@@ -795,6 +795,63 @@ solution. Reviewer should report severity, file/behavior, evidence,
 suggested fix and retest. Use a fresh view when evaluating visual quality;
 never rely on a single LLM's subjective numerical rating. Treat disagreement
 as a hypothesis to test with domain data or real users.
+
+#### Mandatory Independent Review & Refinement Loop
+
+For substantive code, assets, animation, UI, gameplay, architecture,
+refactoring and performance changes, independent review is a completion
+gate, not optional feedback. Trivial non-behavioral edits may use
+proportionate self-checks. The parent remains accountable for delivery.
+
+1. Agree on scope, acceptance criteria, baseline and relevant evidence
+   before implementation. Reserve reviewer capacity in the agent budget.
+2. Implement a coherent candidate and verify it locally.
+3. Delegate a read-only critical review to an independent subagent.
+   Give it requirements, relevant docs, exact revision and evidence paths;
+   avoid leading language and the author's self-assessment. Require
+   inspection of actual outputs, not merely the implementation summary.
+4. Require an explicit PASS, CHANGES REQUIRED or BLOCKED verdict, with
+   concrete findings, severity, location, evidence and suggested retest.
+5. The implementer verifies findings, fixes root causes, regenerates
+   affected assets and reruns tests. Maintain a finding ledger with
+   stable IDs and dispositions. Disagreements require evidence and
+   reconsideration, not silent override.
+6. Send the updated candidate and evidence to the same reviewer. It
+   independently checks corrections, closes or reopens findings and
+   looks for regressions. Repeat until PASS on the final integrated
+   revision. Approval expires after subsequent material changes.
+7. Verify remaining gates, document evidence and commit owned changes.
+
+PASS requires all applicable acceptance criteria satisfied and no
+unresolved material defects. Record genuinely optional minor polish
+with reviewer rationale. Do not lower requirements to obtain approval.
+There is no arbitrary iteration count or subjective score threshold.
+If review stalls, reconsider the approach or seek independent arbitration
+within the budget. If tools, access or the explicit budget prevent PASS,
+report the unmet gate; never claim completion or fabricate approval.
+A reviewer cannot override failed tests or user requirements.
+
+For code, inspect actual diff and behavior, architecture, edge cases and
+test oracles. For gameplay, exercise representative decision loops and
+invariants. For UI, operate the browser and inspect real screenshots,
+interaction states, legibility and relevant viewports. For 3D assets,
+inspect the exported model and in-game appearance at multiple angles and
+actual display sizes, including full animation cycles and transitions.
+Reject disconnected parts, clipping, poor silhouettes, proportion or
+material errors and regressions against the art contract. A pleasing
+thumbnail, static code review or triangle count alone does not establish
+artistic quality. Record reviewer identity, snapshot, verdict, findings,
+fix evidence and recheck in a concise report. Keep transient media in
+ignored paths; record reproducible locations or commands.
+
+Reuse persistent reviewers across rounds (NovaGPT subagent_message when
+available) instead of spawning a new agent each time. If continuation is
+unsupported, use a fresh independent reviewer only within the remaining
+agent budget and supply the finding ledger. A fresh reviewer can be
+useful for stalled review if permitted. Do not evade explicit subagent
+limits. Keep the reviewer read-only and scope it to a stable snapshot so
+unrelated concurrent edits are not mistaken for the author's work.
+The parent verifies subagent reports against actual tool evidence.
 
 ### 13.4 Context maintenance and guardrails
 
@@ -835,6 +892,9 @@ is not offset by a high score in another category.
       viewport and campaign scenarios verified; defects fixed and retested.
 - [ ] Experience: heuristic/agent and actual human evidence distinguished;
       unvalidated fun/access needs explicitly reported.
+- [ ] Independent review: final reviewer PASS for substantive changes on
+      the actual integrated revision, material findings closed and fixes
+      retested; trivial-edit exemption or unmet gate explicitly recorded.
 - [ ] Delivery: current docs, concise evidence, known limitations, owned
       diff only, required commit; no unverified completion claim.
 

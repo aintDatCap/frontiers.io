@@ -23,6 +23,21 @@ Keep changes focused and commit independently. Run `npm run format:check`, `npm 
 
 Generated visual QA evidence (screenshots, GIFs, videos, contact sheets) belongs in ignored `test-results/` or ignored media paths under `docs/unit-model-review/`. Never commit these captures or force-add them. Version the reproducible scripts, concise written reports, metadata and benchmark results; keep actual runtime assets under `public/` tracked.
 
+## Mandatory independent review loop
+
+For every substantive implementation, asset, UI, gameplay, architecture or
+refactoring change, reserve capacity for a read-only independent reviewer
+subagent before implementation. Follow [GAME_DESIGN_GUIDE.md §13.3](docs/GAME_DESIGN_GUIDE.md#133-delegation-and-independent-review):
+implement, verify, review the actual result, fix, retest and ask the same
+reviewer to reassess until it explicitly passes the current revision against
+the agreed acceptance criteria. Self-review and green tests do not replace
+this gate. Reuse persistent reviewer sessions when supported; respect the
+task's total subagent limit. Do not stop after the first review or declare
+completion with unresolved material findings. If independent review is
+unavailable, blocked or unable to converge, report the unmet gate explicitly;
+do not invent approval. Trivial non-behavioral edits may use proportionate
+self-checks. Preserve concurrent work and record the review evidence.
+
 ## Strategic Command redesign
 
 Active target: [STRATEGIC_COMMAND.md](docs/STRATEGIC_COMMAND.md) and [ART_BIBLE.md](docs/ART_BIBLE.md), superseding retired overhaul specifications. Preserve the map, importer, personnel and unit model contracts. Historical economy benchmarks are evidence, not instructions to restore obsolete mechanics. Apply deep-refactoring when available. Maximum five subagents total for this redesign; coordinate owned files and preserve concurrent work. Verify all acceptance gates before claiming completion.
