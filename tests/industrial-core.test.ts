@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { newWorld, save, load, tick } from '../src/game';
 import { dailyEconomy } from '../src/economy';
 import {
+  damageProvinceIndustry,
+  provinceIndustrialCapacity,
   industry,
   beginIndustryDay,
   runEnergyAndFuel,
@@ -99,7 +101,7 @@ test('real retool has downtime, site compatibility, physical capture and paid wo
   runIndustryProjects(w, n, ps);
   assert.equal(site.installed.vehicle, 12);
   assert.equal(site.installed.armament, 26);
-  w.provinces[0].ic *= 0.5;
+  damageProvinceIndustry(w.provinces[0], provinceIndustrialCapacity(w.provinces[0]) * 0.5);
   w.provinces[0].controller = 'POL';
   w.hour += 24;
   beginIndustryDay(w);
@@ -148,41 +150,18 @@ test('queued recycling executes only inside real work day and hull lines are rej
   assert.equal(s.maintenance.length, 0);
 });
 
-test('genuine pre-industry saves migrate both versions and continue deterministically', () => {
-  for (const version of [1, 2]) {
-    const legacy = JSON.parse(save(fixture()));
-    legacy.version = version;
-    for (const n of Object.values(legacy.world.nations) as any[]) {
-      delete n.industry;
-      delete n.researchSystem;
-      n.resources.energy = 200;
-      n.resources.rares = 100;
-      for (const key of ['coal', 'aluminum', 'copper', 'rubber']) delete n.resources[key];
-      for (const j of n.production) delete j.equipment;
-      if (version === 1) delete n.manpower;
-    }
-    for (const p of legacy.world.provinces) {
-      delete p.industry;
-      if (version === 1) {
-        delete p.population;
-        delete p.coreTag;
-      }
-    }
-    for (const u of legacy.world.units) delete u.equipment;
-    delete legacy.world.strategy.convoyFleetInitialized;
-    const w = load(JSON.stringify(legacy)),
-      n = w.nations.GER;
-    assert.equal(n.resources.energy, 0);
-    assert.equal(n.resources.coal, 100);
-    assert.equal(n.resources.aluminum, 25);
-    assert.equal(n.resources.rares, 35);
-    assert.ok(n.industry && n.researchSystem);
-    const duplicate = load(save(w));
-    tick(w, 48);
-    tick(duplicate, 48);
-    assert.equal(save(w), save(duplicate));
-    const bad = JSON.parse(save(w));
-    bad.world.nations.GER.industry.models.rifle_1936.recipe = {};
-    assert.throws(() => load(JSON.stringify(bad)), /Invalid save/);
+test('obsolete saves are rejected; current format round trips deterministically', () => {
+  for (const version of [1, 2, 3]) {
+    const old = JSON.parse(save(fixture()));
+    old.version = version;
+    assert.throws(() => load(JSON.stringify(old)), /Unsupported save format/);
   }
+  const w = fixture();
+  const duplicate = load(save(w));
+  tick(w, 48);
+  tick(duplicate, 48);
+  assert.equal(save(w), save(duplicate));
+  const bad = JSON.parse(save(w));
+  bad.world.nations.GER.industry.models.rifle_1936.recipe = {};
+  assert.throws(() => load(JSON.stringify(bad)), /Invalid save/);
 });

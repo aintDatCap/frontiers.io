@@ -1,3 +1,5 @@
+import { equipmentIcon, resourceIcon } from './ui-assets';
+import { technologyGraph } from './ui-research-graph';
 import { atWar } from './types';
 import {
   DISCIPLINES,
@@ -77,6 +79,7 @@ export function resourceLedger(nation: Nation): string {
   return (
     section('Material and energy ledger') +
     '<p class="muted">Normalized material units; daily flows reflect the last settled day. Forecast assumes the same net flow; energy is never stockpiled.</p>' +
+    '<div class="resource-columns"><span>Material</span><span>Stock</span><span>Net / day</span><span>Reserve / status</span></div>' +
     inputs
       .map((key) => {
         const flow = state.flows[key];
@@ -88,7 +91,7 @@ export function resourceLedger(nation: Nation): string {
         const duration = days === null ? '—' : num(days) + ' days';
         const stock =
           key === 'energy' ? 'Daily flow only' : num(nation.resources[key]) + ' units stored';
-        return `<details class="industry-card" data-material="${key}"><summary><b>${names[key]}</b><span>${esc(stock)} · ${balance >= 0 ? '+' : ''}${num(balance)}/d${unmet > 0 ? ' · SHORTAGE' : ''}</span></summary>
+        return `<details class="industry-card resource-row" data-material="${key}"><summary><b>${resourceIcon(key)} ${names[key]}</b><span>${esc(stock)}</span><span class="${balance < 0 ? 'resource-shortage' : ''}">${balance >= 0 ? '+' : ''}${num(balance)}/d</span><span class="${unmet > 0 ? 'resource-shortage' : ''}">${duration}${unmet > 0 ? ' · SHORTAGE' : ''}</span></summary>
         ${row('Domestic extraction / production', num(flow.extraction) + ' / ' + num(flow.produced) + '/d')}
         ${row('Imports / exports', num(flow.imports) + ' / ' + num(flow.exports) + '/d')}
         ${row('Used / demanded', num(flow.used) + ' / ' + num(flow.demand) + '/d')}
@@ -144,7 +147,7 @@ export function industryPanel(w: World, nation: Nation, province: Province | und
     '<p class="muted">Installed / effective / used / idle. Totals reflect actual controlled capacity and the last settlement.</p>' +
     SECTORS.map(
       (s) =>
-        `<div class="industry-card"><b>${s}</b>${row('Installed / effective', num(state.installed[s]) + ' / ' + num(state.effective[s]))}${row('Used / idle', num(state.used[s]) + ' / ' + num(Math.max(0, state.effective[s] - state.used[s])))}${row('Capacity unavailable', num(Math.max(0, state.installed[s] - state.effective[s])))}</div>`,
+        `<div class="industry-card"><b>${s}</b><div class="capacity-meter" role="meter" aria-label="${s} capacity used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(100 * Math.min(1, state.used[s] / Math.max(0.01, state.installed[s])))}"><span style="width:${100 * Math.min(1, state.used[s] / Math.max(0.01, state.installed[s]))}%"></span></div>${row('Installed / effective', num(state.installed[s]) + ' / ' + num(state.effective[s]))}${row('Used / idle', num(state.used[s]) + ' / ' + num(Math.max(0, state.effective[s] - state.used[s])))}${row('Capacity unavailable', num(Math.max(0, state.installed[s] - state.effective[s])))}</div>`,
     ).join('') +
     section('Civilian economy') +
     row('Workforce', num(state.workforce) + ' people') +
@@ -217,7 +220,7 @@ export function productionLines(nation: Nation): string {
           remaining === null || l.output <= 0
             ? '—'
             : num(remaining / l.output) + ' days at last output';
-        return `<div class="industry-card" data-line-id="${l.id}"><b>${esc(m?.name ?? l.model)}</b>
+        return `<div class="industry-card" data-line-id="${l.id}"><b>${equipmentIcon(m?.family ?? l.model)} ${esc(m?.name ?? l.model)}</b>
         ${row('Sector / status', (m?.sector ?? 'Unknown') + ' / ' + (l.paused ? 'Paused' : l.bottleneck || 'Active'))}
         ${row('Efficiency / experience', num(l.efficiency * 100) + '% / ' + num(l.experience * 100) + '%')}
         ${row('Retool remaining', num(l.retool))}${row('Actual output', num(l.output) + ' items/day')}${m ? row('Nominal output (before constraints)', num((l.capacity * l.efficiency) / m.work) + ' items/day') : ''}
@@ -298,7 +301,7 @@ export function equipmentLedger(w: World, nation: Nation): string {
       .sort((a, b) => a.family.localeCompare(b.family) || a.name.localeCompare(b.name))
       .map(
         (m) =>
-          `<div class="industry-card"><b>${esc(m.name)}</b><small>${esc(m.family)} · ${esc(m.provenance)}</small>${row('Stock / deployed / reserved', [state.inventory[m.id] ?? 0, deployed[m.id] ?? 0, reserved[m.id] ?? 0].map(num).join(' / '))}${row('Damaged / lost / recovered', [state.damaged[m.id] ?? 0, state.losses[m.id] ?? 0, state.recovered[m.id] ?? 0].map(num).join(' / '))}${(state.damaged[m.id] ?? 0) > 0 ? field('Recycle damaged items', quantity('recycle-' + m.id, 1, 1)) + btn('Recycle equipment', 'industryRecycle', m.id) : ''}</div>`,
+          `<div class="industry-card"><b>${equipmentIcon(m.family)} ${esc(m.name)}</b><small>${esc(m.family)} · ${esc(m.provenance)}</small>${row('Stock / deployed / reserved', [state.inventory[m.id] ?? 0, deployed[m.id] ?? 0, reserved[m.id] ?? 0].map(num).join(' / '))}${row('Damaged / lost / recovered', [state.damaged[m.id] ?? 0, state.losses[m.id] ?? 0, state.recovered[m.id] ?? 0].map(num).join(' / '))}${(state.damaged[m.id] ?? 0) > 0 ? field('Recycle damaged items', quantity('recycle-' + m.id, 1, 1)) + btn('Recycle equipment', 'industryRecycle', m.id) : ''}</div>`,
       )
       .join('')
   );
@@ -432,7 +435,13 @@ export function handleIndustryAction(w: World, key: string, val: string): string
   }
 }
 
-export function researchPanel(w: World, nation: Nation): string {
+export function researchPanel(
+  w: World,
+  nation: Nation,
+  view: string,
+  selectedTech: string,
+  comparedModel = '',
+): string {
   const s = researchState(nation);
   const projects = s.projects
     .map((p) => {
@@ -445,12 +454,12 @@ export function researchPanel(w: World, nation: Nation): string {
       return `<div class="industry-card" data-research-id="${p.id}"><b>${esc(title)}</b>
       ${row('Channel / organization', p.channel + ' / ' + (p.organization ?? 'Public science'))}
       ${row('Phase / status', p.phase + ' / ' + (p.paused ? 'Paused' : p.bottleneck || 'Active'))}
-      ${row('Progress / phase work', num(p.progress) + ' / ' + num(phaseRequirements(p).work))}
+      <progress class="research-progress" aria-label="Phase progress" value="${p.progress}" max="${phaseRequirements(p).work}"></progress>${row('Progress / phase work', num(p.progress) + ' / ' + num(phaseRequirements(p).work))}
       ${row('Last work / estimated phase days', num(p.lastWork) + ' / ' + (p.lastWork > 0 ? num(Math.ceil((phaseRequirements(p).work - p.progress) / p.lastWork)) : 'Blocked'))}
-      ${p.channel === 'public' ? field('Public institute', '<select id="research-institute-' + p.id + '">' + s.publicInstitutes.map((i) => opt(i.id, i.name, i.id === p.publicInstitute)).join('') + '</select>') + btn('Assign institute', 'researchSystemAssignInstitute', p.id) : ''}
+      <details class="research-settings"><summary>Advanced project settings</summary>
       ${field('Priority (0–10)', quantity('research-priority-' + p.id, p.priority, 0, 0.1))}
       ${field('Funding share (0–1)', quantity('research-project-funding-' + p.id, p.funding, 0, 0.05))}
-      ${btn('Apply research settings', 'researchSystemConfigure', p.id)}
+      ${btn('Apply research settings', 'researchSystemConfigure', p.id)}</details>
       ${btn(p.paused ? 'Resume' : 'Pause', 'researchSystemPause', p.id)}
       ${btn('Cancel research project', 'researchSystemCancel', p.id)}
     </div>`;
@@ -463,50 +472,52 @@ export function researchPanel(w: World, nation: Nation): string {
   const partner = partners.find((n) => n.tag === researchPartner) ?? partners[0];
   const sellerModels = Object.values(partner?.industry?.models ?? {});
   const available = researchCatalog();
-  return (
+  const summary =
     section('Science and industrial R&D') +
-    row('Capacity / used', num(s.capacity) + ' / ' + num(s.spent) + ' work/day') +
-    field(
-      'Public funding share (0–1)',
-      quantity('research-public-funding', s.publicFunding, 0, 0.05),
-    ) +
-    field(
-      'Industrial funding share (0–1)',
-      quantity('research-industrial-funding', s.industrialFunding, 0, 0.05),
-    ) +
-    btn('Apply funding', 'researchSystemFunding') +
-    btn(
-      s.publicAutomation ? 'Disable public automation' : 'Enable public automation',
-      'researchSystemAutomation',
-    ) +
-    section('Scientific knowledge') +
-    DISCIPLINES.map(
-      (d) =>
-        `<div class="industry-card"><b>${d}</b>${row('Knowledge level', num(s.knowledge[d]))}${field('Funding weight (0–10)', quantity('research-weight-' + d, s.disciplineWeights[d], 0, 0.1))}${btn('Set weight', 'researchSystemWeight', d)}${btn('Advance theory', 'researchSystemScience', d)}</div>`,
-    ).join('') +
-    section('Organizations') +
-    s.organizations
-      .map(
-        (o) =>
-          `<div class="industry-card"><b>${esc(o.name)}</b>${row('Sector / ownership', o.sector + ' / ' + o.ownership)}${row('Practical knowledge', num(o.practical))}${field('Funding share (0–1)', quantity('research-org-' + o.id, o.funding, 0, 0.05))}${btn('Set organization funding', 'researchSystemOrganization', o.id)}</div>`,
-      )
-      .join('') +
-    section('Active research projects') +
-    (projects || '<p class="muted">No active science or industrial projects.</p>') +
-    section('Technology research') +
-    available
-      .map((t) => {
-        const unmet = Object.entries(t.requires ?? {}).filter(
-          ([id, level]) => (nation.tech[id] ?? 0) < level,
-        );
-        const queued = s.projects.some((p) => p.kind === 'technology' && p.technology === t.id);
-        return `<div class="industry-card"><b>${esc(t.name)}</b>${row('Knowledge level', num(nation.tech[t.id] ?? 0))}${unmet.length ? '<p class="muted">Requires ' + unmet.map(([id, level]) => esc(id) + ' ' + level).join(', ') + '</p>' : ''}
-      ${btn('Public research', 'researchSystemScience', t.id, queued || unmet.length > 0)}
-      ${btn('Industrial research', 'researchSystemIndustrial', t.id, queued || unmet.length > 0)}</div>`;
-      })
-      .join('') +
-    section('Government design contract') +
-    `<div class="industry-card">${field('Base model', '<select id="research-design-model">' + models.map((m) => opt(m.id, m.name)).join('') + '</select>')}
+    `<div class="metrics"><div><small>Research capacity</small><b>${num(s.capacity)}</b><small>work/day</small></div><div><small>Allocated work</small><b>${num(s.spent)}</b></div><div><small>Active projects</small><b>${s.projects.length}</b><small>${s.projects.filter((p) => p.bottleneck && !p.paused).length} constrained</small></div></div>`;
+  if (view === 'researchProjects')
+    return (
+      summary +
+      section('Active research projects') +
+      '<div class="card-grid">' +
+      (projects || '<p class="muted">No active science or industrial projects.</p>') +
+      '</div>'
+    );
+  if (view === 'researchPolicy')
+    return (
+      summary +
+      (field(
+        'Public funding share (0–1)',
+        quantity('research-public-funding', s.publicFunding, 0, 0.05),
+      ) +
+        field(
+          'Industrial funding share (0–1)',
+          quantity('research-industrial-funding', s.industrialFunding, 0, 0.05),
+        ) +
+        btn('Apply funding', 'researchSystemFunding') +
+        btn(
+          s.publicAutomation ? 'Disable public automation' : 'Enable public automation',
+          'researchSystemAutomation',
+        ) +
+        section('Scientific knowledge') +
+        DISCIPLINES.map(
+          (d) =>
+            `<div class="industry-card"><b>${d}</b>${row('Knowledge level', num(s.knowledge[d]))}${field('Funding weight (0–10)', quantity('research-weight-' + d, s.disciplineWeights[d], 0, 0.1))}${btn('Set weight', 'researchSystemWeight', d)}${btn('Advance theory', 'researchSystemScience', d)}</div>`,
+        ).join('') +
+        section('Organizations') +
+        s.organizations
+          .map(
+            (o) =>
+              `<div class="industry-card"><b>${esc(o.name)}</b>${row('Sector / ownership', o.sector + ' / ' + o.ownership)}${row('Practical knowledge', num(o.practical))}${field('Funding share (0–1)', quantity('research-org-' + o.id, o.funding, 0, 0.05))}${btn('Set organization funding', 'researchSystemOrganization', o.id)}</div>`,
+          )
+          .join(''))
+    );
+  if (view === 'researchDesigns')
+    return (
+      summary +
+      modelComparison(nation, comparedModel) +
+      (section('Government design contract') +
+        `<div class="industry-card">${field('Base model', '<select id="research-design-model">' + models.map((m) => opt(m.id, m.name, m.id === comparedModel)).join('') + '</select>')}
       <p class="muted">Design improvements are bounded 0–1. Higher demands increase work and production cost. Substitutions require relevant research.</p>
       ${designStats.map((stat) => field(stat + ' (0–1)', quantity('research-design-' + stat, stat === 'firepower' ? 0.25 : 0, 0, 0.05))).join('')}
       ${field('Substitution', '<select id="research-design-substitution">' + substitutions.map((v) => opt(v)).join('') + '</select>')}
@@ -514,30 +525,79 @@ export function researchPanel(w: World, nation: Nation): string {
       ${btn('Commission design', 'researchSystemCommission', '', !models.length)}
       <p id="research-design-preview" aria-live="polite"></p>
     </div>` +
-    section('Private design offers') +
-    (s.offers
-      .map(
-        (o) =>
-          `<div class="industry-card"><b>${esc(o.model.name)}</b>${row('Organization / status', o.organization + ' / ' + o.status)}${row('Adoption fee', num(o.fee) + ' funds')}${row('Work per item', num(o.model.work))}${btn('Adopt offer', 'researchSystemAdopt', o.model.id, o.status !== 'pending')}${btn('Decline offer', 'researchSystemDecline', o.model.id, o.status !== 'pending')}</div>`,
-      )
-      .join('') || '<p class="muted">No private design offers.</p>') +
-    section('Foreign licensing and procurement') +
-    (partner
-      ? `<div class="industry-card">${field('Seller', '<select id="research-partner" data-input="researchPartner">' + partners.map((n) => opt(n.tag, n.name, n.tag === partner.tag)).join('') + '</select>')}
+        section('Private design offers') +
+        (s.offers
+          .map(
+            (o) =>
+              `<div class="industry-card"><b>${esc(o.model.name)}</b>${row('Organization / status', o.organization + ' / ' + o.status)}${row('Adoption fee', num(o.fee) + ' funds')}${row('Work per item', num(o.model.work))}${btn('Adopt offer', 'researchSystemAdopt', o.model.id, o.status !== 'pending')}${btn('Decline offer', 'researchSystemDecline', o.model.id, o.status !== 'pending')}</div>`,
+          )
+          .join('') || '<p class="muted">No private design offers.</p>') +
+        section('Foreign licensing and procurement') +
+        (partner
+          ? `<div class="industry-card">${field('Seller', '<select id="research-partner" data-input="researchPartner">' + partners.map((n) => opt(n.tag, n.name, n.tag === partner.tag)).join('') + '</select>')}
     ${field('Foreign model', '<select id="research-foreign-model">' + sellerModels.map((m) => opt(m.id, m.name + ' · ' + num(partner.industry?.inventory[m.id] ?? 0) + ' items in stock · license ' + num(Math.max(10, m.work * 5)) + ' funds')).join('') + '</select>')}
     ${btn('Purchase manufacturing license', 'researchSystemLicense', partner.tag, !sellerModels.length)}
     ${field('Procure quantity', quantity('research-procure-count', 1, 1))}
     ${btn('Purchase equipment', 'researchSystemProcure', partner.tag, !sellerModels.length)}
     <p class="muted">Procurement requires compatible domestic models and actual foreign stock. Price per item depends on model work cost.</p></div>`
-      : '<p class="muted">No eligible foreign partners.</p>') +
-    Object.entries(s.licenses)
-      .map(([id, l]) =>
-        row(nation.industry?.models[id]?.name ?? id, l.seller + ' · ' + num(l.price) + ' funds'),
-      )
-      .join('')
-  );
+          : '<p class="muted">No eligible foreign partners.</p>') +
+        Object.entries(s.licenses)
+          .map(([id, l]) =>
+            row(
+              nation.industry?.models[id]?.name ?? id,
+              l.seller + ' · ' + num(l.price) + ' funds',
+            ),
+          )
+          .join(''))
+    );
+  return summary + technologyGraph(nation, available, selectedTech);
 }
 
+export function modelComparison(n: Nation, selected = '', other = ''): string {
+  const models = Object.values(n.industry?.models ?? {});
+  const a = models.find((m) => m.id === selected) ?? models[0];
+  if (!a) return '';
+  const peers = models.filter((m) => m.family === a.family);
+  const b = peers.find((m) => m.id === other) ?? peers.find((m) => m.id !== a.id) ?? a;
+  const options = (ms: typeof models, id: string) =>
+    ms.map((m) => opt(m.id, m.name, m.id === id)).join('');
+  const compare = (label: string, x: number, y: number) =>
+    '<tr><th scope="row">' +
+    esc(label) +
+    '</th><td>' +
+    num(x) +
+    '</td><td>' +
+    num(y) +
+    '</td><td>' +
+    (y - x > 0 ? '+' : '') +
+    num(y - x) +
+    '</td></tr>';
+  return (
+    '<section id="model-comparison" class="industry-card"><h3>Compare equipment models</h3><div class="two-fields">' +
+    field(
+      'Reference model',
+      '<select id="compare-base" data-input="compareModel">' + options(models, a.id) + '</select>',
+    ) +
+    field(
+      'Alternative (same family)',
+      '<select id="compare-other" data-input="compareModel">' + options(peers, b.id) + '</select>',
+    ) +
+    '</div><table class="compare-table"><thead><tr><th>Attribute</th><th>' +
+    esc(a.name) +
+    '</th><th>' +
+    esc(b.name) +
+    '</th><th>Change</th></tr></thead><tbody>' +
+    Object.entries(a.stats)
+      .map(([k, v]) => compare(k, v, b.stats[k as keyof typeof b.stats]))
+      .join('') +
+    compare('Work / item', a.work, b.work) +
+    inputs
+      .filter((k) => a.recipe[k] || b.recipe[k])
+      .map((k) => compare(names[k] + ' / work', a.recipe[k] ?? 0, b.recipe[k] ?? 0))
+      .join('') +
+    '</tbody></table></section>'
+  );
+}
 const designStats = ['firepower', 'protection', 'mobility', 'reliability', 'range'] as const;
 const substitutions: DesignOptions['substitution'][] = [
   'none',

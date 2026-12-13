@@ -1,6 +1,8 @@
+import { provinceIndustrialCapacity } from '../src/industrial-core';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newWorld } from '../src/game';
+import { equipmentRequirements } from '../src/equipment';
 import { atWar, warKey, type Province, type Unit, type World } from '../src/types';
 import { addConvoy, ensureStrategy, dailyStrategy } from '../src/strategy';
 import {
@@ -56,7 +58,6 @@ function fixture(): World {
   w.wars = [warKey('AAA', 'BBB')];
   for (const p of w.provinces) {
     p.supply = 50;
-    p.ic = 10;
     p.infrastructure = 100;
   }
   return w;
@@ -67,6 +68,9 @@ function unit(w: World, kind: Unit['kind'], brigades: string[], tag = 'AAA', pro
     name: kind,
     kind,
     brigades,
+    equipment: Object.fromEntries(
+      Object.entries(equipmentRequirements(brigades)).map(([k, v]) => [k + '_1936', v]),
+    ),
     tag,
     province,
     strength: 100,
@@ -121,11 +125,11 @@ test('strategic bombing targets industry and unity rather than land organization
     bomber = unit(w, 'air', ['bomber']),
     enemy = unit(w, 'land', ['infantry'], 'BBB', 2);
   const p = province(w, 2),
-    ic = p.ic,
+    ic = provinceIndustrialCapacity(p),
     unity = w.nations.BBB.unity;
   assert.equal(orderMission(w, bomber.id, 2, 'strategic_bombing'), true);
   advance(w, 1);
-  assert.ok(p.ic < ic);
+  assert.ok(provinceIndustrialCapacity(p) < ic);
   assert.ok(w.nations.BBB.unity < unity);
   assert.equal(enemy.organization, 100);
 });
@@ -192,9 +196,9 @@ test('airborne assault needs paratroopers and transport aircraft, cancels if car
   assert.equal(atWar(w, 'AAA', 'BBB'), true);
 });
 
-
 test('presentation combat events describe resolved missions only and expire next hour', () => {
-  const w = fixture(), u = unit(w, 'air', ['bomber']);
+  const w = fixture(),
+    u = unit(w, 'air', ['bomber']);
   assert.equal(operationCombatTargets(w).size, 0);
   assert.equal(orderMission(w, u.id, 2, 'bombing'), true);
   assert.equal(operationCombatTargets(w).size, 0);

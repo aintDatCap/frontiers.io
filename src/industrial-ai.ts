@@ -48,7 +48,7 @@ function addDemand(
   }
 }
 
-function demand(n: Nation, units: readonly Unit[], recruit: boolean) {
+export function industrialDemand(n: Nation, units: readonly Unit[], recruit: boolean) {
   const established: Gear = {},
     replacements: Gear = {},
     training: Gear = {},
@@ -95,7 +95,7 @@ function demand(n: Nation, units: readonly Unit[], recruit: boolean) {
   }
   return { replacements, training, planned, stock, targets, canRecruit, reserve };
 }
-type Demand = ReturnType<typeof demand>;
+type Demand = ReturnType<typeof industrialDemand>;
 
 function burden(n: Nation, m: EquipmentModel): number {
   const i = n.industry;
@@ -533,7 +533,7 @@ export function dailyIndustrialAI(
     for (const p of [...i.projects])
       if (!home.has(p.province)) cancelIndustryProject(w, n.tag, p.id);
   }
-  const d = demand(n, units, !player);
+  const d = industrialDemand(n, units, !player);
   planLines(w, n, d, monthly);
   importEquipment(w, n, d);
   if (player) playerImports(w, n);

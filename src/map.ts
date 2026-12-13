@@ -1,3 +1,4 @@
+import { provinceIndustrialCapacity } from './industrial-core';
 import { cycleSeconds } from './unit-models/pose';
 import { transitionDuration } from './unit-models/animation-state';
 import { Application, Container, Graphics, Sprite, Texture, Text } from 'pixi.js';
@@ -343,12 +344,12 @@ export class WarMap {
                     e.preventDefault();
                     if (!e.repeat) {
                         this.diagnostics?.toggle();
-                        this.requestFrame();
                     }
                     return;
                 }
                 const key = e.key.toLowerCase();
                 if (
+                    !!el.closest('[inert]') ||
                     !navigationKeys.has(key) ||
                     e.ctrlKey ||
                     e.altKey ||
@@ -848,7 +849,7 @@ export class WarMap {
                     65
                 );
             case 'industry':
-                return p.ic ? 0xd9ae5b : 0x555e61;
+                return provinceIndustrialCapacity(p) ? 0xd9ae5b : 0x555e61;
             case 'infrastructure':
                 return 0x20332c + Math.round(p.infrastructure * 1.6) * 0x10100;
             case 'victory':

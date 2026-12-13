@@ -15,7 +15,6 @@ function fixture() {
     name: tag,
     color: 0,
     faction: '',
-    ic: 30,
     leadership: 10,
     resources: {
       coal: 1000,
@@ -36,12 +35,11 @@ function fixture() {
     neutrality: 0,
     officers: 100,
     tech: { air: 2, industry: 1 },
-    research: [],
     production: [],
     laws: { economy: 'basic', mobilization: 'mobilized', trade: 'free', conscription: 'two-year' },
     relations: {},
     spies: {},
-    budget: { consumer: 1, supply: 1, production: 1, reinforcement: 1, upgrade: 1 },
+    reinforcementBudget: 1,
     leadershipBudget: { research: 1, officers: 1, diplomacy: 1, espionage: 1 },
     ai: true,
   });
@@ -54,7 +52,6 @@ function fixture() {
     x: id,
     y: 0,
     neighbors: [neighbor],
-    ic: 30,
     vp: 1,
     infrastructure: 100,
     port: 0,
@@ -80,7 +77,13 @@ function fixture() {
     nextUnitId: 1,
     scenario: 'test',
   };
-  initializeIndustry(w);
+  initializeIndustry(
+    w,
+    new Map([
+      [1, 30],
+      [2, 30],
+    ]),
+  );
   initializeEquipment(w);
   for (const n of [a, b]) {
     const i = industry(n);

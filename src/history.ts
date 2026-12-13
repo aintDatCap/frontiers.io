@@ -64,14 +64,14 @@ function distribute(
     remainder -= amount;
   }
 }
-export function balanceFallback(w: World): void {
+export function balanceFallback(w: World, seeds: Map<number, number>): void {
   if (!isFallback(w)) return;
   const groups = landByOwner(w);
   for (const n of Object.values(w.nations)) {
     const sites = groups.get(n.tag);
     if (!sites?.length) continue;
     const preset = economies[n.tag];
-    const raw = sites.reduce((a, p) => a + finite(p.ic), 0);
+    const raw = sites.reduce((a, p) => a + finite(seeds.get(p.id)), 0);
     // Area-based background factories otherwise make huge low-density
     // territories richer than major powers. Keep city hubs dominant.
     const hubs = sites.reduce((a, p) => a + finite(p.vp), 0);
@@ -82,9 +82,9 @@ export function balanceFallback(w: World): void {
     distribute(
       sites,
       target,
-      (p) => (raw > 0 ? finite(p.ic) : p === capital ? 1 : 0),
+      (p) => (raw > 0 ? finite(seeds.get(p.id)) : p === capital ? 1 : 0),
       (p, v) => {
-        p.ic = v;
+        seeds.set(p.id, v);
       },
     );
     for (const k of outputs) {
@@ -102,7 +102,6 @@ export function balanceFallback(w: World): void {
         },
       );
     }
-    n.ic = target;
     n.leadership = preset?.leadership ?? Math.max(1, Math.min(10, Math.sqrt(target) * 0.8));
     // Several weeks of inputs are available before deficits force trade.
     const stocks: Record<Resource, number> = {
@@ -161,7 +160,6 @@ function repairPositions(w: World): void {
       if (replacement) n.capital = replacement.id;
       // A completely occupied nation retains its nominal capital.
     }
-    n.ic = candidates.reduce((a, p) => a + finite(p.ic), 0);
   }
   const suitable = (p: Province, u: Unit) =>
     p.terrain !== 'sea' &&

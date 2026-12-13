@@ -12,7 +12,6 @@ export interface Province {
   x: number;
   y: number;
   neighbors: number[];
-  ic: number;
   vp: number;
   infrastructure: number;
   port: number;
@@ -23,6 +22,10 @@ export interface Province {
   population?: number; // 1936 baseline
   coreTag?: string;
   industry?: IndustrySite;
+}
+/** Geographic/scenario input, not a mutable industrial account. */
+export interface MapProvince extends Province {
+  ic: number;
 }
 export interface ProductionJob {
   id: number;
@@ -38,10 +41,6 @@ export interface ProductionJob {
   equipment?: Record<string, number>;
   reserve?: boolean;
 }
-export interface ResearchJob {
-  id: string;
-  progress: number;
-}
 export interface Nation {
   tag: string;
   name: string;
@@ -49,25 +48,17 @@ export interface Nation {
   capital: number;
   faction: string;
   resources: Record<Resource, number>;
-  ic: number;
   leadership: number;
   unity: number;
   dissent: number;
   neutrality: number;
   officers: number;
   tech: Record<string, number>;
-  research: ResearchJob[];
   production: ProductionJob[];
   laws: Record<string, string>;
   relations: Record<string, number>;
   spies: Record<string, number>;
-  budget: {
-    consumer: number;
-    supply: number;
-    production: number;
-    reinforcement: number;
-    upgrade: number;
-  };
+  reinforcementBudget: number;
   leadershipBudget: { research: number; officers: number; diplomacy: number; espionage: number };
   ai: boolean;
   manpower?: ManpowerState;

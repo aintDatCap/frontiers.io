@@ -1,10 +1,8 @@
 // Browser persistence is deliberately independent of campaign serialization.
-// Keep legacy storage keys after the rebrand so existing saves remain discoverable.
-const DB_NAME = 'iron-atlas';
+const DB_NAME = 'frontiers-io';
 const STORE_NAME = 'campaigns';
 const SLOT = 'current';
-const LEGACY_KEY = 'iron-atlas-campaign-v1';
-const FALLBACK_KEY = 'iron-atlas-campaign-storage-v2';
+const FALLBACK_KEY = 'frontiers-io-campaign-storage-v4';
 
 interface SaveRecord {
   updatedAt: number;
@@ -97,8 +95,7 @@ function localRecord(): SaveRecord | null {
     if (!isRecord(value)) throw new Error('Invalid fallback campaign record');
     return value;
   }
-  const legacy = storage.getItem(LEGACY_KEY);
-  return legacy === null ? null : { updatedAt: 0, text: legacy };
+  return null;
 }
 
 // Serialize operations within this tab so an autosave cannot race deletion
@@ -116,7 +113,6 @@ function cleanupLocal(record: SaveRecord): void {
     const existing = localRecord();
     // Do not remove a newer fallback written by another tab.
     if (!existing || existing.updatedAt <= record.updatedAt) {
-      storage.removeItem(LEGACY_KEY);
       storage.removeItem(FALLBACK_KEY);
     }
   } catch {
@@ -135,11 +131,6 @@ async function persist(text: string | null): Promise<void> {
       // A timestamped fallback must win over an older IndexedDB save if
       // IndexedDB temporarily fails and subsequently becomes available.
       globalThis.localStorage.setItem(FALLBACK_KEY, JSON.stringify(record));
-      try {
-        globalThis.localStorage.removeItem(LEGACY_KEY);
-      } catch {
-        /* best effort */
-      }
     } catch (localError) {
       throw new Error(
         'Cannot persist campaign in browser storage. Export a save file instead. ' +
@@ -190,7 +181,7 @@ export async function storeSave(text: string): Promise<void> {
   return enqueue(() => persist(text));
 }
 
-/** Read the latest accessible save, including legacy localStorage campaigns. */
+/** Read the latest accessible save, including current localStorage fallback. */
 export async function readSave(): Promise<string | null> {
   return enqueue(async () => (await currentRecord())?.text ?? null);
 }

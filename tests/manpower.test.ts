@@ -84,7 +84,7 @@ test('reserve division production, mobilization and demobilization conserve peop
   n.production[0].equipment = { rifle_1936: 7200, support_1936: 240 };
   // Prevent recruitment and unrelated reinforcements during completion.
   manpowerState(n).lastDay = Math.floor(w.hour / 24);
-  n.budget.reinforcement = 0;
+  n.reinforcementBudget = 0;
   dailyEconomy(w);
   const u = w.units.at(-1)!;
   assert.equal(u.reserve, true);
@@ -157,7 +157,7 @@ test('demographic ceiling is independent of industry and occupied cores are not 
     n = w.nations.GER;
   const original = populationTotals(w, n);
   assert.equal(original.population, 67400000);
-  n.ic *= 100;
+  n.industry!.effective.civilian *= 100;
   assert.deepEqual(populationTotals(w, n), original);
   const pol = w.provinces[1];
   pol.controller = 'GER';
@@ -176,7 +176,7 @@ test('demographic ceiling is independent of industry and occupied cores are not 
   assert.ok(n.resources.manpower < populationTotals(w, n).recruitable);
   assert.ok(Number.isInteger(n.resources.manpower));
 });
-test('version two validates demographic fields and version one migrates old stocks', () => {
+test('current saves validate demographic fields and reject old versions', () => {
   const w = fixture(),
     n = w.nations.GER;
   assert.ok(queueProduction(w, 'GER', 'infantry', 0, true));
@@ -186,20 +186,5 @@ test('version two validates demographic fields and version one migrates old stoc
   assert.throws(() => load(JSON.stringify(bad)), /Invalid save/);
   const legacy = JSON.parse(save(w));
   legacy.version = 1;
-  for (const n of Object.values(legacy.world.nations) as World['nations'][string][]) {
-    delete n.manpower;
-    n.resources.manpower = 50;
-    for (const j of n.production) {
-      delete j.reservedPersonnel;
-      delete j.reserve;
-    }
-  }
-  for (const p of legacy.world.provinces) {
-    delete p.population;
-    delete p.coreTag;
-  }
-  const migrated = load(JSON.stringify(legacy));
-  assert.equal(migrated.nations.GER.resources.manpower, 50000);
-  assert.equal(migrated.provinces[0].population, 67400000);
-  assert.deepEqual(load(save(migrated)), migrated);
+  assert.throws(() => load(JSON.stringify(legacy)), /Unsupported save format/);
 });

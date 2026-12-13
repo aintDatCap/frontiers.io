@@ -31,19 +31,17 @@ function nation(tag: string): Nation {
       money: 0,
       manpower: 0,
     },
-    ic: 0,
     leadership: 0,
     unity: 70,
     dissent: 10,
     neutrality: 60,
     officers: 0,
     tech: {},
-    research: [],
     production: [],
     laws: {},
     relations: {},
     spies: {},
-    budget: { consumer: 1, supply: 1, production: 1, reinforcement: 1, upgrade: 1 },
+    reinforcementBudget: 1,
     leadershipBudget: { research: 1, officers: 1, diplomacy: 1, espionage: 1 },
     ai: false,
   };
@@ -58,7 +56,6 @@ function province(id: number, owner: string, controller = owner): Province {
     x: 0,
     y: 0,
     neighbors: [],
-    ic: 10,
     vp: 4,
     infrastructure: 60,
     port: 0,
@@ -160,7 +157,7 @@ test('occupation extraction trades output for resistance; garrisons and liberati
     occupationModifiers(w, p).resistance >
       occupationModifiers(guarded, guarded.provinces[2]).resistance,
   );
-  assert.equal(p.ic, 10);
+  assert.equal(p.industry, undefined);
   assert.equal(p.resources.energy, 8);
   p.controller = 'BBB';
   w.hour += 24;

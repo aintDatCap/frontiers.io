@@ -1,3 +1,5 @@
+import { provinceIndustrialCapacity } from './industrial-core';
+import { cancelResearchProject } from './research-system';
 import { queueIndustryProject } from './industrial-projects';
 import { cancelProduction } from './manpower';
 import {
@@ -382,7 +384,8 @@ export function takeDecision(w: World, tag: string, id: string): boolean {
       }
       a.faction = '';
       a.production = [];
-      a.research = [];
+      for (const project of [...(a.researchSystem?.projects ?? [])])
+        cancelResearchProject(w, a.tag, project.id);
       raiseThreat(s, tag, 10);
       break;
     }
@@ -571,7 +574,7 @@ export function recordWarStats(w: World): void {
       }
   for (const p of w.provinces) {
     if (p.terrain === 'sea') continue;
-    provinces[p.id] = { controller: p.controller, ic: p.ic, vp: p.vp };
+    provinces[p.id] = { controller: p.controller, ic: provinceIndustrialCapacity(p), vp: p.vp };
     const prev = old?.provinces[p.id];
     if (!prev) continue;
     if (prev.controller !== p.controller) {
@@ -583,7 +586,10 @@ export function recordWarStats(w: World): void {
       }
       if (w.nations[p.controller]) stats(s, p.controller).landGained++;
     } else if (w.nations[p.controller])
-      stats(s, p.controller).industrialCapacityLost += Math.max(0, prev.ic - p.ic);
+      stats(s, p.controller).industrialCapacityLost += Math.max(
+        0,
+        prev.ic - provinceIndustrialCapacity(p),
+      );
   }
   s.observation = { units, provinces };
   s.lastStatsHour = w.hour;

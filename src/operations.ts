@@ -1,3 +1,4 @@
+import { damageProvinceIndustry } from './industrial-core';
 import {
   applyPersonnelDamage,
   recordCombatAttribution,
@@ -520,9 +521,7 @@ export function hourlyOperations(w: World): void {
         break;
       case 'strategic_bombing': {
         if (power > 0) targets.set(u.id, p.id);
-        // IC is a province value; the ordinary economy recalculates national IC.
-        const lost = Math.min(Math.max(0, p.ic), power * 0.05);
-        p.ic -= lost;
+        const lost = damageProvinceIndustry(p, power * 0.05);
         const n = w.nations[p.controller];
         if (n) n.unity = clamp(n.unity - lost * 0.1);
         break;

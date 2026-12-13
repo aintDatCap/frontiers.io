@@ -31,7 +31,7 @@ uv pip install --python .venv/bin/python Pillow
 
 ## Giocare
 
-Scegliere scenario e nazione, oppure personalizzare diplomazia, tecnologie e schieramenti con Custom Game. La simulazione parte in pausa. Selezionare province e unità sulla mappa, impartire ordini e regolare la velocità. Le schede consentono di gestire industria, ricerca, comando, operazioni, politica, diplomazia, intelligence, convogli, piani e statistiche. Salvataggi locali in IndexedDB con esportazione/importazione JSON. I salvataggi dipendono dalla mappa utilizzata: le vecchie campagne della griglia indipendente non sono compatibili con le nuove province. La mappa supporta trascinamento, WASD/frecce, zoom graduale verso il cursore, rilievi 3D e selezione delle province.
+Scegliere scenario e nazione, oppure personalizzare diplomazia, tecnologie e schieramenti con Custom Game. La simulazione parte in pausa. Selezionare province e unità sulla mappa, impartire ordini e regolare la velocità. Le schede consentono di gestire industria, ricerca, comando, operazioni, politica, diplomazia, intelligence, convogli, piani e statistiche. Salvataggi locali in IndexedDB con esportazione/importazione JSON. Il formato corrente è frontiers.io v4: le versioni 1–3 e Iron Atlas non sono supportate; i dati precedenti non vengono cancellati. Avviare una nuova campagna. La mappa supporta trascinamento, WASD/frecce, zoom graduale verso il cursore, rilievi 3D e selezione delle province.
 
 ## Architettura
 
@@ -43,6 +43,8 @@ Scegliere scenario e nazione, oppure personalizzare diplomazia, tecnologie e sch
 
 ## Stato della build
 
-Verifiche automatiche: 48 test TypeScript, 4 Python e un test browser end-to-end della mappa 3D (selezione, zoom, ordini, modalità, camera, antimeridiano e riavvio della campagna). Non è stato possibile verificare l'importazione contro una vera installazione del gioco: i file originali non sono stati trovati. I test sintetici non dimostrano parità con HOI3. Interfaccia in inglese, nessun supporto mod o multiplayer.
+Verifiche automatiche: 122 test TypeScript e 12 scenari browser end-to-end, inclusa la mappa 3D (selezione, zoom, ordini, modalità, camera, antimeridiano e riavvio della campagna). Non è stato possibile verificare l'importazione contro una vera installazione del gioco: i file originali non sono stati trovati. I test sintetici non dimostrano parità con HOI3. Interfaccia in inglese, nessun supporto mod o multiplayer.
 
 Per le differenze e i limiti vedere [PARITY.md](docs/PARITY.md).
+
+Revisione Foundations: [architettura](docs/ARCHITECTURE_OVERHAUL.md), [rimozione legacy](docs/LEGACY_REMOVAL.md), [UI/UX](docs/UI_UX_OVERHAUL.md).

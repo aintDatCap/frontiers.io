@@ -1,5 +1,5 @@
 import type { MapData } from './game';
-import type { Province, Resource, Terrain, Unit } from './types';
+import type { Province, MapProvince, Resource, Terrain, Unit } from './types';
 
 // Schema 1 from scripts/import-hoi3.py. The raster contains big-endian
 // 24-bit province IDs, not the original HOI3 definition colours.
@@ -240,7 +240,7 @@ export async function loadLocalMap(): Promise<
         .filter((id) => id > 0),
     );
     const overrides = terrainOverrides(data.terrainRules);
-    const provinces: Province[] = [];
+    const provinces: MapProvince[] = [];
     for (const [id, p] of raw) {
       const h = object(p.history);
       const c = Array.isArray(p.centroid) ? p.centroid : [];
@@ -332,7 +332,7 @@ export async function loadLocalMap(): Promise<
 
     const names: Record<string, string> = {},
       capitals: Record<string, number> = {};
-    const owned = new Map<string, Province[]>();
+    const owned = new Map<string, MapProvince[]>();
     for (const p of provinces)
       if (p.owner && p.terrain !== 'sea') {
         const list = owned.get(p.owner) ?? [];

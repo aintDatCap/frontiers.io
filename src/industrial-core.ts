@@ -102,8 +102,8 @@ const deposit = (developed: number, quality = 1) => ({
   quality,
 });
 // Existing geography is synthetic; regional shares are balance assumptions.
-function createSite(p: Province, capital: boolean): IndustrySite {
-  const base = positive(p.ic),
+function createSite(p: Province, capital: boolean, seed = 0): IndustrySite {
+  const base = positive(seed),
     r = p.resources,
     rare = positive(r.rares),
     tag = p.owner;
@@ -143,17 +143,17 @@ function createSite(p: Province, capital: boolean): IndustrySite {
     damage: 0,
   };
 }
-function hasSite(p: Province, capitals: Set<number>): boolean {
+function hasSite(p: Province, capitals: Set<number>, seed: number): boolean {
   return (
     p.terrain !== 'sea' &&
-    (p.ic > 0 ||
+    (seed > 0 ||
       p.port > 0 ||
       p.terrain === 'mountain' ||
       capitals.has(p.id) ||
       Object.entries(p.resources).some(([k, v]) => k !== 'manpower' && positive(v) > 0))
   );
 }
-export function initializeIndustry(w: World): void {
+export function initializeIndustry(w: World, seeds: ReadonlyMap<number, number> = new Map()): void {
   const capitals = new Set(Object.values(w.nations).map((n) => n.capital));
   const fresh = new Set<string>();
   for (const n of Object.values(w.nations)) {
@@ -177,7 +177,9 @@ export function initializeIndustry(w: World): void {
   }
   if (!fresh.size) return;
   for (const p of w.provinces) {
-    if (!p.industry && hasSite(p, capitals)) p.industry = createSite(p, capitals.has(p.id));
+    const seed = seeds.get(p.id) ?? 0;
+    if (!p.industry && hasSite(p, capitals, seed))
+      p.industry = createSite(p, capitals.has(p.id), seed);
     const n = w.nations[p.controller];
     if (!n || !fresh.has(n.tag)) continue;
     const state = industry(n);
@@ -193,7 +195,6 @@ export function initializeIndustry(w: World): void {
     const state = industry(n);
     state.skilled = state.workforce * (0.04 + Math.min(0.04, 0.005 * tech(n, 'education')));
     state.effective = { ...state.installed };
-    n.ic = total(state.effective);
     for (const k of STOCKS) {
       n.resources[k] = Math.min(state.storage, positive(n.resources[k]));
       state.reserve[k] = Math.min(state.storage * 0.2, n.resources[k] * 0.25);
@@ -325,19 +326,23 @@ const emptyPower = (): PowerPool => ({
   syntheticRubber: 0,
 });
 const physicalIC = (s: IndustrySite): number => total(s.installed) * (1 - s.damage);
-function syncDamage(p: Province, s: IndustrySite): void {
-  const ic = physicalIC(s);
-  // Existing bombing reduces Province.ic. It is now a derived physical metric.
-  if (p.ic + 1e-8 < ic && total(s.installed) > 0)
-    s.damage = clamp(1 - positive(p.ic) / total(s.installed));
-  p.ic = physicalIC(s);
+/** Current physical capacity, derived from the site's authoritative installed work and damage. */
+export const provinceIndustrialCapacity = (p: Province): number =>
+  p.industry ? physicalIC(p.industry) : 0;
+export function damageProvinceIndustry(p: Province, amount: number): number {
+  const site = p.industry;
+  if (!site || !Number.isFinite(amount) || amount <= 0) return 0;
+  const installed = total(site.installed);
+  if (installed <= 0) return 0;
+  const lost = Math.min(physicalIC(site), amount);
+  site.damage = clamp(site.damage + lost / installed);
+  return lost;
 }
 /** Reset ledgers, aggregate geography, then extract for every nation before trade. */
 export function beginIndustryDay(
   w: World,
   ctx: DailyIndustryContext = DEFAULT_CONTEXT,
 ): Map<string, PowerPool> {
-  initializeIndustry(w);
   const power = new Map<string, PowerPool>(),
     populations = new Map<string, number>(),
     downtime = new Map<string, Sectors>();
@@ -372,7 +377,6 @@ export function beginIndustryDay(
     );
     const site = p.industry;
     if (!site) continue;
-    syncDamage(p, site);
     const state = industry(n);
     for (const s of SECTORS) state.installed[s] += site.installed[s];
     state.storage += site.storage * (1 - site.damage) * clamp(ctx.occupation(p).industry);
@@ -450,7 +454,6 @@ export function beginIndustryDay(
       addResource(n, key, yieldAmount, 'extraction');
     }
   }
-  for (const n of Object.values(w.nations)) n.ic = total(industry(n).effective);
   return power;
 }
 export function runEnergyAndFuel(n: Nation, power: PowerPool, logisticDemand = 0): void {
@@ -583,4 +586,4 @@ export {
   cancelIndustryProject,
   runIndustryProjects,
 } from './industrial-projects';
-export { createSite, physicalIC };
+export { createSite };

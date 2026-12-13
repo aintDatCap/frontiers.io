@@ -127,20 +127,14 @@ export const trainingPersonnel = (n: Nation) =>
   n.production.reduce((sum, j) => sum + (j.reservedPersonnel ?? 0), 0);
 export const deployedPersonnel = (units: readonly Unit[]) =>
   units.reduce((sum, u) => sum + personnel(u), 0);
-export function initializeManpower(w: World, legacy = false): void {
+export function initializeManpower(w: World): void {
   seedPopulation(w);
   const groups = new Map<string, Unit[]>();
   for (const u of w.units) {
     const group = groups.get(u.tag) ?? [];
     group.push(u);
     groups.set(u.tag, group);
-    if (
-      !legacy &&
-      w.provinces.length > 1000 &&
-      w.scenario === '1936' &&
-      u.kind === 'land' &&
-      u.id % 3 === 0
-    ) {
+    if (w.provinces.length > 1000 && w.scenario === '1936' && u.kind === 'land' && u.id % 3 === 0) {
       u.reserve = true;
       setPersonnel(u, Math.round(establishment(u.brigades) * 0.6));
     }
@@ -152,9 +146,7 @@ export function initializeManpower(w: World, legacy = false): void {
       0,
       populationTotals(w, n).recruitable - deployedPersonnel(groups.get(n.tag) ?? []),
     );
-    n.resources.manpower = legacy
-      ? Math.min(available, Math.round(n.resources.manpower * 1000))
-      : Math.floor(available * 0.65);
+    n.resources.manpower = Math.floor(available * 0.65);
   }
 }
 export function reservePersonnel(n: Nation, job: ProductionJob, amount: number): boolean {

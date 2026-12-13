@@ -10,7 +10,7 @@ import { initializeEquipment } from './equipment';
 import { initializeResearch } from './research-system';
 import { dailySupply, hourlyMilitary } from './military';
 import { dailyPolitics, dailyAI, declareWar } from './diplomacy';
-import { dailyStrategy, ensureStrategy, initializeConvoyFleet } from './strategy';
+import { dailyStrategy, ensureStrategy } from './strategy';
 import { hourlyOperations, ensureOperations } from './operations';
 import { ensureCampaign, dailyCampaign } from './campaign';
 import { balanceFallback, applyScenarioHistory } from './history';
@@ -22,7 +22,7 @@ export interface MapRaster {
   ids: Int32Array | number[];
 }
 export interface MapData {
-  provinces: Province[];
+  provinces: import('./types').MapProvince[];
   names: Record<string, string>;
   capitals: Record<string, number>;
   raster?: MapRaster;
@@ -118,14 +118,15 @@ function stock(ic: number): Record<Resource, number> {
 export function newWorld(data: MapData, player: string, scenario = '1936'): World {
   const choices = availableScenarios(data),
     s = choices.find((x) => x.id === scenario) ?? choices[0];
-  const provinces = structuredClone(data.provinces),
+  const seeds = new Map(data.provinces.map((p) => [p.id, p.ic]));
+  const provinces = structuredClone(data.provinces).map(({ ic, ...p }) => p),
     nations: Record<string, Nation> = {},
     units: Unit[] = [];
   const provinceMap = new Map(provinces.map((p) => [p.id, p]));
   let id = 1;
   for (const [tag, capital] of Object.entries(data.capitals)) {
     const own = provinces.filter((p) => p.owner === tag),
-      ic = own.reduce((a, p) => a + p.ic, 0),
+      ic = own.reduce((a, p) => a + (seeds.get(p.id) ?? 0), 0),
       major = majors.includes(tag);
     const h = [...tag].reduce((a, c) => Math.imul(a, 31) + c.charCodeAt(0), 0) >>> 0;
     const color =
@@ -138,14 +139,12 @@ export function newWorld(data: MapData, player: string, scenario = '1936'): Worl
       capital,
       faction: faction[tag] ?? '',
       resources: stock(ic),
-      ic,
       leadership: Math.max(1, Math.sqrt(ic) * 1.5),
       unity: major ? 75 : 65,
       dissent: 0,
       neutrality: major ? 65 : 85,
       officers: 100,
       tech: { industry: 1, infantry: 1, agriculture: 1 },
-      research: [],
       production: [],
       laws: {
         economy: 'basic',
@@ -156,7 +155,7 @@ export function newWorld(data: MapData, player: string, scenario = '1936'): Worl
       },
       relations: {},
       spies: {},
-      budget: { consumer: 30, supply: 25, production: 35, reinforcement: 5, upgrade: 5 },
+      reinforcementBudget: 5,
       leadershipBudget: { research: 65, officers: 15, diplomacy: 10, espionage: 10 },
       ai: tag !== player,
     };
@@ -251,7 +250,7 @@ export function newWorld(data: MapData, player: string, scenario = '1936'): Worl
     mapSource: data.source ?? 'fallback',
   };
   for (const n of Object.values(nations)) n.ai = n.tag !== w.player;
-  balanceFallback(w);
+  balanceFallback(w, seeds);
   seedPopulation(w);
   applyScenarioHistory(w, s.year, s.month, s.day);
   if (s.year >= 1939 && (provinces.length <= 1000 || data.source === 'local-hoi3')) {
@@ -279,7 +278,7 @@ export function newWorld(data: MapData, player: string, scenario = '1936'): Worl
     }
   }
   initializeManpower(w);
-  initializeIndustry(w);
+  initializeIndustry(w, seeds);
   initializeEquipment(w);
   initializeResearch(w);
   note(w, s.name + ' — campaign opened');
@@ -338,26 +337,13 @@ function historicalEvents(w: World) {
       w.log.push(d + ' · ' + event);
 }
 export function save(w: World) {
-  return JSON.stringify({ format: 'frontiers.io', version: 3, world: w });
+  return JSON.stringify({ format: 'frontiers.io', version: 4, world: w });
 }
 export function load(s: string): World {
   const data = JSON.parse(s);
-  if (!['frontiers.io', 'iron-atlas'].includes(data?.format) || ![1, 2, 3].includes(data?.version))
-    throw Error('Unsupported save format');
-  const w = checkWorld(data.world, data.version >= 2, data.version >= 3);
-  if (data.version === 1) initializeManpower(w, true);
-  if (data.version < 3) {
-    initializeIndustry(w);
-    initializeEquipment(w);
-    initializeResearch(w);
-    const st = ensureStrategy(w);
-    for (const t of st.trades)
-      if (t.resource === 'energy') {
-        t.resource = 'coal';
-        t.amount /= 2;
-        t.price *= 2;
-      }
-    initializeConvoyFleet(w);
-  }
-  return w;
+  if (data?.format !== 'frontiers.io' || data?.version !== 4)
+    throw Error(
+      'Unsupported save format. Foundations requires a new campaign (version 4). Existing files are unchanged.',
+    );
+  return checkWorld(data.world);
 }

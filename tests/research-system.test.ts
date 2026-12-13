@@ -28,7 +28,6 @@ function nation(tag: string): Nation {
     color: 0,
     capital: 1,
     faction: '',
-    ic: 20,
     leadership: 30,
     resources: {
       coal: 1e5,
@@ -49,12 +48,11 @@ function nation(tag: string): Nation {
     neutrality: 0,
     officers: 0,
     tech: { industry: 1, air: 2, education: 5 },
-    research: [],
     production: [],
     laws: {},
     relations: {},
     spies: {},
-    budget: { consumer: 1, supply: 1, production: 1, reinforcement: 1, upgrade: 1 },
+    reinforcementBudget: 1,
     leadershipBudget: { research: 1, officers: 0, diplomacy: 0, espionage: 0 },
     ai: false,
   };
@@ -86,7 +84,6 @@ function fixture() {
       x: id,
       y: 0,
       neighbors: [1 - id],
-      ic: 0,
       vp: 0,
       infrastructure: 100,
       port: 0,
@@ -335,7 +332,5 @@ test('experience comes from paid tests, completed production/repair and observed
   delete old.fieldBaseline;
   for (const o of old.organizations!) delete o.experience;
   for (const p of old.projects!) delete p.publicInstitute;
-  assert.ok(validateResearch(legacy));
-  assert.equal(researchState(legacy).publicInstitutes.length, 3);
-  assert.equal(researchState(legacy).recoveredBaseline[aircraft.id], 2);
+  assert.equal(validateResearch(legacy), false);
 });

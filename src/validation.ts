@@ -25,12 +25,11 @@ const terrain = new Set([
   'sea',
 ]);
 const resourceKeys = ['energy', 'metal', 'rares', 'oil', 'fuel', 'supplies', 'money', 'manpower'];
-const budgetKeys = ['consumer', 'supply', 'production', 'reinforcement', 'upgrade'];
 const leadershipKeys = ['research', 'officers', 'diplomacy', 'espionage'];
 const fail = (s: string): never => {
   throw new Error('Invalid save: ' + s);
 };
-export function mapIdentity(data: Pick<MapData, 'provinces'>): string {
+export function mapIdentity(data: { provinces: readonly Province[] }): string {
   let h = 2166136261;
   const add = (x: number) => {
     h = Math.imul(h ^ x, 16777619) >>> 0;
@@ -107,7 +106,7 @@ function validManpower(x: unknown): boolean {
   if (!obj(x.losses) || !int(x.losses.wounded)) return false;
   return x.recovered + x.recovering.reduce((sum, r) => sum + r.count, 0) <= x.losses.wounded;
 }
-export function checkWorld(x: unknown, personnelVersion = false, industrialVersion = false): World {
+export function checkWorld(x: unknown): World {
   if (
     !obj(x) ||
     !int(x.hour) ||
@@ -139,13 +138,13 @@ export function checkWorld(x: unknown, personnelVersion = false, industrialVersi
       !/^[A-Z0-9]{2,12}$/.test(tag) ||
       !obj(n) ||
       n.tag !== tag ||
+      ['ic', 'budget', 'research'].some((k) => Object.hasOwn(n, k)) ||
       !str(n.name) ||
       !num(n.color, 0, 0xffffff) ||
       !int(n.capital) ||
       !str(n.faction) ||
       !numericRecord(n.resources) ||
       !resourceKeys.every((k) => Object.hasOwn(n.resources, k)) ||
-      !num(n.ic) ||
       !num(n.leadership) ||
       !num(n.unity, 0, 100) ||
       !num(n.dissent, 0, 100) ||
@@ -156,27 +155,21 @@ export function checkWorld(x: unknown, personnelVersion = false, industrialVersi
       !numericRecord(n.spies, 0, 100) ||
       !obj(n.laws) ||
       !Object.values(n.laws).every((v) => str(v)) ||
-      !numericRecord(n.budget, 0, 100) ||
-      !budgetKeys.every((k) => Object.hasOwn(n.budget, k)) ||
+      !num(n.reinforcementBudget, 0, 100) ||
       !numericRecord(n.leadershipBudget, 0, 100) ||
       !leadershipKeys.every((k) => Object.hasOwn(n.leadershipBudget, k)) ||
       typeof n.ai !== 'boolean' ||
-      !Array.isArray(n.research) ||
       !Array.isArray(n.production)
     )
       return fail('nation ' + tag);
-    if (personnelVersion && (!int(n.resources.manpower) || !validManpower(n.manpower)))
-      return fail('manpower ' + tag);
+    if (!int(n.resources.manpower) || !validManpower(n.manpower)) return fail('manpower ' + tag);
     if (
-      industrialVersion &&
-      (new Set(n.production.map((j) => j.id)).size !== n.production.length ||
-        !validIndustry(n) ||
-        !n.researchSystem ||
-        !validateResearch(n))
+      new Set(n.production.map((j) => j.id)).size !== n.production.length ||
+      !validIndustry(n) ||
+      !n.researchSystem ||
+      !validateResearch(n)
     )
       return fail('industry ' + tag);
-    for (const j of n.research)
-      if (!obj(j) || !str(j.id) || !num(j.progress)) return fail('research job');
     for (const j of n.production)
       if (
         !obj(j) ||
@@ -189,8 +182,7 @@ export function checkWorld(x: unknown, personnelVersion = false, industrialVersi
         (j.reserve !== undefined &&
           (typeof j.reserve !== 'boolean' ||
             (j.reserve && BUILD_ITEMS.find((b) => b.id === j.item)?.kind !== 'land'))) ||
-        (personnelVersion &&
-          j.reservedPersonnel !== undefined &&
+        (j.reservedPersonnel !== undefined &&
           (!int(j.reservedPersonnel) ||
             j.reservedPersonnel !==
               (BUILD_ITEMS.find((b) => b.id === j.item)
@@ -205,6 +197,7 @@ export function checkWorld(x: unknown, personnelVersion = false, industrialVersi
   for (const p of w.provinces) {
     if (
       !obj(p) ||
+      Object.hasOwn(p, 'ic') ||
       !int(p.id) ||
       ids.has(p.id) ||
       !str(p.name) ||
@@ -215,7 +208,6 @@ export function checkWorld(x: unknown, personnelVersion = false, industrialVersi
       !num(p.y, -90, 90) ||
       !Array.isArray(p.neighbors) ||
       !p.neighbors.every((v) => int(v)) ||
-      !num(p.ic) ||
       !num(p.vp) ||
       !num(p.infrastructure, 0, 100) ||
       !num(p.port) ||
@@ -223,16 +215,12 @@ export function checkWorld(x: unknown, personnelVersion = false, industrialVersi
       !num(p.fort) ||
       !numericRecord(p.resources) ||
       !num(p.supply, 0, 100) ||
-      (personnelVersion &&
-        (!int(p.population) || !str(p.coreTag, 12) || (p.terrain === 'sea' && p.population !== 0)))
+      !int(p.population) ||
+      !str(p.coreTag, 12) ||
+      (p.terrain === 'sea' && p.population !== 0)
     )
       return fail('province ' + String(p?.id));
-    if (
-      industrialVersion &&
-      ((p.ic > 0 && p.terrain !== 'sea' && !p.industry) ||
-        (p.industry !== undefined && !validSite(p.industry)))
-    )
-      return fail('industrial site ' + p.id);
+    if (p.industry !== undefined && !validSite(p.industry)) return fail('industrial site ' + p.id);
     ids.add(p.id);
   }
   for (const p of w.provinces)
@@ -241,9 +229,8 @@ export function checkWorld(x: unknown, personnelVersion = false, industrialVersi
     if (
       !ids.has(n.capital) ||
       n.production.some((j) => !ids.has(j.province)) ||
-      (industrialVersion &&
-        (n.industry!.projects.some((j) => !ids.has(j.province)) ||
-          Object.keys(n.industry!.docks).some((id) => !ids.has(Number(id)))))
+      n.industry!.projects.some((j) => !ids.has(j.province)) ||
+      Object.keys(n.industry!.docks).some((id) => !ids.has(Number(id)))
     )
       return fail('invalid capital or build site');
   for (const u of w.units) {
@@ -270,7 +257,7 @@ export function checkWorld(x: unknown, personnelVersion = false, industrialVersi
       !num(u.experience, 0, 100)
     )
       return fail('formation ' + String(u?.id));
-    if (industrialVersion && !validFormationGear(u.equipment, w.nations[u.tag], u.brigades))
+    if (!validFormationGear(u.equipment, w.nations[u.tag], u.brigades))
       return fail('formation equipment ' + u.id);
     units.add(u.id);
   }
@@ -278,7 +265,7 @@ export function checkWorld(x: unknown, personnelVersion = false, industrialVersi
     const [a, b, ...rest] = k.split(':');
     if (rest.length || a >= b || !tags.has(a) || !tags.has(b)) return fail('war key');
   }
-  if (industrialVersion && !validTradeState(w, tags, ids)) return fail('trade or convoy state');
+  if (!validTradeState(w, tags, ids)) return fail('trade or convoy state');
   if (new Set(w.wars).size !== w.wars.length) return fail('duplicate war');
   if (w.units.some((u) => u.id >= w.nextUnitId)) return fail('formation counter');
   return w;
@@ -337,6 +324,7 @@ function validIndustry(n: Nation): boolean {
     !validSectors(x.used) ||
     !obj(x.flows) ||
     !obj(x.models) ||
+    !Object.keys(EQUIPMENT_CATALOG).every((id) => Object.hasOwn(x.models, id)) ||
     !obj(x.reserve) ||
     !obj(x.scarcity) ||
     !int(x.nextId, 1) ||
@@ -527,20 +515,29 @@ function validIndustry(n: Nation): boolean {
 
 function validTradeState(w: World, tags: Set<string>, ids: Set<number>): boolean {
   const x = (w as World & { strategy?: unknown }).strategy;
-  if (!obj(x) || !Array.isArray(x.trades) || !Array.isArray(x.convoys)) return false;
+  if (
+    !obj(x) ||
+    !Array.isArray(x.trades) ||
+    !Array.isArray(x.convoys) ||
+    !numericRecord(x.diplomaticPoints) ||
+    !obj(x.mobilized) ||
+    !Object.values(x.mobilized).every((v) => typeof v === 'boolean') ||
+    !obj(x.weather) ||
+    !Object.values(x.weather).every((v) =>
+      ['clear', 'rain', 'snow', 'storm'].includes(String(v)),
+    ) ||
+    !Array.isArray(x.intelligence) ||
+    !obj(x.leaders) ||
+    !int(x.lastDay, -1)
+  )
+    return false;
   const fleet = (d: Record<string, unknown>) =>
     (d.fleet === undefined || int(d.fleet)) &&
     (d.hullLossCarry === undefined || num(d.hullLossCarry, 0, 1)) &&
     (d.hullsLost === undefined || int(d.hullsLost));
   const route = (r: unknown) => Array.isArray(r) && r.every((i) => int(i) && ids.has(i));
-  if (
-    x.convoyFleetInitialized !== undefined &&
-    (!obj(x.convoyFleetInitialized) ||
-      !Object.entries(x.convoyFleetInitialized).every(
-        ([tag, v]) => tags.has(tag) && typeof v === 'boolean',
-      ))
-  )
-    return false;
+  const initialized = x.convoyFleetInitialized;
+  if (!obj(initialized) || ![...tags].every((tag) => initialized[tag] === true)) return false;
   return (
     x.trades.every(
       (t) =>

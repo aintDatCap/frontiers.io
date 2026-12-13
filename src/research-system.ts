@@ -119,6 +119,7 @@ const sectorFor = (id: string): Sector | null => {
     return 'civilian';
   return null;
 };
+export const industrialResearchAvailable = (id: string) => sectorFor(id) !== null;
 export const EXPERIENCE_KINDS = [
   'production',
   'testing',
@@ -161,7 +162,7 @@ export interface Organization {
   ownership: 'private' | 'state';
   practical: number;
   funding: number;
-  experience?: Record<'production' | 'testing' | 'repair' | 'field' | 'operational', number>;
+  experience: Record<'production' | 'testing' | 'repair' | 'field' | 'operational', number>;
 }
 interface ProjectBase {
   id: number;
@@ -300,6 +301,7 @@ export function researchState(n: Nation): ResearchState {
       name: n.tag + ' ' + sector + ' institute',
       ownership: 'private',
       practical: 0,
+      experience: emptyExperience(),
       funding: 1,
     })),
     publicInstitutes: defaultInstitutes(n),
@@ -314,25 +316,10 @@ export function researchState(n: Nation): ResearchState {
     spent: 0,
     lastDay: -1,
   });
-  s.publicInstitutes ??= defaultInstitutes(n);
-  s.programs ??= [];
-  s.activity ??= {};
-  s.recoveredBaseline ??= { ...n.industry?.recovered };
-  s.fieldBaseline ??= fieldTotals(n);
-  for (const o of s.organizations)
-    o.experience ??= { ...emptyExperience(), production: o.practical };
-  for (const p of s.projects)
-    if (p.channel === 'public' && !p.publicInstitute)
-      p.publicInstitute = s.publicInstitutes.find((i) => i.disciplines.includes(domain(p)))?.id;
   return s;
 }
 export function initializeResearch(w: World): void {
-  for (const n of Object.values(w.nations)) {
-    const s = researchState(n);
-    for (const job of [...n.research])
-      if (!s.projects.some((p) => p.kind === 'technology' && p.technology === job.id))
-        startTechnology(n, job.id, 'public', job.progress);
-  }
+  for (const n of Object.values(w.nations)) researchState(n);
 }
 export function setResearchFunding(
   w: World,
@@ -468,7 +455,7 @@ function base(s: ResearchState, channel: ResearchChannel, org: Sector | null): P
     bottleneck: '',
   };
 }
-function startTechnology(n: Nation, id: string, channel: ResearchChannel, migrated = 0): boolean {
+function startTechnology(n: Nation, id: string, channel: ResearchChannel): boolean {
   const t = tech(id),
     s = researchState(n);
   if (
@@ -485,15 +472,9 @@ function startTechnology(n: Nation, id: string, channel: ResearchChannel, migrat
     technology: id,
     target: (n.tech[id] ?? 0) + 1,
   };
-  // Legacy progress was measured in research days. Convert it to theory credit;
-  // never infer that a physical prototype was paid for by a legacy save.
-  const duration = t.days * (1 + 0.15 * (p.target - 1));
-  p.progress = bound(migrated / duration) * phaseRequirements(p).work * 0.99;
   if (channel === 'public')
     p.publicInstitute = s.publicInstitutes.find((i) => i.disciplines.includes(domain(p)))?.id;
   s.projects.push(p);
-  if (channel === 'public' && !n.research.some((j) => j.id === id))
-    n.research.push({ id, progress: migrated });
   return true;
 }
 export function queueScientificProject(w: World, tag: string, id: string): boolean {
@@ -546,7 +527,6 @@ export function cancelResearchProject(w: World, tag: string, id: number): boolea
   s.projects = s.projects.filter((item) => item.id !== id);
   const program = s.programs.find((x) => x.projectId === id && x.status === 'active');
   if (program) program.status = 'cancelled';
-  if (p.kind === 'technology') n.research = n.research.filter((j) => j.id !== p.technology);
   return true;
 }
 function designValid(o: DesignOptions): boolean {
@@ -723,7 +703,6 @@ function finishPhase(w: World, n: Nation, s: ResearchState, p: ResearchProject):
   }
   if (p.kind === 'technology') {
     n.tech[p.technology] = Math.max(n.tech[p.technology] ?? 0, p.target);
-    n.research = n.research.filter((job) => job.id !== p.technology);
     note(w, n.tag + ': completed ' + p.technology);
   } else if (p.kind === 'design') {
     if (s.offers.length >= 100)
@@ -791,10 +770,6 @@ export function dailyResearch(w: World, n: Nation): void {
     day = Math.floor(w.hour / 24);
   if (s.lastDay === day) return;
   s.lastDay = day;
-  for (const job of n.research) {
-    if (!s.projects.some((p) => p.kind === 'technology' && p.technology === job.id))
-      startTechnology(n, job.id, 'public', job.progress);
-  }
   autoResearch(n, s);
   // One researcher pool shared by both channels; no legacy research points minted.
   const education = bound(n.tech.education ?? 0, 20);
@@ -988,16 +963,6 @@ export function dailyResearch(w: World, n: Nation): void {
   }
   s.recoveredBaseline = repair;
   s.fieldBaseline = field;
-  for (const p of s.projects)
-    if (p.kind === 'technology' && p.channel === 'public') {
-      const duration = (tech(p.technology)?.days ?? 100) * (1 + 0.15 * (p.target - 1));
-      const progress =
-        (duration * (PHASES.indexOf(p.phase) + p.progress / phaseRequirements(p).work)) /
-        (PHASES.indexOf(finalPhase(p)) + 1);
-      const old = n.research.find((j) => j.id === p.technology);
-      if (old) old.progress = progress;
-      else n.research.push({ id: p.technology, progress });
-    }
   // An autonomous design is initiated only on a stable cadence, not every tick.
   if (day % 30 === 0 && s.industrialFunding > 0 && s.offers.length < 20) {
     const candidates = Object.values(i.models).filter(
@@ -1141,7 +1106,7 @@ export function procureResearchEquipment(
 }
 export function validateResearch(n: Nation): boolean {
   const s = n.researchSystem;
-  if (s === undefined) return true;
+  if (!s) return false;
   try {
     if (
       !s ||
@@ -1165,8 +1130,7 @@ export function validateResearch(n: Nation): boolean {
           typeof o.name === 'string' &&
           ['private', 'state'].includes(o.ownership) &&
           finite(o.practical, 20) &&
-          (o.experience === undefined ||
-            EXPERIENCE_KINDS.every((k) => finite(o.experience?.[k], 20))) &&
+          EXPERIENCE_KINDS.every((k) => finite(o.experience?.[k], 20)) &&
           finite(o.funding, 1),
       ) ||
       !Array.isArray(s.projects) ||
@@ -1179,71 +1143,65 @@ export function validateResearch(n: Nation): boolean {
     )
       return false;
     if (
-      s.publicInstitutes !== undefined &&
-      (!Array.isArray(s.publicInstitutes) ||
-        s.publicInstitutes.length !== 3 ||
-        new Set(s.publicInstitutes.map((i) => i.id)).size !== 3 ||
-        !s.publicInstitutes.every(
-          (i) =>
-            typeof i.id === 'string' &&
-            typeof i.name === 'string' &&
-            ['university', 'scientific_institute', 'military_academy'].includes(i.kind) &&
-            Array.isArray(i.disciplines) &&
-            i.disciplines.length > 0 &&
-            i.disciplines.every((d) => DISCIPLINES.includes(d)) &&
-            finite(i.funding, 1),
-        ) ||
-        !DISCIPLINES.every((d) => s.publicInstitutes.some((i) => i.disciplines.includes(d))))
+      !Array.isArray(s.publicInstitutes) ||
+      s.publicInstitutes.length !== 3 ||
+      new Set(s.publicInstitutes.map((i) => i.id)).size !== 3 ||
+      !s.publicInstitutes.every(
+        (i) =>
+          typeof i.id === 'string' &&
+          typeof i.name === 'string' &&
+          ['university', 'scientific_institute', 'military_academy'].includes(i.kind) &&
+          Array.isArray(i.disciplines) &&
+          i.disciplines.length > 0 &&
+          i.disciplines.every((d) => DISCIPLINES.includes(d)) &&
+          finite(i.funding, 1),
+      ) ||
+      !DISCIPLINES.every((d) => s.publicInstitutes.some((i) => i.disciplines.includes(d)))
     )
       return false;
     for (const baseline of [s.recoveredBaseline, s.fieldBaseline])
       if (
-        baseline !== undefined &&
-        (!baseline ||
-          Array.isArray(baseline) ||
-          typeof baseline !== 'object' ||
-          !Object.values(baseline).every((x) => finite(x)))
+        !baseline ||
+        Array.isArray(baseline) ||
+        typeof baseline !== 'object' ||
+        !Object.values(baseline).every((x) => finite(x))
       )
         return false;
     if (
-      s.activity !== undefined &&
-      (!s.activity ||
-        Array.isArray(s.activity) ||
-        typeof s.activity !== 'object' ||
-        !Object.entries(s.activity).every(
-          ([id, a]) =>
-            /^\d+$/.test(id) &&
-            Number.isSafeInteger(a.province) &&
-            finite(a.progress) &&
-            (a.mission === undefined
-              ? a.remaining === undefined
-              : typeof a.mission === 'string' && finite(a.remaining)),
-        ))
+      !s.activity ||
+      Array.isArray(s.activity) ||
+      typeof s.activity !== 'object' ||
+      !Object.entries(s.activity).every(
+        ([id, a]) =>
+          /^\d+$/.test(id) &&
+          Number.isSafeInteger(a.province) &&
+          finite(a.progress) &&
+          (a.mission === undefined
+            ? a.remaining === undefined
+            : typeof a.mission === 'string' && finite(a.remaining)),
+      )
     )
       return false;
     if (
-      s.programs !== undefined &&
-      (!Array.isArray(s.programs) ||
-        s.programs.length > 100 ||
-        new Set(s.programs.map((p) => p.projectId)).size !== s.programs.length ||
-        !s.programs.every(
-          (p) =>
-            Number.isSafeInteger(p.projectId) &&
-            p.projectId > 0 &&
-            p.projectId < s.nextId &&
-            !!tech(p.technology) &&
-            !!s.publicInstitutes &&
-            validParticipants(s, discipline(p.technology), p.participants) &&
-            ['active', 'completed', 'cancelled'].includes(p.status) &&
-            (p.status === 'active'
-              ? s.projects.some(
-                  (x) =>
-                    x.id === p.projectId &&
-                    x.kind === 'technology' &&
-                    x.technology === p.technology,
-                )
-              : !s.projects.some((x) => x.id === p.projectId)),
-        ))
+      !Array.isArray(s.programs) ||
+      s.programs.length > 100 ||
+      new Set(s.programs.map((p) => p.projectId)).size !== s.programs.length ||
+      !s.programs.every(
+        (p) =>
+          Number.isSafeInteger(p.projectId) &&
+          p.projectId > 0 &&
+          p.projectId < s.nextId &&
+          !!tech(p.technology) &&
+          !!s.publicInstitutes &&
+          validParticipants(s, discipline(p.technology), p.participants) &&
+          ['active', 'completed', 'cancelled'].includes(p.status) &&
+          (p.status === 'active'
+            ? s.projects.some(
+                (x) =>
+                  x.id === p.projectId && x.kind === 'technology' && x.technology === p.technology,
+              )
+            : !s.projects.some((x) => x.id === p.projectId)),
+      )
     )
       return false;
     const modelValid = (m: EquipmentModel) =>
@@ -1274,11 +1232,11 @@ export function validateResearch(n: Nation): boolean {
         !PHASES.includes(p.phase) ||
         (p.organization !== null && !SECTORS.includes(p.organization)) ||
         (p.channel === 'public' && p.organization !== null) ||
-        (p.publicInstitute !== undefined &&
-          (p.channel !== 'public' ||
-            !s.publicInstitutes?.some(
+        (p.channel === 'public'
+          ? !s.publicInstitutes.some(
               (i) => i.id === p.publicInstitute && i.disciplines.includes(domain(p)),
-            ))) ||
+            )
+          : p.publicInstitute !== undefined) ||
         !finite(p.priority, 10) ||
         !finite(p.funding, 1) ||
         typeof p.paused !== 'boolean' ||

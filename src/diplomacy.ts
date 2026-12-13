@@ -1,7 +1,7 @@
-import { applyPersonnelDamage, cancelProduction, targetPersonnel, personnel } from './manpower';
+import { cancelResearchProject } from './research-system';
+import { applyPersonnelDamage, cancelProduction } from './manpower';
 import { leadershipShare } from './types';
 import type { World, Nation, Province, Unit } from './types';
-import { queueProduction, queueResearch, TECHS, BUILD_ITEMS, buildPersonnel } from './economy';
 import { dailyIndustrialAI } from './industrial-ai';
 
 const key = (a: string, b: string) => [a, b].sort().join(':');
@@ -188,7 +188,8 @@ export function dailyPolitics(w: World) {
     n.faction = '';
     for (const j of [...n.production]) cancelProduction(n, j.id);
     n.resources.manpower = 0;
-    n.research = [];
+    for (const project of [...(n.researchSystem?.projects ?? [])])
+      cancelResearchProject(w, n.tag, project.id);
     w.log.push(n.tag + ' surrendered to ' + victor);
   }
 }
@@ -256,25 +257,6 @@ export function dailyAI(w: World) {
     const lands = home.get(n.tag) ?? [];
     if (n.industry) dailyIndustrialAI(w, n, lands, formations.get(n.tag) ?? [], foes.size > 0);
     if (!n.ai || n.tag === w.player) continue;
-    const capital = lands.find((p) => p.id === n.capital) ?? lands[0];
-    // Modern economies manage research and equipment through their own actions.
-    if (!n.industry && n.research.length === 0) {
-      for (const tech of TECHS) if (queueResearch(w, n.tag, tech.id)) break;
-    }
-    if (!n.industry && n.production.length === 0 && capital) {
-      const shortage = (formations.get(n.tag) ?? []).reduce(
-        (s, u) => s + Math.max(0, targetPersonnel(n, u) - personnel(u)),
-        0,
-      );
-      for (const item of BUILD_ITEMS) {
-        const reserve = item.kind === 'land' && n.laws.mobilization !== 'mobilized';
-        if (
-          buildPersonnel(item, reserve) <= Math.max(0, n.resources.manpower - shortage) &&
-          queueProduction(w, n.tag, item.id, capital.id, reserve)
-        )
-          break;
-      }
-    }
     const units = idle.get(n.tag) ?? [];
     if (units.length && foes.size) {
       const { next, distance } = frontierRoutes(

@@ -1,3 +1,4 @@
+import { provinceIndustrialCapacity } from '../src/industrial-core';
 import { decodeMapData } from '../src/map-raster';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -30,7 +31,7 @@ test('historical presets and full-world save integrity', () => {
     const w = newWorld(data, 'GER', s.id);
     checkMap(w, data);
     assert.ok(w.units.every((u) => w.provinces[u.province]?.id === u.province));
-    assert.ok(w.nations.GER.ic > 0);
+    assert.ok(Object.values(w.nations.GER.industry!.effective).some((v) => v > 0));
     if (s.year >= 1941) assert.ok(atWar(w, 'GER', 'SOV'));
     if (s.year === 1936) assert.equal(w.wars.length, 0);
     assert.equal(load(save(w)).hour, w.hour);
@@ -42,6 +43,14 @@ test('full-world tick and malformed save rejection', () => {
   const raw = save(w);
   assert.deepEqual(load(raw), w);
   const invalid = JSON.parse(raw);
+  for (const field of ['weather', 'mobilized', 'convoyFleetInitialized']) {
+    const broken = JSON.parse(raw);
+    delete broken.world.strategy[field];
+    assert.throws(() => load(JSON.stringify(broken)), /Invalid save/);
+  }
+  invalid.world.nations.GER.ic = 10;
+  assert.throws(() => load(JSON.stringify(invalid)), /Invalid save/);
+  delete invalid.world.nations.GER.ic;
   invalid.world.provinces[0].neighbors.push(99999999);
   assert.throws(() => load(JSON.stringify(invalid)), /Invalid save/);
   invalid.world.provinces[0].neighbors.pop();
@@ -53,11 +62,11 @@ test('industrial decision queues a real investment, pays for work and cannot be 
     n = w.nations.GER,
     i = n.industry!;
   const p = w.provinces.find((p) => p.id === n.capital)!;
-  const old = p.ic,
+  const old = provinceIndustrialCapacity(p),
     before = n.resources.money,
     metal = n.resources.metal;
   assert.equal(takeDecision(w, 'GER', 'industrial-program'), true);
-  assert.equal(p.ic, old);
+  assert.equal(provinceIndustrialCapacity(p), old);
   assert.equal(n.resources.money, before);
   assert.equal(n.resources.metal, metal);
   assert.equal(takeDecision(w, 'GER', 'industrial-program'), false);
@@ -67,11 +76,11 @@ test('industrial decision queues a real investment, pays for work and cannot be 
   runIndustryProjects(w, n, sites);
   assert.ok(j.progress > 0 && j.progress < j.work);
   assert.ok(n.resources.money < before && n.resources.metal < metal);
-  assert.equal(p.ic, old);
+  assert.equal(provinceIndustrialCapacity(p), old);
   j.progress = j.work - 0.01;
   runIndustryProjects(w, n, sites);
   assert.equal(i.projects.length, 0);
-  assert.ok(Math.abs(p.ic - old - 1) < 1e-8);
+  assert.ok(Math.abs(provinceIndustrialCapacity(p) - old - 1) < 1e-8);
 });
 test('nonaggression and military access are enforced by diplomatic actions and movement', () => {
   const w = newWorld(data, 'GER');

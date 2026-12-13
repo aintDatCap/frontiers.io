@@ -571,9 +571,8 @@ export function reconcileUnitEquipment(n: Nation, u: Unit): void {
   fill(n, u.equipment, needed);
 }
 export function equipmentReadiness(u: Unit, n?: Nation): number {
-  if (!u.equipment) return 1; // legacy standalone worlds before migration
   const requirements = equipmentRequirements(u.brigades),
-    held = heldByFamily(u.equipment, n);
+    held = heldByFamily(u.equipment ?? {}, n);
   const families = Object.keys(requirements);
   // Weight families equally so hundreds of rifles cannot mask missing armor/aircraft.
   return families.length
@@ -611,10 +610,9 @@ type RepairState = IndustryState & {
 };
 /** Readiness for one required family, e.g. armor or anti-tank weapons. */
 export function equipmentFamilyReadiness(u: Unit, family: string, n?: Nation): number {
-  if (!u.equipment) return 1;
   const required = equipmentRequirements(u.brigades)[family];
   if (!required) return 1;
-  return clamp((heldByFamily(u.equipment, n)[family] ?? 0) / required);
+  return clamp((heldByFamily(u.equipment ?? {}, n)[family] ?? 0) / required);
 }
 export function applyEquipmentDamage(
   w: World,

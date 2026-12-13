@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newWorld, tick, save, load } from '../src/game.ts';
-import { dailyEconomy, queueProduction, queueResearch } from '../src/economy.ts';
+import { dailyEconomy, queueProduction } from '../src/economy.ts';
+import { queueScientificProject } from '../src/research-system.ts';
 import { INPUTS, allocateWork } from '../src/industrial-core';
 import { phaseRequirements } from '../src/research-system';
 import { issueOrder, hourlyMilitary, dailySupply } from '../src/military.ts';
@@ -175,9 +176,9 @@ test('production and research validate requests and complete jobs', () => {
   assert.equal(queueProduction(w, 'GER', 'infantry', 5), false);
   assert.equal(queueProduction(w, 'GER', 'destroyer', 1), false);
   assert.ok(queueProduction(w, 'GER', 'infantry', 0));
-  assert.ok(queueResearch(w, 'GER', 'armor'));
-  assert.equal(queueResearch(w, 'GER', 'armor'), false);
-  assert.equal(queueResearch(w, 'GER', 'missing'), false);
+  assert.ok(queueScientificProject(w, 'GER', 'armor'));
+  assert.equal(queueScientificProject(w, 'GER', 'armor'), false);
+  assert.equal(queueScientificProject(w, 'GER', 'missing'), false);
   // Training cannot deploy a formation until its real equipment is available.
   n.production[0].progress = n.production[0].days;
   n.industry!.inventory = {};
@@ -196,7 +197,9 @@ test('production and research validate requests and complete jobs', () => {
   w.hour += 24;
   dailyEconomy(w);
   assert.equal(n.production.length, 0);
-  assert.equal(n.research.length, 0);
+  assert.ok(
+    !n.researchSystem!.projects.some((p) => p.kind === 'technology' && p.technology === 'armor'),
+  );
   assert.equal(n.tech.armor, 1);
   assert.deepEqual(w.units.at(-1)!.equipment, { rifle_1936: 7200, support_1936: 240 });
   assert.equal(n.industry!.inventory.rifle_1936 ?? 0, 0);

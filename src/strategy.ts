@@ -94,7 +94,7 @@ type FleetAssignment = TradeDeal | Convoy;
 const fleetOwner = (c: FleetAssignment) => ('tag' in c ? c.tag : c.from);
 const hulls = (count: number | undefined) => Math.floor(positive(count));
 
-/** One-time finite starting/migration stock; explicit inventory is authoritative. */
+/** One-time finite starting stock; explicit inventory is authoritative. */
 export function initializeConvoyFleet(w: World): void {
   const s = ensureStrategy(w);
   const initialized = (s.convoyFleetInitialized ??= {});
@@ -108,11 +108,7 @@ export function initializeConvoyFleet(w: World): void {
     const i = n.industry;
     if (!i) continue;
     const base = Math.ceil(ports.get(n.tag) ?? 0);
-    const legacy =
-      s.convoys.filter((c) => c.tag === n.tag).length +
-      s.trades.filter((t) => t.from === n.tag && t.mode !== 'land').length;
-    if (i.inventory[CONVOY_MODEL] === undefined)
-      i.inventory[CONVOY_MODEL] = base + Math.min(base, legacy);
+    if (i.inventory[CONVOY_MODEL] === undefined) i.inventory[CONVOY_MODEL] = base;
     initialized[n.tag] = true;
   }
 }
@@ -892,10 +888,8 @@ export function dailyStrategy(w: World): void {
       points(s, n.tag) + Math.max(0, n.leadership * leadershipShare(n, 'diplomacy')),
     );
   }
-  // Legacy worlds without an industry ledger still support direct strategy ticks.
-  // Modern worlds settle in dailyEconomy, after extraction, never again here.
-  if (!Object.values(w.nations).some((n) => n.industry)) settleIndustryTrade(w);
-  else dailyTradeAI(w);
+  // Trade settlement belongs to dailyEconomy, after extraction.
+  dailyTradeAI(w);
   initializeConvoyFleet(w);
   if (s.convoys.length) {
     const ctx = routeContext(w);

@@ -20,7 +20,8 @@ test('industry accounts, production lines, science and contract controls persist
   await coal.getByRole('button', { name: 'Set reserve' }).click();
   await expect(coal.locator('#reserve-coal')).toHaveValue('12');
 
-  await page.locator('#nav [data-value=industry]').click();
+  await page.locator('#nav [data-value=resources]').click();
+  await page.locator('#screen-nav [data-value=industry]').click();
   await expect(right).toContainText('Industrial capacity · work/day');
   await expect(right).toContainText('Civilian economy');
   await expect(right).toContainText('Construction and investment');
@@ -45,22 +46,27 @@ test('industry accounts, production lines, science and contract controls persist
   await expect(added).toContainText('Retool');
   await expect(added.locator('#line-switch-' + id)).toHaveValue('support_1936');
 
-  await page.locator('#nav [data-value=logistics]').click();
+  await page.locator('#nav [data-value=army]').click();
+  await page.locator('#screen-nav [data-value=logistics]').click();
   await expect(right).toContainText('Equipment inventory · items');
   await page.locator('#nav [data-value=army]').click();
   await right.locator('[data-action=locateUnit]').first().click();
   await expect(right).toContainText('Equipment readiness');
 
   await page.locator('#nav [data-value=technology]').click();
+  await page.locator('#screen-nav [data-value=researchPolicy]').click();
   await expect(right).toContainText('Science and industrial R&D');
   await expect(right).toContainText('Organizations');
   await right.locator('#research-public-funding').fill('0.75');
   await right.getByRole('button', { name: 'Apply funding' }).click();
   await expect(right.locator('#research-public-funding')).toHaveValue('0.75');
   await right.locator('[data-action=researchSystemScience][data-value=physics]').click();
+  await page.locator('#screen-nav [data-value=researchProjects]').click();
   await expect(right.locator('[data-research-id]').filter({ hasText: 'physics' })).toHaveCount(1);
+  await page.locator('#screen-nav [data-value=researchDesigns]').click();
   await right.locator('#research-design-model').selectOption('rifle_1936');
   await right.getByRole('button', { name: 'Commission design' }).click();
+  await page.locator('#screen-nav [data-value=researchProjects]').click();
   await expect(
     right.locator('[data-research-id]').filter({ hasText: 'industrial' }).first(),
   ).toBeVisible();
@@ -77,6 +83,7 @@ test('industry accounts, production lines, science and contract controls persist
   await right.locator('[data-material=coal] summary').click();
   await expect(right.locator('#reserve-coal')).toHaveValue('12');
   await page.locator('#nav [data-value=technology]').click();
+  await page.locator('#screen-nav [data-value=researchPolicy]').click();
   await expect(right.locator('#research-public-funding')).toHaveValue('0.75');
   expect(errors).toEqual([]);
 });

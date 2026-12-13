@@ -1,7 +1,8 @@
 import { MATERIALS, SECTORS, type Input } from './industry-types';
 import type { Nation, World } from './types';
 import { reserveDays } from './industrial-core';
-import { equipmentRequirements } from './equipment';
+import { industrialDemand } from './industrial-ai';
+import { queueLine } from './equipment';
 import {
   phaseRequirements,
   setPublicInstituteFunding,
@@ -9,7 +10,6 @@ import {
   startStateProgram,
   researchCatalog,
 } from './research-system';
-import { BUILD_ITEMS } from './economy';
 
 const fmt = (n: number) => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
 const inputs: Input[] = [...MATERIALS, 'energy', 'fuel', 'supplies', 'money'];
@@ -93,7 +93,7 @@ function alerts(n: Nation) {
   ).length;
   if (blocked) items.push([blocked + ' constrained production lines', 'production']);
   const offers = n.researchSystem?.offers.filter((o) => o.status === 'pending').length ?? 0;
-  if (offers) items.push([offers + ' design offers await adoption', 'technology']);
+  if (offers) items.push([offers + ' design offers await adoption', 'researchDesigns']);
   if (!items.length) card.append(el('p', 'No severe economic alerts at last settlement.', 'muted'));
   for (const [label, tab] of items.slice(0, 12)) card.append(action(label + ' →', 'tab', tab));
   return card;
@@ -136,30 +136,62 @@ function production(panel: HTMLElement, w: World, n: Nation) {
   if (cards[0]) cards[0].before(controls, group);
   else if (heading) heading.before(controls, group);
   else panel.append(controls, group);
-  const familyDemand: Record<string, number> = {};
-  const held: Record<string, number> = {};
-  for (const u of w.units) {
-    if (u.tag !== n.tag) continue;
-    for (const [family, q] of Object.entries(equipmentRequirements(u.brigades)))
-      familyDemand[family] = (familyDemand[family] ?? 0) + q;
-    for (const [id, q] of Object.entries(u.equipment ?? {})) {
-      const family = s.models[id]?.family ?? id;
-      held[family] = (held[family] ?? 0) + q;
+  const demand = industrialDemand(
+    n,
+    w.units.filter((u) => u.tag === n.tag),
+    false,
+  );
+  const gaps = Object.keys(demand.targets)
+    .map((family) => ({
+      family,
+      missing: Math.max(
+        0,
+        (demand.replacements[family] ?? 0) +
+          (demand.training[family] ?? 0) -
+          (demand.stock[family] ?? 0),
+      ),
+    }))
+    .filter((x) => x.missing > 0);
+  const plan = el('section', '', 'industry-card demand-plan');
+  plan.append(
+    el('h3', 'Replacement and recruitment demand'),
+    el(
+      'p',
+      'Missing items after warehouse stock. Orders are suggestions; new lines compete for actual capacity and materials.',
+      'muted',
+    ),
+  );
+  for (const { family, missing } of gaps) {
+    const item = el('div', '', 'line');
+    item.append(el('b', family), el('span', fmt(missing) + ' missing'));
+    const model = Object.values(s.models)
+      .filter(
+        (m) =>
+          m.family === family &&
+          (m.sector !== 'shipbuilding' || family === 'convoy') &&
+          Object.entries(m.requires ?? {}).every(([id, l]) => (n.tech[id] ?? 0) >= l),
+      )
+      .sort((a, b) => a.work - b.work || a.id.localeCompare(b.id))[0];
+    if (model) {
+      const existing = s.lines.some(
+        (l) =>
+          s.models[l.model]?.family === family &&
+          !l.paused &&
+          (l.target === null || l.produced < l.target),
+      );
+      const add = action(
+        existing ? 'Already in production' : 'Queue replacement line',
+        'economyDemandLine',
+        model.id,
+      );
+      add.disabled = existing || s.installed[model.sector] <= 0;
+      item.append(add);
     }
+    plan.append(item);
   }
-  for (const [id, q] of Object.entries(s.inventory)) {
-    const family = s.models[id]?.family ?? id;
-    held[family] = (held[family] ?? 0) + q;
-  }
-  for (const job of n.production) {
-    const build = BUILD_ITEMS.find((b) => b.id === job.item);
-    for (const [family, q] of Object.entries(equipmentRequirements(build?.brigades ?? [])))
-      familyDemand[family] = (familyDemand[family] ?? 0) + q;
-    for (const [id, q] of Object.entries(job.equipment ?? {})) {
-      const family = s.models[id]?.family ?? id;
-      held[family] = (held[family] ?? 0) + q;
-    }
-  }
+  if (!gaps.length)
+    plan.append(el('p', 'Current warehouse stock covers recorded demand.', 'muted'));
+  controls.before(plan);
   const lines = cards.flatMap((card) => {
     const line = s.lines.find((l) => l.id === Number(card.dataset.lineId));
     if (!line) return [];
@@ -226,7 +258,14 @@ function production(panel: HTMLElement, w: World, n: Nation) {
       ),
       row(
         'Formation and recruitment shortage after stock',
-        fmt(Math.max(0, (familyDemand[m.family] ?? 0) - (held[m.family] ?? 0))) +
+        fmt(
+          Math.max(
+            0,
+            (demand.replacements[m.family] ?? 0) +
+              (demand.training[m.family] ?? 0) -
+              (demand.stock[m.family] ?? 0),
+          ),
+        ) +
           ' ' +
           m.family +
           ' items',
@@ -403,7 +442,6 @@ function research(panel: HTMLElement, n: Nation) {
     (h) => h.textContent === 'Organizations',
   );
   if (orgHeading) orgHeading.before(publicCard, programCard);
-  else panel.prepend(publicCard, programCard);
   for (const o of s.organizations) {
     const button = [
       ...panel.querySelectorAll<HTMLButtonElement>('[data-action=researchSystemOrganization]'),
@@ -435,7 +473,10 @@ function research(panel: HTMLElement, n: Nation) {
       const program = s.programs.some((p) => p.projectId === project.id && p.status === 'active');
       button.disabled = program || choices.length === 0;
       if (program) button.title = 'Institute assigned by active state program';
-      item.append(field('Public research institute', institute), button);
+      (item.querySelector('.research-settings') ?? item).append(
+        field('Public research institute', institute),
+        button,
+      );
     }
     item.append(
       row('Phase work', fmt(project.progress) + ' / ' + fmt(req.work) + ' work'),
@@ -458,7 +499,7 @@ export function enhanceIndustryPanel(panel: HTMLElement, tab: string, w: World) 
   if (tab === 'overview' || tab === 'resources') panel.prepend(alerts(n));
   if (tab === 'production') production(panel, w, n);
   if (tab === 'industry') investment(panel, w, n);
-  if (tab === 'technology') research(panel, n);
+  if (tab === 'researchPolicy' || tab === 'researchProjects') research(panel, n);
   for (const b of panel.querySelectorAll<HTMLButtonElement>('button[data-action]')) {
     if (
       /^(industryCancel|researchSystemCancel|researchSystemDecline|industryRecycle|cancelTrade)/.test(
@@ -472,6 +513,37 @@ export function enhanceIndustryPanel(panel: HTMLElement, tab: string, w: World) 
 }
 export function handleWorkflowAction(w: World, key: string, value: string): string | undefined {
   const tag = w.player;
+  if (key === 'economyDemandLine') {
+    const n = w.nations[tag],
+      s = n.industry,
+      m = s?.models[value];
+    if (!s || !m) return 'Model unavailable.';
+    const d = industrialDemand(
+      n,
+      w.units.filter((u) => u.tag === tag),
+      false,
+    );
+    const gap = Math.ceil(
+      Math.max(
+        0,
+        (d.replacements[m.family] ?? 0) + (d.training[m.family] ?? 0) - (d.stock[m.family] ?? 0),
+      ),
+    );
+    if (
+      !gap ||
+      s.lines.some(
+        (l) =>
+          s.models[l.model]?.family === m.family &&
+          !l.paused &&
+          (l.target === null || l.produced < l.target),
+      )
+    )
+      return 'Demand already covered or queued.';
+    const cap = Math.min(s.installed[m.sector], Math.max(0.1, (gap * m.work) / (30 * 0.35)));
+    return queueLine(w, tag, m.id, cap, gap)
+      ? 'Replacement line queued.'
+      : 'No eligible production capacity.';
+  }
   if (key === 'economyCivilianPolicy') return handleCivilianPolicy(w);
   if (key === 'economyInstituteFunding')
     return setPublicInstituteFunding(w, tag, value, number('institute-funding-' + value))

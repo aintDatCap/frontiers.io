@@ -40,7 +40,8 @@ test('industry line filters, forecasts, civilian priorities and embargo actions'
   await expect(panel.locator('[data-line-id="' + id + '"]')).toBeVisible();
   await expect(page.locator('#toast')).toContainText('No change');
 
-  await page.locator('#nav [data-value=industry]').click();
+  await page.locator('#nav [data-value=resources]').click();
+  await page.locator('#screen-nav [data-value=industry]').click();
   await panel.locator('#civilian-priority-supply').fill('0.4');
   await panel.locator('#civilian-priority-investment').fill('0.6');
   await panel.locator('#civilian-priority-training').fill('0.8');
@@ -66,6 +67,7 @@ test('industry line filters, forecasts, civilian priorities and embargo actions'
   await expect(panel).not.toContainText('Your embargo is active.');
 
   await page.locator('#nav [data-value=technology]').click();
+  await page.locator('#screen-nav [data-value=researchPolicy]').click();
   await expect(panel).toContainText('Public research institutes');
   await panel.locator('#institute-funding-university').fill('0.5');
   await panel.locator('[data-action=economyInstituteFunding][data-value=university]').click();

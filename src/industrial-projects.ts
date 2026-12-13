@@ -1,5 +1,5 @@
 import { MATERIALS, SECTORS, type IndustryProject, type Sector } from './industry-types';
-import { allocateWork, createSite, industry, physicalIC } from './industrial-core';
+import { allocateWork, createSite, industry } from './industrial-core';
 import { note, type Nation, type Province, type World } from './types';
 const total = (p: Province) => SECTORS.reduce((s, k) => s + (p.industry?.installed[k] ?? 0), 0);
 const tech = (n: Nation, id: string) => Math.min(20, Math.max(0, n.tech[id] ?? 0));
@@ -161,7 +161,6 @@ function completeProject(p: Province, j: IndustryProject): boolean {
       s[j.kind] += j.amount;
       break;
   }
-  p.ic = physicalIC(s);
   return true;
 }
 export function runIndustryProjects(

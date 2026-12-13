@@ -21,8 +21,6 @@ import {
   createSite,
   finishIndustryDay,
   industry,
-  initializeIndustry,
-  physicalIC,
   queueIndustryProject,
   runCivilianEconomy,
   runEnergyAndFuel,
@@ -33,14 +31,8 @@ import {
   dailyEquipment,
   dailyProductionLines,
   equipCompletedUnit,
-  initializeEquipment,
 } from './equipment';
-import {
-  dailyResearch,
-  initializeResearch,
-  queueScientificProject,
-  researchCatalog,
-} from './research-system';
+import { dailyResearch } from './research-system';
 import { settleIndustryTrade } from './strategy';
 import { advanceNavalJob, navalJobEligible } from './naval-equipment';
 import { ensureCampaign } from './campaign';
@@ -382,18 +374,10 @@ export function queueProduction(
   n.production.push(job);
   return true;
 }
-export function queueResearch(w: World, tag: string, id: string): boolean {
-  const n = w.nations[tag];
-  if (!n || !researchCatalog().some((t) => t.id === id) || n.research.some((j) => j.id === id))
-    return false;
-  if (!queueScientificProject(w, tag, id)) return false;
-  return true;
-}
 function complete(w: World, n: Nation, b: BuildItem, p: Province, j: ProductionJob): void {
   if (b.building === 'ic') {
     const site = (p.industry ??= createSite(p, p.id === n.capital));
     site.installed.civilian += 1;
-    p.ic = physicalIC(site);
   } else if (b.building) {
     p[b.building] =
       b.building === 'infrastructure' ? Math.min(100, p.infrastructure + 10) : p[b.building] + 1;
@@ -424,11 +408,8 @@ function complete(w: World, n: Nation, b: BuildItem, p: Province, j: ProductionJ
   note(w, n.tag + ': completed ' + b.name);
 }
 export function dailyEconomy(w: World): void {
-  initializeIndustry(w);
   if (Object.values(w.nations).every((n) => industry(n).lastDay === Math.floor(w.hour / 24)))
     return;
-  if (Object.values(w.nations).some((n) => !n.industry?.models.rifle_1936)) initializeEquipment(w);
-  initializeResearch(w);
   const provinces = new Map(w.provinces.map((p) => [p.id, p]));
   const byId = new Map(w.units.map((u) => [u.id, u]));
   const controlled = new Map<string, Province[]>(),
@@ -531,7 +512,7 @@ export function dailyEconomy(w: World): void {
       return false;
     });
     const ratio = officerRatio(n, units);
-    let reinforce = (industry(n).effective.civilian * Math.max(0, n.budget.reinforcement)) / 100;
+    let reinforce = (industry(n).effective.civilian * Math.max(0, n.reinforcementBudget)) / 100;
     for (const u of [...units].sort(
       (a, b) => reinforcementPriority(b, byId) - reinforcementPriority(a, byId) || a.id - b.id,
     )) {
