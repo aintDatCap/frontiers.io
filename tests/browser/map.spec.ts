@@ -63,7 +63,7 @@ test('3D map: camera, selection, orders, modes, Soviet geography and restart', a
     await page.mouse.click(x, y);
     await expect(page.locator('#left h2')).toHaveText('Berlin');
     await page.mouse.click(x - 35, y, { button: 'right' });
-    await expect(page.locator('#toast')).toContainText('Order issued');
+    await expect(page.locator('#toast')).toContainText(/Orders? issued/);
     await page.mouse.move(x, y);
     await page.mouse.wheel(0, -2500);
     await expect(page.locator('.tactical-canvas')).toHaveAttribute('data-map-zoom', '48.000', {

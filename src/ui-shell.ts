@@ -7,8 +7,6 @@ const areas = [
         views: [
             ['overview', 'World map'],
             ['briefing', 'National briefing'],
-            ['chronicle', 'Chronicle'],
-            ['search', 'Search'],
         ],
     },
     {
@@ -23,20 +21,12 @@ const areas = [
     {
         title: 'Production',
         icon: 'production',
-        views: [
-            ['production', 'Production lines'],
-            ['needs', 'Equipment needs'],
-        ],
+        views: [['production', 'Production lines']],
     },
     {
         title: 'Research',
         icon: 'research',
-        views: [
-            ['researchPolicy', 'Strategy'],
-            ['technology', 'Technologies'],
-            ['researchProjects', 'Projects'],
-            ['researchDesigns', 'Designs'],
-        ],
+        views: [['technology', 'Technologies']],
     },
     {
         title: 'Government',
@@ -61,15 +51,12 @@ const areas = [
         views: [
             ['army', 'Forces'],
             ['recruitment', 'Recruitment'],
-            ['theaters', 'Theaters'],
-            ['logistics', 'Logistics'],
-            ['plans', 'Plans'],
             ['ledger', 'Personnel & statistics'],
         ],
     },
 ] as const;
 
-export const isMapView = (view: string) => view === 'overview' || view === 'plans';
+export const isMapView = (view: string) => view === 'overview';
 export function areaFor(view: string) {
     return areas.find((area) => area.views.some(([id]) => id === view)) ?? areas[0];
 }

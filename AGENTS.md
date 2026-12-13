@@ -31,7 +31,7 @@ Every completed repository-changing task must end with a verified local Git comm
 
 ## Unified Gameplay redesign
 
-Read [UNIFIED_GAMEPLAY.md](docs/UNIFIED_GAMEPLAY.md) before implementing or reviewing gameplay. It is the approved pending target for discrete industrial establishments, integrated research, recruitment/training, logistics and map-first executable operations. It supersedes the former gameplay controls; do not preserve them behind advanced toggles. The existing v5 implementation is the baseline, not the target. Preserve shared simulation invariants and follow the complete implementation/review gates.
+Read [UNIFIED_GAMEPLAY.md](docs/UNIFIED_GAMEPLAY.md) before implementing or reviewing gameplay. It is the approved gameplay contract for discrete industrial establishments, integrated research, recruitment/training, logistics and map-first executable operations. It supersedes the former gameplay controls; do not preserve them behind advanced toggles. Campaign schema v6 replaces the incompatible v5 baseline; follow the acceptance evidence in the [implementation report](docs/UNIFIED_GAMEPLAY_IMPLEMENTATION.md). Preserve shared simulation invariants and follow the complete implementation/review gates.
 
 ## Strategic Command shared contracts
 

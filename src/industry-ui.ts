@@ -1,43 +1,40 @@
+import { industrialProjectWork } from './industrial-projects';
+import {
+    availableEstablishments,
+    lineEstablishments,
+    controlledEstablishments,
+    freeEstablishmentsAt,
+} from './industry-establishments';
 import { formatQuantity, formatInput, formatCompact } from './ui-format';
 import { equipmentIcon, resourceIcon, industryIcon, researchIcon } from './ui-assets';
 import { technologyGraph } from './ui-research-graph';
 import { previewImports, applyTradeProposal, setTradePolicy, type TradeProposal } from './strategy';
 import {
     industrialDemand,
-    equipmentDemand,
-    productionGoalNeed,
     planIndustry,
     applyIndustryPlan,
     type IndustryPlan,
 } from './industrial-ai';
 import {
-    DISCIPLINES,
     researchState,
+    researchEstimateDays,
+    researchFundingPreview,
     researchCatalog,
-    RESEARCH_DOMAINS,
     setResearchPolicy,
-    setResearchPriority,
-    phaseRequirements,
     queueResearchGoal,
     researchGoalPath,
     researchPartnerAllowed,
-    projectDomain,
-    configureResearchProject,
-    cancelResearchProject,
-    previewDesign,
-    commissionDesign,
-    adoptResearchOffer,
+    pauseResearchGoal,
+    cancelResearchGoal,
+    reorderResearchGoal,
     licenseResearchModel,
     procureResearchEquipment,
-    type DesignOptions,
 } from './research-system';
 import {
     MATERIALS,
     SECTORS,
     RESERVE_POLICIES,
     INDUSTRIAL_MANAGEMENT,
-    PRODUCTION_GOALS,
-    PRODUCTION_PRIORITIES,
     type IndustryProject,
     type Input,
 } from './industry-types';
@@ -51,6 +48,7 @@ import {
 import {
     queueLine,
     updateLine,
+    transferLineEstablishments,
     cancelLine,
     switchLine,
     queueRecycle,
@@ -331,7 +329,7 @@ export function provinceIndustry(province: Province): string {
     const site = province.industry;
     if (!site) return '';
     return `<details class="industry-card"><summary>Local industry and deposits</summary>
-    ${SECTORS.map((s) => row(s + ' installed', num(site.installed[s]) + ' work/day')).join('')}
+    ${SECTORS.map((s) => row(s + ' installed', num(site.installed[s]) + ' establishments')).join('')}
     ${MATERIALS.map((m) => row(names[m] + ' developed / potential', num(site.deposits[m].developed) + ' / ' + num(site.deposits[m].potential))).join('')}
     ${row('Power / hydro', num(site.power) + ' / ' + num(site.hydro) + ' energy/day')}
     ${row('Hydro potential', num(site.hydroPotential))}
@@ -375,7 +373,7 @@ export function industryPanel(w: World, nation: Nation, province: Province | und
         '</div>' +
         '<div class="industry-sector-table"><div class="industry-sector-grid strategic-grid-header"><span>Sector</span><span>Installed</span><span>Effective</span><span>Used</span><span>Idle</span><span>Unavailable</span></div>' +
         SECTORS.map((sector) => {
-            const installed = state.installed[sector];
+            const installed = controlledEstablishments(w, nation.tag, sector);
             const effective = state.effective[sector];
             const used = state.used[sector];
             const idle = Math.max(0, effective - used);
@@ -440,7 +438,7 @@ export function industryPanel(w: World, nation: Nation, province: Province | und
             .map(
                 ({ p, total }) =>
                     '<div class="industry-card">' +
-                    row(p.name, num(total) + ' work/day') +
+                    row(p.name, num(total) + ' establishments') +
                     btn('Locate site', 'locateProvince', p.id) +
                     '</div>',
             )
@@ -454,30 +452,21 @@ export function industryPanel(w: World, nation: Nation, province: Province | und
             .join('') +
         (!state.projects.length ? '<p class="muted">No industrial projects.</p>' : '') +
         (site
-            ? `<details class="industry-card industry-disclosure"><summary>Invest in ${esc(site.name)}</summary><div class="industry-disclosure-body">${field('Project', '<select id="industry-project-kind">' + projectKinds.map((k) => opt(k)).join('') + '</select>')}${field('Destination sector (expand / retool)', '<select id="industry-project-sector">' + SECTORS.map((s) => opt(s)).join('') + '</select>')}${field('Origin sector (retool only)', '<select id="industry-project-origin">' + SECTORS.map((s) => opt(s)).join('') + '</select>')}${field('Material (extraction only)', '<select id="industry-project-material">' + MATERIALS.map((m) => opt(m, names[m])).join('') + '</select>')}${field('Amount (capacity units)', quantity('industry-project-amount', 1, 0.1, 0.1))}${btn('Queue investment', 'industryQueueProject', site.id)}</div></details>`
+            ? `<details class="industry-card industry-disclosure"><summary>Invest in ${esc(site.name)}</summary><div class="industry-disclosure-body">${field('Project', '<select id="industry-project-kind">' + projectKinds.map((k) => opt(k)).join('') + '</select>')}${field('Destination sector (expand / retool)', '<select id="industry-project-sector">' + SECTORS.map((s) => opt(s)).join('') + '</select>')}${field('Origin sector (retool only)', '<select id="industry-project-origin">' + SECTORS.map((s) => opt(s, s + ' (' + freeEstablishmentsAt(nation, site, s) + ' uncommitted)')).join('') + '</select>')}${field('Material (extraction only)', '<select id="industry-project-material">' + MATERIALS.map((m) => opt(m, names[m])).join('') + '</select>')}${field('Amount (establishments for expansion / conversion)', quantity('industry-project-amount', 1, 0.01, 0.01, 100))}<p class="muted industry-project-preview" role="status"></p>${btn('Queue investment', 'industryQueueProject', site.id)}</div></details>`
             : '<p class="muted">Select an owned and controlled land province to invest.</p>')
     );
 }
 
-function productionPriorities(nation: Nation): string {
-    const current = nation.industry?.productionPriority ?? 'balanced';
-    return (
-        '<div class="production-priorities"><b>National production priority</b><div class="row-actions">' +
-        PRODUCTION_PRIORITIES.map((p) =>
-            btn(humanize(p) + (p === current ? ' ✓' : ''), 'industryPriority', p, p === current),
-        ).join(' ') +
-        '</div><small>Weights assisted proposals and automatic allocations toward existing forces, recruitment or reserve targets. Manual orders and locked lines are unchanged.</small></div>'
-    );
-}
 export function productionLines(nation: Nation, world?: World): string {
     const state = nation.industry;
     if (!state) return unavailable;
     const models = Object.values(state.models)
-        .filter((m) => m.sector !== 'shipbuilding' || m.family === 'convoy')
-        .filter((m) =>
-            Object.entries(m.requires ?? {}).every(
-                ([id, level]) => (nation.tech[id] ?? 0) >= level,
-            ),
+        .filter(
+            (m) =>
+                (m.sector !== 'shipbuilding' || m.family === 'convoy') &&
+                Object.entries(m.requires ?? {}).every(
+                    ([id, level]) => (nation.tech[id] ?? 0) >= level,
+                ),
         )
         .sort((a, b) => a.name.localeCompare(b.name));
     const options = (selected = '', sector?: string) =>
@@ -485,194 +474,180 @@ export function productionLines(nation: Nation, world?: World): string {
             .filter((m) => !sector || m.sector === sector)
             .map((m) => opt(m.id, m.name + ' · ' + m.sector, m.id === selected))
             .join('');
+    const free = (sector: (typeof SECTORS)[number]) =>
+        world ? availableEstablishments(world, nation, sector) : 0;
     const settled = state.lastDay >= 0;
-    const demand = world
-        ? equipmentDemand(
-              nation,
-              world.units.filter((u) => u.tag === nation.tag),
-              false,
-          )
-        : undefined;
     const settings =
-        '<div class="industry-card industry-policy-card"><b>Production management</b><p class="muted">Manual: your orders only. Assisted: review suggestions. Automatic: delegate unlocked lines.</p><div class="row-actions">' +
-        INDUSTRIAL_MANAGEMENT.map((mode) =>
-            btn(
-                mode + (state.management === mode ? ' ✓' : ''),
-                'industryManagement',
-                mode,
-                mode === state.management,
-            ),
-        ).join(' ') +
-        '</div></div>' +
-        `<div class="industry-card production-create">${field('Equipment model', '<select id="industry-line-model">' + options() + '</select>')}${field('Assigned work/day', quantity('industry-line-capacity', 1, 0.1, 0.1))}${field('Goal', choice('industry-line-goal', PRODUCTION_GOALS, 'meet-demand'))}${field('Fixed order quantity (items)', quantity('industry-line-target', '', 1))}${btn('Queue production line', 'industryQueueLine', '', models.length === 0)}</div>`;
-    const lineRow = (l: (typeof state.lines)[number]) => {
-        const m = state.models[l.model];
-        const remaining = l.target === null ? null : Math.max(0, l.target - l.produced);
-        const eta = !settled
-            ? unsettled
-            : remaining === null || l.output <= 0
-              ? '—'
-              : num(remaining / l.output) + ' days at last output';
-        const status = l.paused
-            ? 'Paused'
-            : !m
-              ? 'Unavailable model'
-              : l.retool > 0
-                ? 'Retooling'
-                : l.capacity <= 0
-                  ? 'No assigned work'
-                  : l.target !== null && remaining === 0
-                    ? 'Target reached'
-                    : !settled
-                      ? unsettled
-                      : l.bottleneck
-                        ? 'Last: ' + bottleneckLabel(l.bottleneck)
-                        : l.output > 0
-                          ? 'Produced last day'
-                          : 'No items completed last day';
-        const priorityLabel = l.priority < 38 ? 'Low' : l.priority > 62 ? 'High' : 'Normal';
-        const goalNeed =
-            m && demand ? productionGoalNeed(l, m, demand, demand.stock[m.family] ?? 0) : remaining;
-        const targetText =
-            goalNeed === null
-                ? l.goal === 'continuous'
-                    ? 'Continuous order'
-                    : ''
-                : Number.isFinite(goalNeed)
-                  ? (l.goal === 'fixed-order'
-                        ? 'Order'
-                        : l.goal === 'build-reserves'
-                          ? 'Family reserve'
-                          : 'Family target') +
-                    ': ' +
-                    num(goalNeed) +
-                    ' items outstanding'
-                  : 'Continuous order';
-        const constrained =
-            settled && !l.paused && l.capacity > 0 && l.retool <= 0 && lineConstraint(l.bottleneck);
-        const efficiency = ratioPercent(l.efficiency, 1);
-        const effective = m ? state.effective[m.sector] : 0;
-        const canIncrease =
-            !!m &&
-            Math.round((l.capacity + 0.1) * 10) / 10 <=
-                Math.max(state.installed[m.sector], effective);
-        const capacityGauge =
-            effective > 0
-                ? '<meter class="industry-inline-meter capacity-assignment-meter" min="0" max="' +
-                  effective +
-                  '" value="' +
-                  Math.min(effective, l.capacity) +
-                  '" aria-label="Assigned work as share of effective sector capacity" title="' +
-                  esc(num(l.capacity) + ' of ' + num(effective) + ' work/day') +
-                  '"></meter>'
-                : '';
-        return `<article class="industry-card strategic-production-row ${constrained ? 'industry-bottleneck-row' : ''}" data-line-id="${l.id}">
-        <div class="strategic-line-overview">
-            <div class="strategic-line-identity"><b class="illustrated-heading">${equipmentIcon(m?.family ?? l.model)} ${esc(m?.name ?? 'Unavailable model')}</b>${status === unsettled ? '' : `<span class="strategic-line-status ${constrained ? 'resource-shortage' : ''}">${settledText(status)}</span>`}<small>${esc(humanize(l.goal))} · ${priorityLabel} priority · ${l.locked ? 'Locked' : 'Unlocked'}</small>${targetText ? `<small class="industry-line-demand">${esc(targetText)}</small>` : ''}</div>
-            <div class="strategic-line-capacity">${stat('Assigned work/day', num(l.capacity), effective > 0 && l.capacity > effective)}${capacityGauge}<div class="strategic-line-actions">${btn('− 0.1', 'industryCapacityDown', l.id, l.capacity <= 0, 'Decrease assigned work by 0.1 per day', l.capacity <= 0 ? 'No assigned work to reduce' : '')}${btn('+ 0.1', 'industryCapacityUp', l.id, !canIncrease, 'Increase assigned work by 0.1 per day', !canIncrease ? 'Sector capacity limit or unavailable model' : '')}</div></div>
-            ${stat('Items/day · last', settled ? num(l.output) : unsettled)}
-            <div class="strategic-line-efficiency">${stat('Efficiency', num(efficiency) + '%')}<meter class="industry-inline-meter efficiency-meter" min="0" max="100" value="${efficiency}" aria-label="Production efficiency"></meter></div>
-            <div class="strategic-line-actions">${btn(l.paused ? 'Resume' : 'Pause', 'industryPauseLine', l.id)}${btn(l.locked ? 'Unlock' : 'Lock', 'industryLockLine', l.id)}</div>
-        </div>
-        <details class="industry-disclosure production-line-settings"><summary>Details and line settings</summary><div class="industry-disclosure-body">
-        ${row('Experience', num(l.experience * 100) + '%')}
-        ${row('Retool remaining', num(l.retool) + ' work')}
-        ${m ? row('Nominal output (before constraints)', num((l.capacity * l.efficiency) / m.work) + ' items/day') : ''}
-        ${row('Produced', num(l.produced) + ' items')}${row('Quantity forecast', eta)}
-        ${
-            m
-                ? row(
-                      'Inputs per work unit',
-                      Object.entries(m.recipe)
-                          .map(([k, v]) => k + ': ' + num(v))
-                          .join(' · '),
-                  )
-                : ''
-        }
-        ${field('Assigned work/day', quantity('line-capacity-' + l.id, l.capacity, 0, 0.1))}
-        ${field(
-            'Priority',
-            '<select id="line-priority-' +
-                l.id +
-                '">' +
-                [
-                    [25, 'Low'],
-                    [50, 'Normal'],
-                    [75, 'High'],
-                ]
-                    .map(([v, label]) =>
-                        opt(
-                            String(v),
-                            String(label),
-                            Number(v) === (l.priority < 38 ? 25 : l.priority > 62 ? 75 : 50),
-                        ),
-                    )
-                    .join('') +
-                '</select>',
-        )}
-        ${field('Goal', choice('line-goal-' + l.id, PRODUCTION_GOALS, l.goal))}
-        ${field('Fixed order quantity (total items)', quantity('line-target-' + l.id, l.target ?? '', 1))}
-        ${btn('Apply line settings', 'industryUpdateLine', l.id)}
-        ${field('Switch model', '<select id="line-switch-' + l.id + '">' + options(l.model, m?.sector) + '</select>')}
-        ${btn('Switch model', 'industrySwitchLine', l.id)}${btn('Cancel line', 'industryCancelLine', l.id)}
-        <p class="muted">Increasing assignment dilutes efficiency; switching models incurs retool work and efficiency loss. Cancelled unfinished work is not refunded.</p>
-        </div></details></article>`;
-    };
+        '<div class="industry-card production-create">' +
+        field('Equipment model', '<select id="industry-line-model">' + options() + '</select>') +
+        field('Establishments', quantity('industry-line-capacity', 1, 1, 1)) +
+        btn('Queue production line', 'industryQueueLine', '', !models.length) +
+        '</div>';
     return (
-        (state.lines.length
-            ? '<button class="production-jump" data-action="jumpProductionLines">View production lines ↓</button>'
-            : '') +
-        productionPriorities(nation) +
         section('Equipment production lines') +
-        '<p class="muted production-bottleneck-overview">' +
-        esc(String(state.lines.filter((l) => l.paused).length)) +
-        ' paused · ' +
-        (settled
-            ? esc(
-                  String(
-                      state.lines.filter(
-                          (l) =>
-                              !l.paused &&
-                              l.capacity > 0 &&
-                              l.retool <= 0 &&
-                              lineConstraint(l.bottleneck),
-                      ).length,
-                  ),
-              ) + ' constrained last settlement'
-            : 'Bottlenecks pending first settlement') +
-        '</p>' +
-        '<p class="muted">Assigned work is planned; items/day is last settled output. Actual work is measured by sector and model, not individual line. Family targets are shared, not additive.</p>' +
-        (state.lines.length
-            ? SECTORS.map((sector) => {
-                  const lines = state.lines.filter((l) => state.models[l.model]?.sector === sector);
-                  if (!lines.length) return '';
-                  const assigned = lines.reduce((sum, l) => sum + (l.paused ? 0 : l.capacity), 0);
-                  return (
-                      '<section class="strategic-sector-group"><header class="strategic-group-header"><h3>' +
-                      industryIcon(sector) +
-                      ' ' +
-                      humanize(sector) +
-                      '</h3>' +
-                      stat('Assigned (unpaused)', num(assigned) + ' work/day') +
-                      stat('Effective', num(state.effective[sector]) + ' work/day') +
-                      stat(
-                          'Used last day · all sector work',
-                          settled ? num(state.used[sector]) + ' work/day' : unsettled,
-                      ) +
-                      '</header>' +
-                      lines.map(lineRow).join('') +
-                      '</section>'
-                  );
-              }).join('') +
-              state.lines
-                  .filter((l) => !state.models[l.model])
-                  .map(lineRow)
-                  .join('')
-            : '<p class="muted">No production lines. Queue a line below.</p>') +
-        disclosure('Queue production line and management', settings, 'production-policy')
+        '<p class="muted">Each assigned establishment is exclusive. Paused lines retain their assignments; unlock a line to delegate it.</p>' +
+        SECTORS.map((sector) => {
+            const lines = state.lines.filter((l) => state.models[l.model]?.sector === sector);
+            const installed = world
+                ? controlledEstablishments(world, nation.tag, sector)
+                : state.installed[sector];
+            if (!lines.length && !installed) return '';
+            return (
+                '<section class="strategic-sector-group" data-sector="' +
+                sector +
+                '"><header class="strategic-group-header"><h3>' +
+                industryIcon(sector) +
+                ' ' +
+                humanize(sector) +
+                '</h3>' +
+                stat('Installed', String(installed)) +
+                stat('Uncommitted', String(free(sector))) +
+                stat(
+                    'Assigned to lines',
+                    String(lines.reduce((sum, l) => sum + lineEstablishments(l), 0)),
+                ) +
+                stat('Effective work/day', settled ? num(state.effective[sector]) : unsettled) +
+                '</header>' +
+                lines
+                    .map((l) => {
+                        const m = state.models[l.model],
+                            count = lineEstablishments(l),
+                            available = free(sector),
+                            work = state.lineWork[l.id];
+                        const status =
+                            l.retool > 0
+                                ? l.paused
+                                    ? 'Paused · Retooling pending'
+                                    : 'Retooling'
+                                : l.paused
+                                  ? 'Paused'
+                                  : !count
+                                    ? 'No establishments assigned'
+                                    : settled
+                                      ? l.bottleneck || 'Operating'
+                                      : 'Awaiting first input settlement';
+                        const sources = lines.filter(
+                            (x) => x.id !== l.id && lineEstablishments(x) > 0,
+                        );
+                        const transfer = sources.length
+                            ? field(
+                                  'Transfer from line',
+                                  '<select id="transfer-source-' +
+                                      l.id +
+                                      '">' +
+                                      sources
+                                          .map((x) =>
+                                              opt(
+                                                  String(x.id),
+                                                  state.models[x.model].name +
+                                                      ' (' +
+                                                      lineEstablishments(x) +
+                                                      ' assigned)',
+                                              ),
+                                          )
+                                          .join('') +
+                                      '</select>',
+                              ) +
+                              field(
+                                  'Transfer establishments',
+                                  quantity('transfer-count-' + l.id, 1, 1, 1),
+                              ) +
+                              btn('Transfer assignments', 'industryTransferLine', l.id)
+                            : '';
+                        const constrained = settled && !l.paused && lineConstraint(l.bottleneck);
+                        return (
+                            '<article class="industry-card strategic-production-row ' +
+                            (constrained ? 'industry-bottleneck-row' : '') +
+                            '" data-line-id="' +
+                            l.id +
+                            '"><div class="strategic-line-overview"><div class="strategic-line-identity"><b class="illustrated-heading">' +
+                            equipmentIcon(m.family) +
+                            ' ' +
+                            esc(m.name) +
+                            '</b><small>' +
+                            settledText(status) +
+                            ' · ' +
+                            (l.locked ? 'Manual' : 'Delegated') +
+                            '</small></div>' +
+                            '<div class="strategic-line-capacity">' +
+                            stat('Establishments', String(count)) +
+                            '<div class="strategic-line-actions">' +
+                            btn('−5', 'industryCapacityDown5', l.id, !count) +
+                            btn(
+                                '−1',
+                                'industryCapacityDown',
+                                l.id,
+                                !count,
+                                '',
+                                'Shift-click: remove up to five',
+                            ) +
+                            btn(
+                                '+1',
+                                'industryCapacityUp',
+                                l.id,
+                                !available,
+                                '',
+                                'Shift-click: assign up to five',
+                            ) +
+                            btn('+5', 'industryCapacityUp5', l.id, !available) +
+                            btn('All free', 'industryCapacityAll', l.id, !available) +
+                            '</div></div>' +
+                            stat('Items/day · last', settled ? num(l.output) : unsettled) +
+                            stat(
+                                'Estimated/day',
+                                settled
+                                    ? num(((work?.used ?? 0) * l.efficiency) / m.work)
+                                    : l.paused || !count || l.retool > 0
+                                      ? '0 · inactive'
+                                      : num((count * l.efficiency) / m.work) + ' · nominal',
+                            ) +
+                            stat('Efficiency', num(l.efficiency * 100) + '%') +
+                            btn(l.paused ? 'Resume' : 'Pause', 'industryPauseLine', l.id) +
+                            btn(l.locked ? 'Delegate' : 'Lock', 'industryLockLine', l.id) +
+                            '</div>' +
+                            '<details class="industry-disclosure production-line-settings"><summary>Details and line settings</summary><div class="industry-disclosure-body">' +
+                            row('Last executed work', settled ? num(work?.used ?? 0) : unsettled) +
+                            row('Produced', num(l.produced)) +
+                            row('Retool remaining', num(l.retool)) +
+                            row('Experience', num(l.experience * 100) + '%') +
+                            field(
+                                'Establishments',
+                                quantity('line-capacity-' + l.id, count, 0, 1, count + available),
+                            ) +
+                            field(
+                                'Adjust assignment (0–' + (count + available) + ')',
+                                '<input type="range" data-allocation-input="line-capacity-' +
+                                    l.id +
+                                    '" min="0" max="' +
+                                    (count + available) +
+                                    '" step="1" value="' +
+                                    count +
+                                    '">',
+                            ) +
+                            btn('Apply assignment', 'industryUpdateLine', l.id) +
+                            transfer +
+                            field(
+                                'Switch model',
+                                '<select id="line-switch-' +
+                                    l.id +
+                                    '">' +
+                                    options(l.model, sector) +
+                                    '</select>',
+                            ) +
+                            btn('Switch model', 'industrySwitchLine', l.id) +
+                            btn('Cancel line', 'industryCancelLine', l.id) +
+                            '<p class="muted">Additional establishments dilute efficiency; model changes require retooling. Cancelling scraps unfinished work.</p></div></details>' +
+                            '</article>'
+                        );
+                    })
+                    .join('') +
+                '</section>'
+            );
+        }).join('') +
+        disclosure('Queue production line', settings, 'production-policy') +
+        (world ? needsPanel(world, nation) : '')
     );
 }
-
 const industryProposals = new WeakMap<World, IndustryPlan>();
 export function needsPanel(w: World, nation: Nation): string {
     const d = industrialDemand(
@@ -684,7 +659,6 @@ export function needsPanel(w: World, nation: Nation): string {
     const settled = (nation.industry?.lastDay ?? -1) >= 0;
     const proposal = industryProposals.get(w);
     const planning =
-        productionPriorities(nation) +
         '<div class="industry-card"><b>Production planning</b><p class="muted">Preview changes without assigning capacity. Locked lines are preserved. Apply only if the proposal is still current.</p>' +
         INDUSTRIAL_MANAGEMENT.map((mode) =>
             btn(
@@ -712,7 +686,7 @@ export function needsPanel(w: World, nation: Nation): string {
                                                     (nation.industry?.models[a.model]?.name ??
                                                         a.model)
                                                   : ''),
-                                    num(a.capacity) + ' work/day · Meet demand',
+                                    String(a.capacity) + ' establishments',
                                 ) + btn('Apply this order', 'industryApplySingle', index),
                         )
                         .join('')
@@ -918,13 +892,6 @@ export function handleIndustryAction(w: World, key: string, val: string): string
                 ? 'Production plan applied.'
                 : 'Plan changed or no longer valid. Preview again.';
         }
-        case 'industryPriority': {
-            const priority = PRODUCTION_PRIORITIES.find((p) => p === val);
-            if (!priority) return 'Invalid production priority.';
-            state.productionPriority = priority;
-            industryProposals.delete(w);
-            return 'National production priority updated.';
-        }
         case 'industryManagement': {
             const mode = INDUSTRIAL_MANAGEMENT.find((m) => m === val);
             if (!mode) return 'Invalid management mode.';
@@ -981,74 +948,118 @@ export function handleIndustryAction(w: World, key: string, val: string): string
             const amount = number('industry-project-amount');
             if (!province || !kind || !valid(amount) || amount === 0)
                 return 'Select a controlled site and positive project amount.';
-            return result(
-                queueIndustryProject(w, tag, {
-                    province: province.id,
-                    kind,
-                    amount,
-                    ...(kind === 'expand' || kind === 'retool' ? { sector } : {}),
-                    ...(kind === 'retool' ? { from } : {}),
-                    ...(kind === 'extract' ? { material } : {}),
-                }),
-            );
+            const request = {
+                province: province.id,
+                kind,
+                amount,
+                ...(kind === 'expand' || kind === 'retool' ? { sector } : {}),
+                ...(kind === 'retool' ? { from } : {}),
+                ...(kind === 'extract' ? { material } : {}),
+            };
+            if ((kind === 'expand' || kind === 'retool') && !Number.isSafeInteger(amount))
+                return 'Enter a whole number of establishments.';
+            if (kind === 'retool') {
+                if (
+                    !from ||
+                    !sector ||
+                    from === sector ||
+                    from === 'shipbuilding' ||
+                    sector === 'shipbuilding'
+                )
+                    return 'Choose distinct general specializations.';
+                const free = freeEstablishmentsAt(w.nations[tag], province, from);
+                if (free < amount)
+                    return (
+                        'Only ' +
+                        free +
+                        ' uncommitted establishments at this site. Release existing allocations first.'
+                    );
+                const work = industrialProjectWork(request);
+                const lines = state.lines
+                    .filter((l) => state.models[l.model]?.sector === sector)
+                    .map((l) => state.models[l.model].name);
+                if (
+                    !confirm(
+                        'Convert ' +
+                            amount +
+                            ' ' +
+                            from +
+                            ' establishments to ' +
+                            sector +
+                            '? Available source: ' +
+                            free +
+                            '. They will be unavailable throughout conversion. Required work: ' +
+                            num(work) +
+                            ' (at least ' +
+                            Math.ceil(work / (amount * 1.44)) +
+                            ' days; actual time depends on the reserved site and materials). Destination lines: ' +
+                            (lines.join(', ') || 'none yet') +
+                            '.',
+                    )
+                )
+                    return 'No change.';
+            }
+            return result(queueIndustryProject(w, tag, request));
         }
         case 'industryCancelProject':
             return confirm('Cancel this industrial project?')
                 ? result(cancelIndustryProject(w, tag, id))
                 : 'No change.';
-        case 'industryQueueLine': {
-            const model = value('industry-line-model');
-            const capacity = number('industry-line-capacity');
-            const goal = PRODUCTION_GOALS.find((g) => g === value('industry-line-goal'));
-            const target = goal === 'fixed-order' ? number('industry-line-target') : null;
-            if (
-                !state.models[model] ||
-                !valid(capacity) ||
-                capacity === 0 ||
-                !goal ||
-                (target !== null && (!Number.isInteger(target) || target <= 0))
-            )
-                return 'Choose a model, positive capacity and at most one valid target.';
-            return result(queueLine(w, tag, model, capacity, target, goal));
-        }
-        case 'industryUpdateLine': {
-            if (!line) return 'Line unavailable.';
-            const capacity = number('line-capacity-' + id),
-                priority = number('line-priority-' + id);
-            const goal = PRODUCTION_GOALS.find((g) => g === value('line-goal-' + id));
-            const target = goal === 'fixed-order' ? number('line-target-' + id) : null;
-            if (
-                !valid(capacity) ||
-                !valid(priority) ||
-                !Number.isInteger(priority) ||
-                !goal ||
-                (target !== null && (!Number.isInteger(target) || target <= 0))
-            )
-                return 'Check capacity, priority and targets.';
+        case 'industryQueueLine':
             return result(
-                updateLine(w, tag, id, {
-                    capacity,
-                    priority,
-                    goal,
-                    target,
-                }),
+                queueLine(w, tag, value('industry-line-model'), number('industry-line-capacity')),
             );
+        case 'industryTransferLine': {
+            if (!line) return 'Line unavailable.';
+            const source = state.lines.find((x) => x.id === number('transfer-source-' + id));
+            const count = number('transfer-count-' + id);
+            if (
+                !source ||
+                !Number.isSafeInteger(count) ||
+                count <= 0 ||
+                count > lineEstablishments(source)
+            )
+                return 'Invalid source or amount.';
+            if (
+                !confirm(
+                    'Transfer ' +
+                        count +
+                        ' establishments from ' +
+                        state.models[source.model].name +
+                        ' to ' +
+                        state.models[line.model].name +
+                        '? Source output decreases; destination efficiency is diluted.',
+                )
+            )
+                return 'No change.';
+            return result(transferLineEstablishments(w, tag, source.id, id, count));
         }
+        case 'industryUpdateLine':
+            return result(updateLine(w, tag, id, { capacity: number('line-capacity-' + id) }));
         case 'industryCapacityUp':
         case 'industryCapacityDown':
-            return line
-                ? result(
-                      updateLine(w, tag, id, {
-                          capacity: Math.max(
-                              0,
-                              Math.round(
-                                  (line.capacity + (key === 'industryCapacityUp' ? 0.1 : -0.1)) *
-                                      10,
-                              ) / 10,
-                          ),
-                      }),
-                  )
-                : 'Line unavailable.';
+        case 'industryCapacityUp5':
+        case 'industryCapacityDown5':
+        case 'industryCapacityAll': {
+            if (!line) return 'Line unavailable.';
+            const count = lineEstablishments(line);
+            const free = availableEstablishments(
+                w,
+                w.nations[tag],
+                state.models[line.model].sector,
+            );
+            const delta =
+                key === 'industryCapacityAll'
+                    ? free
+                    : key === 'industryCapacityUp5'
+                      ? Math.min(5, free)
+                      : key === 'industryCapacityDown5'
+                        ? -5
+                        : key === 'industryCapacityUp'
+                          ? 1
+                          : -1;
+            return result(updateLine(w, tag, id, { capacity: Math.max(0, count + delta) }));
+        }
         case 'industryPauseLine':
             return line
                 ? result(updateLine(w, tag, id, { paused: !line.paused, locked: true }))
@@ -1073,242 +1084,133 @@ export function handleIndustryAction(w: World, key: string, val: string): string
 export function researchPanel(
     w: World,
     nation: Nation,
-    view: string,
+    _view: string,
     selectedTech: string,
     comparedModel = '',
 ): string {
-    const s = researchState(nation);
-    const settled = s.lastDay >= 0;
-    const projects = s.projects
-        .map((p) => {
-            const title =
-                p.kind === 'science'
-                    ? p.discipline
-                    : p.kind === 'technology'
-                      ? (researchCatalog().find((t) => t.id === p.technology)?.name ?? p.technology)
-                      : p.model.name;
-            const constrained = settled && !p.paused && p.priority > 0 && !!p.bottleneck;
-            const phaseWork = phaseRequirements(p).work;
-            return `<article class="industry-card strategic-research-row ${constrained ? 'industry-bottleneck-row' : ''}" data-research-id="${p.id}"><div class="strategic-research-overview"><div class="research-project-identity"><b class="illustrated-heading">${p.kind === 'design' ? equipmentIcon(p.model.family) : researchIcon(projectDomain(p))} ${esc(title)}</b><small class="research-project-priority">Priority ${esc(num(p.priority))} / 10</small></div>${stat('Phase', humanize(p.phase))}${stat('Status', p.paused ? 'Paused' : p.priority === 0 ? 'Priority zero' : !settled ? 'Queued' : p.bottleneck ? 'Last: ' + humanize(p.bottleneck) : p.lastWork > 0 ? 'Worked last day' : 'No recent work', constrained)}${stat('Work/day · last', settled ? num(p.lastWork) : unsettled)}</div>
-      ${row('Work last day (public / private)', s.lastDay < 0 ? unsettled : num(p.publicWork) + ' / ' + num(p.privateWork))}
-      <div class="research-phase-progress"><progress class="research-progress" aria-label="${esc(title)} phase progress" value="${p.progress}" max="${phaseWork}"></progress>${row('Progress / phase work', num(p.progress) + ' / ' + num(phaseWork))}</div>
-      ${row('Estimated phase days', !settled ? unsettled : p.paused || p.priority === 0 ? 'Paused' : p.lastWork > 0 ? num(Math.max(0, Math.ceil((phaseWork - p.progress) / p.lastWork))) + ' days at last rate' : 'No recent work')}
-      <details class="research-settings"><summary>Advanced project settings</summary>
-      ${field('Priority (0–10)', quantity('research-priority-' + p.id, p.priority, 0, 0.1, 10))}
-      ${btn('Apply research settings', 'researchSystemConfigure', p.id)}</details>
-      ${btn(p.paused ? 'Resume' : 'Pause', 'researchSystemPause', p.id)}
-      ${btn('Cancel research project', 'researchSystemCancel', p.id)}
-    </article>`;
-        })
-        .join('');
-    const models = Object.values(nation.industry?.models ?? {});
-    const partners = Object.values(w.nations).filter(
+    const s = researchState(nation),
+        settled = s.lastDay >= 0,
+        catalog = researchCatalog(),
+        projected = researchFundingPreview(w, nation);
+    const byId = new Map(catalog.map((c) => [c.id, c]));
+    const partnerList = Object.values(w.nations).filter(
         (n) => researchPartnerAllowed(w, nation.tag, n.tag) && !!n.industry,
     );
-    const partner = partners.find((n) => n.tag === researchPartner) ?? partners[0];
-    const sellerModels = Object.values(partner?.industry?.models ?? {});
-    const available = researchCatalog();
-    const summary =
-        section('Science and industrial R&D') +
-        settlementNotice(settled) +
-        '<div class="strategic-overview research-investment-overview">' +
-        stat('Capacity · work/day', settled ? num(s.capacity) : unsettled) +
-        stat('Allocated work · last day', settled ? num(s.publicWork + s.privateWork) : unsettled) +
-        stat(
-            'Budget / spent · last day',
-            settled ? num(s.budget) + ' / ' + num(s.spent) + ' funds' : unsettled,
-        ) +
-        stat(
-            'Active projects',
-            String(s.projects.filter((p) => !p.paused && p.priority > 0).length),
-        ) +
-        stat(
-            'Constrained projects',
-            settled
-                ? String(
-                      s.projects.filter((p) => p.bottleneck && !p.paused && p.priority > 0).length,
-                  )
-                : unsettled,
-            settled && s.projects.some((p) => p.bottleneck && !p.paused && p.priority > 0),
-        ) +
-        '</div>';
-    if (view === 'researchProjects')
-        return (
-            summary +
-            section('Active research projects') +
-            '<div class="strategic-research-list">' +
-            (projects || '<p class="muted">No active science or industrial projects.</p>') +
-            '</div>'
-        );
-    if (view === 'researchPolicy')
-        return (
-            summary +
-            '<section class="research-strategy-overview"><h3>National research strategy</h3><div class="strategic-overview">' +
-            stat('Investment', humanize(s.investment)) +
-            stat('Public / private share', s.publicShare + '% / ' + (100 - s.publicShare) + '%') +
-            stat('Planning', s.automation ? 'Automatic' : 'Manual') +
-            stat('Adoption', humanize(s.adoption)) +
-            '</div>' +
-            '<div class="research-priority-overview row-actions">' +
-            RESEARCH_DOMAINS.map(
-                (d) =>
-                    '<span class="research-priority-token illustrated-heading priority-' +
-                    s.priorities[d] +
-                    '">' +
-                    researchIcon(d) +
-                    stat(humanize(d), humanize(s.priorities[d])) +
-                    '</span>',
-            ).join('') +
-            '</div></section>' +
-            '<details class="industry-card research-policy industry-disclosure"><summary>National research strategy and ownership policy</summary><div class="industry-disclosure-body"><p class="muted">One shared scientific programme. Public and private institutions can contribute to every research phase; changing the split preserves progress.</p>' +
-            field(
-                'Public share (%)',
-                '<input id="research-public-share" type="number" min="0" max="100" step="5" value="' +
-                    s.publicShare +
-                    '">',
-            ) +
-            [0, 20, 50, 75, 100]
-                .map((share) =>
-                    btn(share + '% public', 'researchSystemPreset', share, s.publicShare === share),
-                )
-                .join(' ') +
-            '<div class="line"><span>Complementary share (draft)</span><b id="research-private-share-preview">' +
-            (100 - s.publicShare) +
-            '% private</b></div>' +
-            field(
-                'Investment',
-                choice('research-investment', ['limited', 'standard', 'high'], s.investment),
-            ) +
-            field(
-                'Design adoption',
-                choice('research-adoption', ['keep', 'review', 'accept'], s.adoption),
-            ) +
-            field(
-                'Maximum automatic adoption cost',
-                quantity('research-adoption-cap', s.adoptionCostCap, 0, 1),
-            ) +
-            btn('Apply strategy', 'researchSystemPolicy') +
-            btn(
-                s.automation ? 'Pause automatic planning' : 'Enable automatic planning',
-                'researchSystemAutomation',
-            ) +
-            row(
-                'Budget / spent last day',
-                s.lastDay < 0 ? unsettled : num(s.budget) + ' / ' + num(s.spent),
-            ) +
-            row(
-                'Work last day (public / private)',
-                s.lastDay < 0 ? unsettled : num(s.publicWork) + ' / ' + num(s.privateWork),
-            ) +
-            '</div></details>' +
-            '<details class="industry-disclosure"><summary>Research domain priorities</summary><div class="industry-disclosure-body">' +
-            '<div class="card-grid research-domain-priorities">' +
-            RESEARCH_DOMAINS.map(
-                (d) =>
-                    '<div class="industry-card"><b class="illustrated-heading">' +
-                    researchIcon(d) +
-                    ' ' +
-                    esc(humanize(d)) +
-                    '</b><small>Current priority: ' +
-                    esc(humanize(s.priorities[d])) +
-                    '</small>' +
-                    field(
-                        'Priority',
-                        choice(
-                            'research-priority-domain-' + d,
-                            ['low', 'normal', 'high'],
-                            s.priorities[d],
-                        ),
-                    ) +
-                    btn('Apply priority', 'researchSystemPriority', d) +
-                    '</div>',
-            ).join('') +
-            '</div></div></details>' +
-            section('Strategic goals') +
-            (s.goals
-                .map(
-                    (g) =>
-                        row(
-                            researchCatalog().find((t) => t.id === g.id)?.name ??
-                                nation.industry?.models[g.id]?.name ??
-                                g.id.replace('science:', 'Science: '),
-                            'Level ' + g.target,
-                        ) +
-                        '<p class="muted">Remaining path: ' +
-                        esc(
-                            (researchGoalPath(nation, g.id) ?? [])
-                                .map(
-                                    (id) =>
-                                        researchCatalog().find((t) => t.id === id)?.name ??
-                                        nation.industry?.models[id]?.name ??
-                                        id.replace('science:', 'Science: '),
-                                )
-                                .join(' → '),
-                        ) +
-                        '</p>',
-                )
-                .join('') ||
-                '<p class="muted">No explicit goals. Choose a technology to establish one.</p>') +
-            btn('Choose research goal', 'tab', 'technology') +
-            section('Active research projects') +
-            '<div class="strategic-research-list">' +
-            (projects || '<p class="muted">No active science or industrial projects.</p>') +
-            '</div>' +
-            section('Scientific knowledge') +
-            DISCIPLINES.map(
-                (d) =>
-                    '<div class="industry-card">' +
-                    row(d, num(s.knowledge[d])) +
-                    btn('Set science goal', 'researchSystemGoal', 'science:' + d) +
-                    '</div>',
-            ).join('')
-        );
-    if (view === 'researchDesigns')
-        return (
-            summary +
-            modelComparison(nation, comparedModel) +
-            (section('Government design contract') +
-                `<div class="industry-card research-design-contract">${field('Base model', '<select id="research-design-model">' + models.map((m) => opt(m.id, m.name, m.id === comparedModel)).join('') + '</select>')}
-      <p class="muted">Design improvements are bounded 0–1. Higher demands increase work and production cost. Substitutions require relevant research. Preview before commissioning to inspect work and performance.</p>
-      <div class="research-design-fields">${designStats.map((stat) => field(stat + ' (0–1)', quantity('research-design-' + stat, stat === 'firepower' ? 0.25 : 0, 0, 0.05, 1))).join('')}
-      ${field('Substitution', '<select id="research-design-substitution">' + substitutions.map((v) => opt(v, humanize(v))).join('') + '</select>')}</div>
-      <div class="row-actions">${btn('Preview design', 'researchSystemPreview', '', !models.length)}
-      ${btn('Commission design', 'researchSystemCommission', '', !models.length)}</div>
-      <p id="research-design-preview" aria-live="polite"></p>
-    </div>` +
-                section('Design offers') +
-                (s.offers
-                    .map(
-                        (o) =>
-                            `<div class="industry-card research-design-offer"><b class="illustrated-heading">${equipmentIcon(o.model.family)} ${esc(o.model.name)}</b>${row('Status', o.status)}${row('Adoption fee', num(o.fee) + ' funds')}${row('Work per item', num(o.model.work))}${btn('Adopt offer', 'researchSystemAdopt', o.model.id, o.status !== 'pending')}${btn('Decline offer', 'researchSystemDecline', o.model.id, o.status !== 'pending')}</div>`,
-                    )
-                    .join('') || '<p class="muted">No design offers.</p>') +
-                section('Foreign licensing and procurement') +
-                (partner
-                    ? `<div class="industry-card">${btn(partner.name + ' · Choose on map', 'pickCountry', 'research')}
-    ${field('Foreign model', '<select id="research-foreign-model">' + sellerModels.map((m) => opt(m.id, m.name + ' · ' + num(partner.industry?.inventory[m.id] ?? 0) + ' items in stock · license ' + num(Math.max(10, m.work * 5)) + ' funds')).join('') + '</select>')}
-    ${btn('Purchase manufacturing license', 'researchSystemLicense', partner.tag, !sellerModels.length)}
-    ${field('Procure quantity', quantity('research-procure-count', 1, 1))}
-    ${btn('Purchase equipment', 'researchSystemProcure', partner.tag, !sellerModels.length)}
-    <p class="muted">Procurement requires compatible domestic models and actual foreign stock. Price per item depends on model work cost.</p></div>`
-                    : '<p class="muted">No eligible foreign partners.</p>') +
-                Object.entries(s.licenses)
-                    .map(([id, l]) =>
-                        row(
-                            nation.industry?.models[id]?.name ?? id,
-                            l.seller + ' · ' + num(l.price) + ' funds',
-                        ),
-                    )
-                    .join(''))
-        );
+    const partner = partnerList.find((n) => n.tag === researchPartner) ?? partnerList[0];
+    const models = Object.values(partner?.industry?.models ?? {});
+    const goals = s.goals
+        .map((g, index) => {
+            const path = researchGoalPath(nation, g.id) ?? [];
+            return (
+                '<article class="industry-card strategic-research-row" data-research-id="' +
+                esc(g.id) +
+                '"><b>' +
+                esc(byId.get(g.id)?.name ?? nation.industry?.models[g.id]?.name ?? g.id) +
+                '</b><p>' +
+                (g.paused ? 'Paused' : path.length + ' capabilities remaining') +
+                '</p>' +
+                path
+                    .map((id) => {
+                        const c = byId.get(id)!,
+                            p = s.programs[id],
+                            progress = p?.progress ?? 0,
+                            eta = researchEstimateDays(nation, c);
+                        return (
+                            '<div class="line"><span>' +
+                            esc(c.name) +
+                            '</span><b>' +
+                            num(progress * 100) +
+                            '%</b></div><progress class="research-progress" aria-label="' +
+                            esc(c.name) +
+                            ' progress" value="' +
+                            progress +
+                            '" max="1"></progress><small>' +
+                            esc(p?.bottleneck || (p?.lastWork ? 'Advancing' : 'Queued')) +
+                            (eta !== null
+                                ? ' · ' + num(eta) + ' days at last work rate (approx.)'
+                                : '') +
+                            '</small>'
+                        );
+                    })
+                    .join('') +
+                '<div class="row-actions">' +
+                btn(g.paused ? 'Resume' : 'Pause', 'researchSystemPause', g.id) +
+                btn('Move up', 'researchSystemUp', g.id, index === 0) +
+                btn('Move down', 'researchSystemDown', g.id, index === s.goals.length - 1) +
+                btn('Cancel goal', 'researchSystemCancel', g.id) +
+                '</div></article>'
+            );
+        })
+        .join('');
     return (
-        '<section class="strategic-technology-graph">' +
-        technologyGraph(nation, available, selectedTech) +
-        '</section>' +
-        summary
+        section('National research') +
+        '<div class="strategic-overview research-investment-overview">' +
+        stat(
+            'Program slots',
+            String(settled ? s.slots : projected.slots) + (settled ? '' : ' projected'),
+        ) +
+        stat(
+            'Research work / funded capacity',
+            settled
+                ? num(s.work) + ' / ' + num(s.capacity)
+                : 'Pending / ' + num(projected.capacity),
+        ) +
+        stat(
+            'Funds spent / budget',
+            settled ? num(s.spent) + ' / ' + num(s.budget) : 'Pending / ' + num(projected.budget),
+        ) +
+        '</div><div class="row-actions">' +
+        (['limited', 'standard', 'high'] as const)
+            .map((v) => btn(humanize(v), 'researchSystemInvestment', v, s.investment === v))
+            .join('') +
+        '</div>' +
+        section('Research goals') +
+        '<details class="industry-card"><summary>Choose equipment capability</summary>' +
+        field(
+            'Model',
+            '<select id="research-model-goal">' +
+                Object.values(nation.industry?.models ?? {})
+                    .filter((m) =>
+                        Object.entries(m.requires ?? {}).some(
+                            ([id, level]) => (nation.tech[id] ?? 0) < level,
+                        ),
+                    )
+                    .map((m) => opt(m.id, m.name))
+                    .join('') +
+                '</select>',
+        ) +
+        btn('Set model research goal', 'researchSystemModelGoal') +
+        '</details>' +
+        (goals ||
+            '<p class="muted">Choose a capability below. Missing prerequisites are scheduled automatically.</p>') +
+        technologyGraph(nation, catalog, selectedTech) +
+        '<details class="industry-card"><summary>Equipment comparison and foreign procurement</summary>' +
+        modelComparison(nation, comparedModel) +
+        (partner
+            ? btn(partner.name + ' · Choose partner', 'pickCountry', 'research') +
+              field(
+                  'Foreign model',
+                  '<select id="research-foreign-model">' +
+                      models
+                          .map((m) =>
+                              opt(
+                                  m.id,
+                                  m.name +
+                                      ' · ' +
+                                      num(partner.industry?.inventory[m.id] ?? 0) +
+                                      ' in stock',
+                              ),
+                          )
+                          .join('') +
+                      '</select>',
+              ) +
+              btn('Purchase license', 'researchSystemLicense', partner.tag, !models.length) +
+              field('Quantity', quantity('research-procure-count', 1, 1)) +
+              btn('Purchase equipment', 'researchSystemProcure', partner.tag, !models.length)
+            : '<p>No eligible partners.</p>') +
+        '</details>'
     );
 }
-
 export function modelComparison(n: Nation, selected = '', other = ''): string {
     const models = Object.values(n.industry?.models ?? {});
     const a = models.find((m) => m.id === selected) ?? models[0];
@@ -1362,13 +1264,6 @@ export function modelComparison(n: Nation, selected = '', other = ''): string {
         '</tbody></table></section>'
     );
 }
-const designStats = ['firepower', 'protection', 'mobility', 'reliability', 'range'] as const;
-const substitutions: DesignOptions['substitution'][] = [
-    'none',
-    'mixed_airframe',
-    'electrical_substitution',
-    'material_efficiency',
-];
 let researchPartner = '';
 export function setResearchPartner(tag: string) {
     researchPartner = tag;
@@ -1379,95 +1274,35 @@ export function handleResearchAction(w: World, key: string, val: string): string
     const tag = w.player,
         n = w.nations[tag],
         s = researchState(n);
-    const p = s.projects.find((p) => p.id === Number(val));
     const result = (ok: boolean) =>
         ok
             ? 'Research order updated.'
-            : 'Research order rejected: check prerequisites, funding, capacity, model compatibility or relations.';
+            : 'Research order rejected: check prerequisites, funding, capacity or relations.';
     switch (key) {
-        case 'researchSystemPreset':
-            return result(setResearchPolicy(w, tag, { publicShare: Number(val) }));
-        case 'researchSystemPolicy': {
-            const investment = (['limited', 'standard', 'high'] as const).find(
-                (v) => v === value('research-investment'),
-            );
-            const adoption = (['keep', 'review', 'accept'] as const).find(
-                (v) => v === value('research-adoption'),
-            );
-            if (!investment || !adoption) return 'Invalid research policy.';
-            return result(
-                setResearchPolicy(w, tag, {
-                    publicShare: number('research-public-share'),
-                    investment,
-                    adoption,
-                    adoptionCostCap: number('research-adoption-cap'),
-                }),
-            );
+        case 'researchSystemInvestment': {
+            const investment = (['limited', 'standard', 'high'] as const).find((v) => v === val);
+            return result(!!investment && setResearchPolicy(w, tag, { investment }));
         }
-        case 'researchSystemAutomation':
-            return result(setResearchPolicy(w, tag, { automation: !s.automation }));
-        case 'researchSystemPriority': {
-            const domain = RESEARCH_DOMAINS.find((d) => d === val);
-            const priority = (['low', 'normal', 'high'] as const).find(
-                (v) => v === value('research-priority-domain-' + val),
-            );
-            return result(!!domain && !!priority && setResearchPriority(w, tag, domain, priority));
-        }
+        case 'researchSystemModelGoal':
+            return result(queueResearchGoal(w, tag, value('research-model-goal')));
         case 'researchSystemGoal':
             return result(queueResearchGoal(w, tag, val));
-        case 'researchSystemConfigure':
-            return result(
-                !!p &&
-                    configureResearchProject(
-                        w,
-                        tag,
-                        p.id,
-                        number('research-priority-' + p.id),
-                        p.paused,
-                    ),
-            );
-        case 'researchSystemPause':
-            return result(!!p && configureResearchProject(w, tag, p.id, p.priority, !p.paused));
-        case 'researchSystemCancel':
-            return confirm('Cancel this research project?')
-                ? result(cancelResearchProject(w, tag, Number(val)))
-                : 'No change.';
-        case 'researchSystemPreview':
-        case 'researchSystemCommission': {
-            const substitution = substitutions.find(
-                (v) => v === value('research-design-substitution'),
-            );
-            if (!substitution) return 'Invalid substitution.';
-            const options: DesignOptions = {
-                firepower: number('research-design-firepower'),
-                protection: number('research-design-protection'),
-                mobility: number('research-design-mobility'),
-                reliability: number('research-design-reliability'),
-                range: number('research-design-range'),
-                substitution,
-            };
-            const model = value('research-design-model'),
-                preview = previewDesign(n, model, options);
-            if (!preview) return 'Design exceeds competence or has unmet prerequisites.';
-            if (key === 'researchSystemPreview') {
-                const description =
-                    'Design preview: work/item ' +
-                    num(preview.model.work) +
-                    ' · difficulty ' +
-                    num(preview.difficulty) +
-                    ' · ' +
-                    Object.entries(preview.model.stats)
-                        .map(([k, v]) => k + ' ' + num(v))
-                        .join(', ');
-                const node = document.getElementById('research-design-preview');
-                if (node) node.textContent = description;
-                return description;
-            }
-            return result(commissionDesign(w, tag, model, options) !== null);
+        case 'researchSystemPause': {
+            const g = s.goals.find((g) => g.id === val);
+            return result(!!g && pauseResearchGoal(w, tag, val, !g.paused));
         }
-        case 'researchSystemAdopt':
-        case 'researchSystemDecline':
-            return result(adoptResearchOffer(w, tag, val, key === 'researchSystemAdopt'));
+        case 'researchSystemUp':
+        case 'researchSystemDown':
+            return result(
+                reorderResearchGoal(
+                    w,
+                    tag,
+                    val,
+                    s.goals.findIndex((g) => g.id === val) + (key === 'researchSystemUp' ? -1 : 1),
+                ),
+            );
+        case 'researchSystemCancel':
+            return result(cancelResearchGoal(w, tag, val));
         case 'researchSystemLicense':
             return result(licenseResearchModel(w, tag, val, value('research-foreign-model')));
         case 'researchSystemProcure':

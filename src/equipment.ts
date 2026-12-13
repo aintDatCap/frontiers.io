@@ -2,17 +2,23 @@ import type {
     EquipmentModel,
     IndustryState,
     ProductionLine,
-    ProductionGoal,
     Recipe,
     Sector,
 } from './industry-types';
-import { MATERIALS, PRODUCTION_GOALS } from './industry-types';
+import { MATERIALS } from './industry-types';
+import {
+    availableEstablishments,
+    lineEstablishments,
+    previewLineAssignments,
+} from './industry-establishments';
 import {
     addResource,
     allocateWork,
     availableCapacity,
     industry,
     allocateDockWork,
+    allocateLineWork,
+    lineEffectiveWork,
 } from './industrial-core';
 import {
     allocateNavalRefit,
@@ -20,8 +26,8 @@ import {
     militaryHull,
     minimumHullPort,
 } from './naval-equipment';
-import { equipmentDemand, productionGoalNeed } from './industrial-ai';
 import { reserveEquipmentShipment } from './strategy';
+import { canReceiveReplacements, replacementReach, reinforcementPriority } from './manpower';
 import { atWar, type Nation, type ProductionJob, type Unit, type World } from './types';
 
 // All quantities are integer equipment items; work/material costs are normalized game units.
@@ -148,6 +154,36 @@ const starting = [
 const base = Object.fromEntries(starting.map((m) => [m.id, m]));
 export const EQUIPMENT_CATALOG: Readonly<Record<string, EquipmentModel>> = {
     ...base,
+    armor_1940: {
+        ...base.armor_1936,
+        id: 'armor_1940',
+        name: 'Improved medium tank',
+        work: 1.65,
+        recipe: { ...base.armor_1936.recipe, metal: 1.25, rares: 0.3 },
+        stats: { ...neutral, attack: 1.18, defense: 1.15, reliability: 1.04 },
+        requires: { armor: 3, industry: 2 },
+        provenance: 'Improved medium tank capability',
+    },
+    rifle_1940: {
+        ...base.rifle_1936,
+        id: 'rifle_1940',
+        name: 'Improved infantry equipment',
+        work: 0.029,
+        recipe: { ...base.rifle_1936.recipe, copper: 0.15 },
+        stats: { ...neutral, attack: 1.14, defense: 1.08, reliability: 1.05 },
+        requires: { infantry: 3, industry: 2 },
+        provenance: 'Improved infantry equipment capability',
+    },
+    fighter_1940: {
+        ...base.fighter_1936,
+        id: 'fighter_1940',
+        name: 'Improved fighter',
+        work: 1.85,
+        recipe: { ...base.fighter_1936.recipe, aluminum: 0.95 },
+        stats: { ...neutral, attack: 1.18, speed: 1.14, range: 1.1 },
+        requires: { air: 3, industry: 2 },
+        provenance: 'Improved fighter capability',
+    },
     fighter_mixed: {
         ...base.fighter_1936,
         id: 'fighter_mixed',
@@ -249,126 +285,121 @@ function eligibleStock(n: Nation, family: string): string[] {
         .filter((id) => integer(s.inventory[id]) > 0 && s.models[id]?.family === family)
         .sort((a, b) => score(s.models[b]) - score(s.models[a]) || a.localeCompare(b));
 }
-function fill(n: Nation, gear: Gear, requirements: Gear, fraction = 1): boolean {
-    const s = industry(n),
-        held = heldByFamily(gear, n);
-    let complete = true;
-    for (const [family, count] of Object.entries(requirements)) {
-        let need = Math.max(0, count - (held[family] ?? 0));
-        if (!need) continue;
-        let quota = Math.min(need, Math.max(1, Math.ceil(count * fraction)));
-        for (const id of eligibleStock(n, family)) {
-            const q = take(s.inventory, id, quota);
-            put(gear, id, q);
-            quota -= q;
-            need -= q;
-            if (!quota) break;
-        }
-        if (need) complete = false;
-    }
-    return complete;
-}
 function returnGear(n: Nation, gear: Gear): void {
     for (const id of sorted(gear))
         put(industry(n).inventory, id, take(gear, id, integer(gear[id])));
 }
-const targetValid = (q: number | null) => q === null || (Number.isSafeInteger(q) && q >= 0);
 const controlledDock = (w: World, tag: string) =>
     w.provinces.some((p) => p.controller === tag && p.terrain !== 'sea' && p.port > 0);
 export function queueLine(
     w: World,
     tag: string,
     modelId: string,
-    capacity: number,
-    target: number | null = null,
-    goal: ProductionGoal = target !== null ? 'fixed-order' : 'continuous',
+    count: number,
+    locked = true,
 ): boolean {
     const n = w.nations[tag];
-    if (
-        !n ||
-        !Number.isFinite(capacity) ||
-        capacity <= 0 ||
-        !targetValid(target) ||
-        !PRODUCTION_GOALS.includes(goal) ||
-        (goal === 'fixed-order') !== (target !== null)
-    )
+    if (!n?.industry || !Number.isSafeInteger(count) || count <= 0 || typeof locked !== 'boolean')
         return false;
     const s = industry(n),
         m = s.models[modelId];
-    if (
-        !m ||
-        militaryHull(m) ||
-        !allowed(n, m) ||
-        (m.sector === 'shipbuilding' && !controlledDock(w, tag))
-    )
-        return false;
-    if (capacity > Math.max(s.installed[m.sector], s.effective[m.sector])) return false;
+    if (!m || militaryHull(m) || !allowed(n, m)) return false;
+    const assignments = previewLineAssignments(w, n, m.sector, count);
+    if (!assignments) return false;
     s.lines.push({
         id: s.nextId++,
         model: modelId,
-        goal,
-        capacity,
-        priority: 50,
+        assignments,
         efficiency: 0.35,
         experience: 0,
         retool: 0,
         carry: 0,
         produced: 0,
-        target,
         paused: false,
-        locked: false,
+        locked,
         output: 0,
         bottleneck: '',
     });
     return true;
 }
-type LinePatch = Partial<
-    Pick<ProductionLine, 'capacity' | 'priority' | 'target' | 'goal' | 'paused' | 'locked'>
->;
+export type LinePatch = { capacity?: number; paused?: boolean; locked?: boolean };
 export function updateLine(w: World, tag: string, id: number, patch: LinePatch): boolean {
     const n = w.nations[tag];
-    if (!n) return false;
+    if (!n?.industry) return false;
     const s = industry(n),
         l = s.lines.find((x) => x.id === id);
-    if (!l) return false;
-    const m = s.models[l.model];
-    if (!m) return false;
-    if (
-        patch.capacity !== undefined &&
-        (!Number.isFinite(patch.capacity) ||
-            patch.capacity < 0 ||
-            patch.capacity > Math.max(s.installed[m.sector], s.effective[m.sector]))
-    )
-        return false;
-    if (
-        patch.priority !== undefined &&
-        (!Number.isFinite(patch.priority) || patch.priority < 0 || patch.priority > 100)
-    )
-        return false;
-    if (
-        patch.target !== undefined &&
-        (!targetValid(patch.target) || (patch.target !== null && patch.target < l.produced))
-    )
-        return false;
-    const target = patch.target === undefined ? l.target : patch.target;
-    const goal =
-        patch.goal ??
-        (patch.target !== undefined ? (target !== null ? 'fixed-order' : 'continuous') : l.goal);
-    if (!PRODUCTION_GOALS.includes(goal) || (goal === 'fixed-order') !== (target !== null))
-        return false;
+    if (!l || !s.models[l.model]) return false;
     if (patch.paused !== undefined && typeof patch.paused !== 'boolean') return false;
     if (patch.locked !== undefined && typeof patch.locked !== 'boolean') return false;
     if (patch.capacity !== undefined) {
-        if (patch.capacity > l.capacity)
+        const assignments = previewLineAssignments(
+            w,
+            n,
+            s.models[l.model].sector,
+            patch.capacity,
+            l,
+        );
+        if (!assignments) return false;
+        const previous = lineEstablishments(l);
+        if (patch.capacity > previous)
             l.efficiency =
-                (l.efficiency * l.capacity + 0.35 * (patch.capacity - l.capacity)) / patch.capacity;
-        l.capacity = patch.capacity;
+                (l.efficiency * previous + 0.35 * (patch.capacity - previous)) / patch.capacity;
+        l.assignments = assignments;
     }
-    if (patch.priority !== undefined) l.priority = patch.priority;
-    if (patch.target !== undefined) l.target = patch.target;
-    l.goal = goal;
     if (patch.paused !== undefined) l.paused = patch.paused;
     if (patch.locked !== undefined) l.locked = patch.locked;
+    else if (patch.capacity !== undefined || patch.paused !== undefined) l.locked = true;
+    return true;
+}
+/** Transfer actual provincial commitments, atomically, within one specialization. */
+export function transferLineEstablishments(
+    w: World,
+    tag: string,
+    sourceId: number,
+    targetId: number,
+    count: number,
+): boolean {
+    const n = w.nations[tag],
+        s = n?.industry;
+    const source = s?.lines.find((l) => l.id === sourceId),
+        target = s?.lines.find((l) => l.id === targetId);
+    if (
+        !s ||
+        !source ||
+        !target ||
+        source === target ||
+        !Number.isSafeInteger(count) ||
+        count <= 0 ||
+        count > lineEstablishments(source) ||
+        s.models[source.model].sector !== s.models[target.model].sector
+    )
+        return false;
+    const sector = s.models[source.model].sector;
+    const moved: Record<number, number> = {};
+    let remaining = count;
+    for (const [id, q] of Object.entries(source.assignments)) {
+        const site = w.provinces.find((p) => p.id === Number(id));
+        if (
+            !site ||
+            site.controller !== tag ||
+            !site.industry ||
+            site.industry.installed[sector] < q
+        )
+            return false;
+        const take = Math.min(q, remaining);
+        if (take) moved[Number(id)] = take;
+        remaining -= take;
+        if (!remaining) break;
+    }
+    if (remaining) return false;
+    const previous = lineEstablishments(target);
+    for (const [id, q] of Object.entries(moved)) {
+        source.assignments[Number(id)] -= q;
+        if (!source.assignments[Number(id)]) delete source.assignments[Number(id)];
+        target.assignments[Number(id)] = (target.assignments[Number(id)] ?? 0) + q;
+    }
+    target.efficiency = (previous * target.efficiency + count * 0.35) / (previous + count);
+    source.locked = target.locked = true;
     return true;
 }
 export function cancelLine(w: World, tag: string, id: number): boolean {
@@ -380,7 +411,13 @@ export function cancelLine(w: World, tag: string, id: number): boolean {
     s.lines.splice(i, 1); // unfinished work is scrapped, not refunded
     return true;
 }
-export function switchLine(w: World, tag: string, id: number, modelId: string): boolean {
+export function switchLine(
+    w: World,
+    tag: string,
+    id: number,
+    modelId: string,
+    locked = true,
+): boolean {
     const n = w.nations[tag];
     if (!n) return false;
     const s = industry(n),
@@ -402,9 +439,8 @@ export function switchLine(w: World, tag: string, id: number, modelId: string): 
     l.model = m.id;
     l.efficiency = Math.max(0.15, l.efficiency * (similar ? 0.75 : 0.4));
     l.experience *= similar ? 0.7 : 0.25;
-    l.retool = Math.max(1, l.capacity * (similar ? 3 : 8));
-    // A switched line retains only the unfilled portion of its quantity contract.
-    if (l.target !== null) l.target = Math.max(0, l.target - l.produced);
+    l.retool = Math.max(1, lineEstablishments(l) * (similar ? 3 : 8));
+    l.locked = locked;
     l.carry = 0;
     l.produced = 0;
     l.output = 0;
@@ -455,21 +491,26 @@ export function initializeEquipment(w: World): void {
             }
         }
         for (const [sector, models] of bySector) {
-            const cap = Math.max(s.installed[sector], s.effective[sector]) * 0.8;
+            const free = availableEstablishments(w, n, sector);
+            // Keep at least one free site for services when there is room.
+            const cap = free > 0 ? Math.max(1, Math.floor(free * 0.8)) : 0;
             if (cap <= 0) continue;
             const weight = (m: EquipmentModel) => Math.max(1, (total[m.family] ?? 0) * m.work);
             const sum = models.reduce((x, m) => x + weight(m), 0);
-            for (const m of models) {
-                if (
-                    queueLine(
-                        w,
-                        tag,
-                        m.id,
-                        (cap * weight(m)) / sum,
-                        null,
-                        m.family === 'convoy' ? 'continuous' : 'meet-demand',
-                    )
-                ) {
+            const shares = models.map((m) => {
+                const exact = (cap * weight(m)) / sum;
+                return { m, exact, count: Math.floor(exact) };
+            });
+            let rest = cap - shares.reduce((a, x) => a + x.count, 0);
+            shares.sort(
+                (a, b) => b.exact - b.count - (a.exact - a.count) || a.m.id.localeCompare(b.m.id),
+            );
+            for (const x of shares) {
+                if (rest > 0) {
+                    x.count++;
+                    rest--;
+                }
+                if (x.count > 0 && queueLine(w, tag, x.m.id, x.count, false)) {
                     const line = s.lines.at(-1);
                     if (line) line.efficiency = 0.55;
                 }
@@ -477,45 +518,32 @@ export function initializeEquipment(w: World): void {
         }
     }
 }
-export function dailyProductionLines(
-    w: World,
-    n: Nation,
-    units = w.units.filter((u) => u.tag === n.tag),
-): void {
-    const s = industry(n),
-        demand = equipmentDemand(n, units, n.ai && n.tag !== w.player),
-        familyStock = { ...demand.stock },
-        dock =
-            !s.lines.some((l) => s.models[l.model]?.sector === 'shipbuilding') ||
-            controlledDock(w, n.tag);
-    for (const l of [...s.lines].sort((a, b) => b.priority - a.priority || a.id - b.id)) {
+export function dailyProductionLines(_w: World, n: Nation, _units?: readonly Unit[]): void {
+    const s = industry(n);
+    for (const l of [...s.lines].sort((a, b) => a.id - b.id)) {
         l.output = 0;
         const m = s.models[l.model];
         if (!m || militaryHull(m) || !allowed(n, m)) {
             l.bottleneck = 'Unavailable design';
             continue;
         }
-        const needed = productionGoalNeed(l, m, demand, familyStock[m.family] ?? 0);
-        if (l.paused || l.capacity <= 0 || needed <= 0 || (m.sector === 'shipbuilding' && !dock)) {
+        const requested = lineEffectiveWork(n, l);
+        if (l.paused || lineEstablishments(l) <= 0 || requested <= 0) {
             l.bottleneck = l.paused
                 ? 'Paused'
-                : needed <= 0
-                  ? 'Target reached'
-                  : !dock && m.sector === 'shipbuilding'
-                    ? 'No controlled port'
-                    : 'Idle';
-            l.efficiency = Math.max(0.15, l.efficiency - 0.001);
-            l.experience = Math.max(0, l.experience - 0.001);
+                : lineEstablishments(l) <= 0
+                  ? 'No establishments assigned'
+                  : 'Establishments unavailable';
             continue;
         }
         if (l.retool > 0) {
             l.retool = Math.max(
                 0,
                 l.retool -
-                    allocateWork(
+                    allocateLineWork(
                         n,
-                        m.sector,
-                        Math.min(l.capacity, l.retool),
+                        l,
+                        Math.min(requested, l.retool),
                         { energy: 0.3, metal: 0.05 },
                         'Retooling ' + m.id,
                     ),
@@ -524,12 +552,8 @@ export function dailyProductionLines(
             continue;
         }
         const efficiency = clamp(l.efficiency, 0.15, 1);
-        const requested = Math.min(
-            l.capacity,
-            (Math.max(0, needed - l.carry) * m.work) / efficiency,
-        );
-        let limit = Math.min(requested, availableCapacity(n, m.sector));
-        let bottleneck = limit < requested ? 'Sector capacity' : '';
+        let limit = requested;
+        let bottleneck = '';
         for (const [key, rate] of Object.entries(m.recipe)) {
             if (rate <= 0) continue;
             const available =
@@ -539,14 +563,13 @@ export function dailyProductionLines(
                 bottleneck = key + ' shortage';
             }
         }
-        const actual = allocateWork(n, m.sector, requested, m.recipe, 'Equipment ' + m.id);
+        const actual = allocateLineWork(n, l, requested, m.recipe, 'Equipment ' + m.id);
         const progress = l.carry + (actual * efficiency) / m.work;
-        const q = Math.min(needed, Math.floor(progress + 1e-9));
+        const q = Math.floor(progress + 1e-9);
         l.carry = clamp(progress - q, 0, 1 - 1e-10);
         l.output = q;
         l.produced += q;
         put(s.inventory, m.id, q);
-        familyStock[m.family] = (familyStock[m.family] ?? 0) + q;
         l.bottleneck =
             actual + 1e-8 < requested ? bottleneck || 'Capacity or material shortage' : '';
         if (actual > 0) {
@@ -554,31 +577,13 @@ export function dailyProductionLines(
             l.efficiency = clamp(
                 l.efficiency +
                     (0.012 + 0.001 * Math.min(5, n.tech.standardization ?? 0)) *
-                        Math.min(1, actual / Math.max(0.001, l.capacity)) *
+                        Math.min(1, actual / Math.max(0.001, requested)) *
                         (1 - l.efficiency),
                 0.15,
                 1,
             );
         } else l.efficiency = Math.max(0.15, l.efficiency - 0.0005);
     }
-}
-export function acquireJobEquipment(
-    w: World,
-    n: Nation,
-    j: ProductionJob,
-    brigades: readonly string[],
-): boolean {
-    const requirements = equipmentRequirements(brigades);
-    const naval = brigades.some((b) => EQUIPMENT_CATALOG[b + '_1936']?.sector === 'shipbuilding');
-    if (
-        naval &&
-        !w.provinces.some(
-            (p) =>
-                p.id === j.province && p.controller === n.tag && p.port > 0 && p.terrain !== 'sea',
-        )
-    )
-        return false;
-    return fill(n, (j.equipment ??= {}), requirements);
 }
 export function equipCompletedUnit(u: Unit, j: ProductionJob): void {
     // Transfer ownership of the exact reservation, including mixed models; a repeat is a no-op.
@@ -588,7 +593,10 @@ export function equipCompletedUnit(u: Unit, j: ProductionJob): void {
         put(gear, id, take(j.equipment, id, integer(j.equipment[id])));
 }
 export function refundJobEquipment(n: Nation, j: ProductionJob): void {
-    if (j.equipment && n.industry) returnGear(n, j.equipment);
+    if (!n.industry) return;
+    if (j.equipment) returnGear(n, j.equipment);
+    const s: IndustryState = n.industry;
+    for (const history of Object.values(s.gearAllocation ?? {})) delete history['j:' + j.id];
 }
 export function refundUnitEquipment(n: Nation, u: Unit): void {
     if (u.equipment && n.industry) returnGear(n, u.equipment);
@@ -603,7 +611,20 @@ export function reconcileUnitEquipment(n: Nation, u: Unit): void {
         remaining[family] = (remaining[family] ?? 0) - keep;
         put(n.industry.inventory, id, take(u.equipment, id, integer(u.equipment[id]) - keep));
     }
-    fill(n, u.equipment, needed);
+    // New deficits compete in the next shared replacement settlement.
+}
+/** Specialized training requires each equipment family, not the average stock. */
+export function trainingEquipmentFraction(
+    n: Nation,
+    j: ProductionJob,
+    brigades: readonly string[],
+): number {
+    const required = equipmentRequirements(brigades);
+    const held = heldByFamily(j.equipment ?? {}, n);
+    return Math.min(
+        1,
+        ...Object.entries(required).map(([family, count]) => clamp((held[family] ?? 0) / count)),
+    );
 }
 export function equipmentReadiness(u: Unit, n?: Nation): number {
     const requirements = equipmentRequirements(u.brigades),
@@ -754,21 +775,33 @@ export function recycleEquipment(n: Nation, modelId: string, amount: number): bo
     }
     return true;
 }
-export function dailyEquipment(w: World, n: Nation, units: readonly Unit[]): void {
-    const s = industry(n);
+type TrainingEquipmentDemand = {
+    job: ProductionJob;
+    brigades: readonly string[];
+};
+
+// Per-family virtual finish ticks are durable simulation state, not inventory.
+// Six ticks per item give Low/Normal/High weights 1:2:3 exactly.
+type AllocationHistory = Record<string, Record<string, number>>;
+type AllocationRequest = {
+    key: string;
+    gear: Gear;
+    cap: number;
+    step: number;
+    finish: number;
+    grant: number;
+};
+
+export function dailyEquipment(
+    w: World,
+    n: Nation,
+    units: readonly Unit[],
+    trainees: readonly TrainingEquipmentDemand[] = [],
+    reach = replacementReach(w, n),
+): void {
+    const s: IndustryState = industry(n);
     const byId = new Map(w.units.map((u) => [u.id, u]));
     const provinces = provinceIndex(w);
-    const priority = (u: Unit): number => {
-        const seen = new Set<number>();
-        let current: Unit | undefined = u;
-        while (current && !seen.has(current.id) && current.tag === u.tag) {
-            if (current.reinforcementPriority !== undefined) return current.reinforcementPriority;
-            seen.add(current.id);
-            current = current.parent === null ? undefined : byId.get(current.parent);
-        }
-        return 1;
-    };
-    runEquipmentOrders(w, n);
     repair(
         w,
         n,
@@ -776,19 +809,124 @@ export function dailyEquipment(w: World, n: Nation, units: readonly Unit[]): voi
             (id) => s.damaged[id] > 0 && s.models[id]?.sector === 'shipbuilding',
         ) || controlledDock(w, n.tag),
     );
-    for (const u of [...units]
-        .filter((u) => u.tag === n.tag)
-        .sort((a, b) => priority(b) - priority(a) || a.id - b.id)) {
-        if (u.strength <= 0 || u.supply <= 0 || !u.equipment) continue;
-        const p = provinces.get(u.province);
-        if (!p || (u.kind === 'naval' && (p.controller !== n.tag || p.port <= 0))) continue;
-        fill(
-            n,
+    const requests = new Map<string, AllocationRequest[]>();
+    const add = (
+        key: string,
+        gear: Gear,
+        brigades: readonly string[],
+        weight: number,
+        fraction: number,
+    ) => {
+        const held = heldByFamily(gear, n);
+        for (const [family, required] of Object.entries(equipmentRequirements(brigades))) {
+            const cap = Math.min(
+                Math.max(0, required - (held[family] ?? 0)),
+                Math.max(1, Math.ceil(required * fraction)),
+            );
+            if (!cap) continue;
+            const list = requests.get(family) ?? [];
+            list.push({ key, gear, cap, step: 6 / weight, finish: 0, grant: 0 });
+            requests.set(family, list);
+        }
+    };
+    for (const u of units) {
+        if (
+            u.tag !== n.tag ||
+            !u.equipment ||
+            !canReceiveReplacements(u, provinces.get(u.province), reach)
+        )
+            continue;
+        add(
+            'u:' + u.id,
             u.equipment,
-            equipmentRequirements(u.brigades),
+            u.brigades,
+            1 + clamp(Math.round(reinforcementPriority(u, byId)), 0, 2),
             clamp(u.supply / 100) * (u.order.length ? 0.025 : 0.1),
         );
     }
+    for (const { job, brigades } of trainees) {
+        if (!n.production.includes(job) || !reach.has(job.province)) continue;
+        // Naval trainees receive only finished hulls from their own dock.
+        if (brigades.some((b) => EQUIPMENT_CATALOG[b + '_1936']?.sector === 'shipbuilding'))
+            continue;
+        add(
+            'j:' + job.id,
+            (job.equipment ??= {}),
+            brigades,
+            job.priority === 75 ? 3 : job.priority === 25 ? 1 : 2,
+            1,
+        );
+    }
+
+    const history: AllocationHistory = {};
+    for (const [family, list] of requests) {
+        const previous = s.gearAllocation?.[family] ?? {};
+        // Join at the back of the bounded virtual clock, not ahead of pending requests.
+        const stock = eligibleStock(n, family);
+        const available = stock.reduce((sum, id) => sum + integer(s.inventory[id]), 0);
+        const budget = Math.min(
+            available,
+            list.reduce((sum, r) => sum + r.cap, 0),
+        );
+        const validFinish = (v: number) => (Number.isSafeInteger(v) && v >= 0 ? Math.min(v, 6) : 0);
+        const join = Object.values(previous).reduce((max, v) => Math.max(max, validFinish(v)), 0);
+        let high = 0;
+        for (const r of list) {
+            const prior = previous[r.key];
+            r.finish = prior === undefined ? join : validFinish(prior);
+            high = Math.max(high, r.finish + r.step * r.cap);
+        }
+        // Batch all virtual finish events below a common threshold. This
+        // implements weighted fair queuing without looping over every rifle.
+        const quota = (r: AllocationRequest, t: number) =>
+            Math.min(r.cap, Math.max(0, Math.floor((t - r.finish) / r.step)));
+        let low = 0;
+        while (low < high) {
+            const mid = Math.ceil((low + high) / 2);
+            if (list.reduce((sum, r) => sum + quota(r, mid), 0) <= budget) low = mid;
+            else high = mid - 1;
+        }
+        let remaining = budget;
+        for (const r of list) {
+            r.grant = quota(r, low);
+            remaining -= r.grant;
+        }
+        // At the next tick, ties are deterministic and at most one item per
+        // request remains to award.
+        list.sort(
+            (a, b) =>
+                a.finish + a.step * (a.grant + 1) - (b.finish + b.step * (b.grant + 1)) ||
+                a.key.localeCompare(b.key),
+        );
+        for (const r of list) {
+            if (remaining > 0 && r.grant < r.cap) {
+                r.grant++;
+                remaining--;
+            }
+        }
+        let model = 0;
+        for (const r of list) {
+            let needed = r.grant;
+            while (needed > 0 && model < stock.length) {
+                const id = stock[model];
+                const q = take(s.inventory, id, needed);
+                put(r.gear, id, q);
+                needed -= q;
+                if (!integer(s.inventory[id])) model++;
+            }
+            r.finish += (r.grant - needed) * r.step;
+        }
+        const pending = list.filter((r) => r.grant < r.cap);
+        const origin = pending.reduce((min, r) => Math.min(min, r.finish), Infinity);
+        if (pending.length)
+            history[family] = Object.fromEntries(
+                list
+                    .filter((r) => !r.key.startsWith('j:') || r.grant < r.cap)
+                    .map((r) => [r.key, Math.min(6, Math.max(0, r.finish - origin))]),
+            );
+    }
+    s.gearAllocation = history;
+    runEquipmentOrders(w, n, reach);
 }
 export function refitUnit(w: World, id: number, modelId: string, amount: number): boolean {
     const u = w.units.find((v) => v.id === id),
@@ -809,7 +947,7 @@ export function refitUnit(w: World, id: number, modelId: string, amount: number)
         !m ||
         !p ||
         p.controller !== n.tag ||
-        u.supply <= 0 ||
+        !canReceiveReplacements(u, p, replacementReach(w, n)) ||
         (m.sector === 'shipbuilding' && p.port <= 0) ||
         integer(s.inventory[modelId]) < amount
     )
@@ -928,7 +1066,7 @@ export function cancelEquipmentOrder(n: Nation, id: number): boolean {
     s.maintenance.splice(i, 1);
     return true;
 }
-export function runEquipmentOrders(w: World, n: Nation): void {
+export function runEquipmentOrders(w: World, n: Nation, reach = replacementReach(w, n)): void {
     const s = industry(n);
     s.maintenance = s.maintenance.filter((j) => {
         const m = s.models[j.model];
@@ -947,7 +1085,8 @@ export function runEquipmentOrders(w: World, n: Nation): void {
         const u = w.units.find((u) => u.id === j.unit && u.tag === n.tag),
             p = u && provinceIndex(w).get(u.province);
         if (!u || !u.equipment || !p) return false;
-        if (u.order.length || u.supply <= 0 || p.controller !== n.tag) return true;
+        if (u.order.length || p.controller !== n.tag || !canReceiveReplacements(u, p, reach))
+            return true;
         const old = sorted(u.equipment).find(
             (key) =>
                 key !== m.id &&

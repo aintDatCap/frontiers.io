@@ -1,15 +1,19 @@
+import { industrialProjectWork } from './industrial-projects';
+import { validPlanAuthority } from './plans';
+import { belongsToGroup } from './theaters';
 import {
     MATERIALS,
     SECTORS,
     STOCKS,
     RESERVE_POLICIES,
     INDUSTRIAL_MANAGEMENT,
-    PRODUCTION_PRIORITIES,
 } from './industry-types';
 import { INPUTS } from './industrial-core';
+import { MISSIONS } from './operations';
 import { validateResearch } from './research-system';
 import { EQUIPMENT_CATALOG, equipmentRequirements } from './equipment';
 import { BUILD_ITEMS, buildPersonnel } from './economy';
+import { PARTIES, MINISTER_ROLES, MINISTERS, OCCUPATION_POLICIES } from './government';
 import type { World, Province, Unit, Nation } from './types';
 import type { MapData } from './game';
 const obj = (x: unknown): x is Record<string, unknown> =>
@@ -162,7 +166,7 @@ export function checkWorld(x: unknown): World {
             !numericRecord(n.spies, 0, 100) ||
             !obj(n.laws) ||
             !Object.values(n.laws).every((v) => str(v)) ||
-            !num(n.reinforcementBudget, 0, 100) ||
+            Object.hasOwn(n, 'reinforcementBudget') ||
             !numericRecord(n.leadershipBudget, 0, 100) ||
             !leadershipKeys.every((k) => Object.hasOwn(n.leadershipBudget, k)) ||
             typeof n.ai !== 'boolean' ||
@@ -172,43 +176,34 @@ export function checkWorld(x: unknown): World {
         if (!int(n.resources.manpower) || !validManpower(n.manpower))
             return fail('manpower ' + tag);
         if (
+            !n.production.every(obj) ||
             new Set(n.production.map((j) => j.id)).size !== n.production.length ||
             !validIndustry(n) ||
             !n.researchSystem ||
             !validateResearch(n)
         )
             return fail('industry ' + tag);
-        for (const j of n.production)
+        for (const j of n.production) {
+            const b = BUILD_ITEMS.find((item) => item.id === j.item);
             if (
-                !obj(j) ||
-                !int(j.id) ||
+                !b ||
+                !int(j.id, 1) ||
                 (j.priority !== undefined && ![25, 50, 75].includes(j.priority)) ||
-                !str(j.item) ||
-                !num(j.progress) ||
-                !num(j.cost, 0.00001) ||
-                !num(j.days, 0.00001) ||
+                j.cost !== b.cost ||
+                !int(j.days, Math.max(1, Math.ceil(b.days * 0.65))) ||
+                j.days > b.days ||
+                !num(j.progress, 0, j.days) ||
                 !int(j.province) ||
                 (j.deploymentHQ !== undefined &&
                     (!int(j.deploymentHQ, 1) ||
                         j.deploymentHQ >= w.nextUnitId ||
-                        !['land', 'hq'].includes(
-                            BUILD_ITEMS.find((b) => b.id === j.item)?.kind ?? '',
-                        ))) ||
+                        !['land', 'hq'].includes(b.kind ?? ''))) ||
                 (j.reserve !== undefined &&
-                    (typeof j.reserve !== 'boolean' ||
-                        (j.reserve &&
-                            BUILD_ITEMS.find((b) => b.id === j.item)?.kind !== 'land'))) ||
-                (j.reservedPersonnel !== undefined &&
-                    (!int(j.reservedPersonnel) ||
-                        j.reservedPersonnel !==
-                            (BUILD_ITEMS.find((b) => b.id === j.item)
-                                ? buildPersonnel(
-                                      BUILD_ITEMS.find((b) => b.id === j.item)!,
-                                      j.reserve,
-                                  )
-                                : 0)))
+                    (typeof j.reserve !== 'boolean' || (j.reserve && b.kind !== 'land'))) ||
+                j.reservedPersonnel !== buildPersonnel(b, j.reserve)
             )
                 return fail('production job');
+        }
     }
     for (const p of w.provinces) {
         if (
@@ -240,8 +235,13 @@ export function checkWorld(x: unknown): World {
             return fail('industrial site ' + p.id);
         ids.add(p.id);
     }
+    const adjacency = new Map(w.provinces.map((p) => [p.id, new Set(p.neighbors)]));
     for (const p of w.provinces)
-        if (p.neighbors.some((n) => !ids.has(n) || n === p.id)) return fail('invalid adjacency');
+        if (
+            adjacency.get(p.id)!.size !== p.neighbors.length ||
+            p.neighbors.some((n) => n === p.id || !adjacency.get(n)?.has(p.id))
+        )
+            return fail('invalid adjacency');
     for (const n of Object.values(w.nations))
         if (
             !ids.has(n.capital) ||
@@ -250,6 +250,38 @@ export function checkWorld(x: unknown): World {
             Object.keys(n.industry!.docks).some((id) => !ids.has(Number(id)))
         )
             return fail('invalid capital or build site');
+    const sites = new Map(w.provinces.map((p) => [p.id, p]));
+    for (const n of Object.values(w.nations)) {
+        const used = new Map<string, number>();
+        const reserve = (id: number, sector: (typeof SECTORS)[number], count: number) => {
+            const p = sites.get(id);
+            if (
+                !p?.industry ||
+                p.controller !== n.tag ||
+                p.terrain === 'sea' ||
+                (sector === 'shipbuilding' && p.port <= 0)
+            )
+                return false;
+            const key = id + ':' + sector;
+            const total = (used.get(key) ?? 0) + count;
+            used.set(key, total);
+            return total <= p.industry.installed[sector];
+        };
+        for (const l of n.industry!.lines)
+            for (const [id, count] of Object.entries(l.assignments))
+                if (!reserve(Number(id), n.industry!.models[l.model].sector, count))
+                    return fail('overcommitted industrial establishments');
+        for (const j of n.industry!.projects)
+            if (
+                j.kind === 'retool' &&
+                (!j.from ||
+                    !j.sector ||
+                    j.from === 'shipbuilding' ||
+                    j.sector === 'shipbuilding' ||
+                    !reserve(j.province, j.from, j.amount))
+            )
+                return fail('invalid conversion commitment');
+    }
     for (const u of w.units) {
         if (
             !obj(u) ||
@@ -271,21 +303,371 @@ export function checkWorld(x: unknown): World {
             !u.order.every((id) => ids.has(id)) ||
             !num(u.progress, 0, 1000) ||
             !(u.parent === null || int(u.parent, 1)) ||
-            !num(u.experience, 0, 100)
+            !num(u.experience, 0, 100) ||
+            !validCommand(u, ids)
         )
             return fail('formation ' + String(u?.id));
         if (!validFormationGear(u.equipment, w.nations[u.tag], u.brigades))
             return fail('formation equipment ' + u.id);
         units.add(u.id);
     }
+    if (!validParents(w.units)) return fail('formation parent');
+    if (!validCampaign(w, tags, ids)) return fail('campaign');
+    if (!validGovernment(w, tags, ids)) return fail('government');
+    if (!validOperations(w, ids)) return fail('operations');
     for (const k of w.wars) {
         const [a, b, ...rest] = k.split(':');
         if (rest.length || a >= b || !tags.has(a) || !tags.has(b)) return fail('war key');
     }
+    if (!validPlanState(w, tags, ids)) return fail('operational plan or command authority');
     if (!validTradeState(w, tags, ids)) return fail('trade or convoy state');
     if (new Set(w.wars).size !== w.wars.length) return fail('duplicate war');
     if (w.units.some((u) => u.id >= w.nextUnitId)) return fail('formation counter');
     return w;
+}
+const dayOf = (w: World) => Math.floor(w.hour / 24);
+const provinceRecord = (value: unknown, ids: Set<number>): value is Record<string, unknown> =>
+    obj(value) &&
+    Object.keys(value).every((key) => String(Number(key)) === key && ids.has(Number(key)));
+const tagRecord = (value: unknown, tags: Set<string>): value is Record<string, unknown> =>
+    obj(value) && Object.keys(value).every((key) => tags.has(key));
+const oneOf = (value: unknown, options: readonly string[]) =>
+    typeof value === 'string' && options.includes(value);
+const warKeys = (value: unknown, tags: Set<string>) =>
+    Array.isArray(value) &&
+    value.every((key) => {
+        if (!str(key, 32)) return false;
+        const [a, b, ...rest] = key.split(':');
+        return !rest.length && a < b && tags.has(a) && tags.has(b);
+    });
+
+function validCampaign(w: World, tags: Set<string>, ids: Set<number>): boolean {
+    const c = (w as World & { campaign?: unknown }).campaign;
+    if (
+        !obj(c) ||
+        c.version !== 1 ||
+        !int(c.startedDay) ||
+        c.startedDay > dayOf(w) ||
+        !obj(c.completed) ||
+        !Object.values(c.completed).every((hour) => int(hour) && hour <= w.hour) ||
+        !tagRecord(c.alignment, tags) ||
+        !Object.values(c.alignment).every((row) => numericRecord(row, 0, 100)) ||
+        !tagRecord(c.threat, tags) ||
+        !numericRecord(c.threat, 0, 100) ||
+        !tagRecord(c.policies, tags) ||
+        !Object.values(c.policies).every((policy) =>
+            oneOf(policy, ['civilian', 'mobilization', 'industry', 'logistics']),
+        ) ||
+        !Array.isArray(c.agreements) ||
+        !Array.isArray(c.warGoals) ||
+        !tagRecord(c.statistics, tags) ||
+        !warKeys(c.knownWars, tags) ||
+        typeof c.hadWar !== 'boolean' ||
+        !Array.isArray(c.opponents) ||
+        !c.opponents.every((tag) => str(tag, 12) && tags.has(tag) && tag !== w.player)
+    )
+        return false;
+    const parties = (entry: Record<string, unknown>) =>
+        str(entry.from, 12) &&
+        tags.has(entry.from) &&
+        str(entry.to, 12) &&
+        tags.has(entry.to) &&
+        entry.from !== entry.to;
+    if (
+        !c.agreements.every(
+            (a) =>
+                obj(a) &&
+                parties(a) &&
+                oneOf(a.kind, ['nonaggression', 'access', 'guarantee', 'lend-lease']) &&
+                int(a.since) &&
+                a.since <= dayOf(w) &&
+                (a.expires === null || (int(a.expires) && a.expires > a.since)) &&
+                num(a.delivered),
+        )
+    )
+        return false;
+    if (
+        !c.warGoals.every(
+            (g) =>
+                obj(g) &&
+                parties(g) &&
+                oneOf(g.kind, ['capital', 'liberation']) &&
+                int(g.province) &&
+                ids.has(g.province) &&
+                typeof g.achieved === 'boolean',
+        )
+    )
+        return false;
+    const stats = [
+        'strengthLost',
+        'unitsLost',
+        'landLost',
+        'landGained',
+        'industrialCapacityLost',
+        'victoryPointsLost',
+        'navalUnitsLost',
+        'airUnitsLost',
+        'aidReceived',
+        'aidSent',
+    ];
+    if (
+        !Object.values(c.statistics).every((row) => obj(row) && stats.every((key) => num(row[key])))
+    )
+        return false;
+    const o = c.observation;
+    if (
+        !obj(o) ||
+        !obj(o.units) ||
+        !Object.entries(o.units).every(
+            ([id, u]) =>
+                int(Number(id), 1) &&
+                Number(id) < w.nextUnitId &&
+                obj(u) &&
+                str(u.tag, 12) &&
+                tags.has(u.tag) &&
+                oneOf(u.kind, ['land', 'air', 'naval', 'hq']) &&
+                num(u.strength, 0, 100),
+        ) ||
+        !provinceRecord(o.provinces, ids) ||
+        !Object.values(o.provinces).every(
+            (p) => obj(p) && str(p.controller, 12) && num(p.ic) && num(p.vp),
+        )
+    )
+        return false;
+    if (!(
+        c.end === null ||
+        (obj(c.end) &&
+            int(c.end.hour) &&
+            c.end.hour === w.hour &&
+            oneOf(c.end.reason, ['defeat', 'victory', 'time-limit']) &&
+            (c.end.winner === null || str(c.end.winner)))
+    ))
+        return false;
+
+    // Creation runs strategy alone; ordinary daily ticks run all subsystems,
+    // including research when goals are paused or no programs can be funded.
+    const day = dayOf(w);
+    const initial = day === c.startedDay;
+    const expected = initial ? -1 : day;
+    const government = (w as World & { government?: unknown }).government;
+    const strategy = (w as World & { strategy?: unknown }).strategy;
+    return (
+        c.lastDay === expected &&
+        c.lastStatsHour === day * 24 &&
+        obj(government) &&
+        government.lastDay === (initial ? day - 1 : day) &&
+        obj(strategy) &&
+        strategy.lastDay === day &&
+        (initial ? strategy.lastTradeDay === undefined : strategy.lastTradeDay === day) &&
+        Object.values(w.nations).every(
+            (n) =>
+                n.industry!.lastDay === expected &&
+                n.manpower!.lastDay === expected &&
+                n.researchSystem!.lastDay === expected,
+        )
+    );
+}
+
+function validGovernment(w: World, tags: Set<string>, ids: Set<number>): boolean {
+    const g = (w as World & { government?: unknown }).government;
+    if (
+        !obj(g) ||
+        g.version !== 1 ||
+        !tagRecord(g.nations, tags) ||
+        !provinceRecord(g.occupations, ids)
+    )
+        return false;
+    const partyId = (id: unknown) => PARTIES.some((p) => p.id === id);
+    for (const tag of tags) {
+        const n = g.nations[tag];
+        if (
+            !obj(n) ||
+            !oneOf(n.regime, ['parliamentary', 'single-party', 'executive']) ||
+            !partyId(n.rulingParty) ||
+            !obj(n.parties) ||
+            !obj(n.ministers) ||
+            !num(n.politicalCapital, 0, 100) ||
+            !(n.nextElectionDay === null || int(n.nextElectionDay)) ||
+            !str(n.occupationPolicy) ||
+            !Object.hasOwn(OCCUPATION_POLICIES, n.occupationPolicy)
+        )
+            return false;
+        const parties = n.parties,
+            ministers = n.ministers;
+        if (
+            !PARTIES.every(({ id }) => {
+                const p = parties[id];
+                return obj(p) && num(p.popularity, 0, 100) && num(p.organization, 0, 100);
+            })
+        )
+            return false;
+        if (
+            !MINISTER_ROLES.every(
+                (role) =>
+                    ministers[role] === null ||
+                    MINISTERS.some((m) => m.role === role && m.id === ministers[role]),
+            )
+        )
+            return false;
+        const e = n.lastElection;
+        if (e !== null) {
+            if (!obj(e) || !int(e.day) || e.day > dayOf(w) || !partyId(e.winner) || !obj(e.votes))
+                return false;
+            const votes = e.votes;
+            if (!PARTIES.every(({ id }) => num(votes[id], 0, 100))) return false;
+        }
+    }
+    return Object.values(g.occupations).every(
+        (o) =>
+            obj(o) &&
+            str(o.owner, 12) &&
+            str(o.controller, 12) &&
+            tags.has(o.controller) &&
+            num(o.resistance, 0, 90),
+    );
+}
+
+function validOperations(w: World, ids: Set<number>): boolean {
+    const o = (w as World & { operations?: unknown }).operations;
+    return (
+        obj(o) &&
+        !Object.hasOwn(o, 'active') &&
+        provinceRecord(o.airControl, ids) &&
+        numericRecord(o.airControl) &&
+        provinceRecord(o.navalControl, ids) &&
+        numericRecord(o.navalControl)
+    );
+}
+
+function validParents(units: Unit[]): boolean {
+    const byId = new Map(units.map((u) => [u.id, u]));
+    const checked = new Set<number>();
+    for (const u of units) {
+        const path = new Set<number>();
+        let current = u;
+        while (!checked.has(current.id)) {
+            if (path.has(current.id)) return false;
+            path.add(current.id);
+            if (current.parent === null) break;
+            const parent = byId.get(current.parent);
+            if (!parent || parent.kind !== 'hq' || parent.tag !== current.tag) return false;
+            current = parent;
+        }
+        for (const id of path) checked.add(id);
+    }
+    return true;
+}
+
+/** Completed/blocked plans may keep historical IDs, but live authority must resolve. */
+function validPlanState(w: World, tags: Set<string>, ids: Set<number>): boolean {
+    const state = w.plans;
+    const plans = new Map<number, NonNullable<World['plans']>['plans'][number]>();
+    const assigned = new Set<number>();
+    const byId = new Map(w.units.map((u) => [u.id, u]));
+    if (state !== undefined) {
+        if (!obj(state) || !int(state.nextPlanId, 1) || !Array.isArray(state.plans)) return false;
+        for (const p of state.plans) {
+            if (
+                !obj(p) ||
+                !int(p.id, 1) ||
+                p.id >= state.nextPlanId ||
+                plans.has(p.id) ||
+                !tags.has(p.tag) ||
+                !str(p.name) ||
+                !p.name.trim() ||
+                !str(p.reason) ||
+                !int(p.ownerId, 1) ||
+                p.ownerId >= w.nextUnitId ||
+                ![
+                    'draft',
+                    'preparing',
+                    'ready',
+                    'executing',
+                    'paused',
+                    'complete',
+                    'blocked',
+                ].includes(p.status) ||
+                !['attack', 'defend'].includes(p.stance) ||
+                !(
+                    (int(p.color) && p.color <= 0xffffff) ||
+                    (typeof p.color === 'string' && /^#[0-9a-f]{6}$/i.test(p.color))
+                ) ||
+                !Array.isArray(p.unitIds) ||
+                !p.unitIds.every((id) => int(id, 1) && id < w.nextUnitId) ||
+                new Set(p.unitIds).size !== p.unitIds.length ||
+                !Array.isArray(p.front) ||
+                !p.front.length ||
+                !p.front.every((id) => ids.has(id)) ||
+                new Set(p.front).size !== p.front.length ||
+                !Array.isArray(p.objectives) ||
+                !p.objectives.every((id) => ids.has(id)) ||
+                new Set(p.objectives).size !== p.objectives.length
+            )
+                return false;
+            if (p.status !== 'complete') {
+                for (const id of p.unitIds) {
+                    if (assigned.has(id)) return false;
+                    assigned.add(id);
+                }
+                if (
+                    p.status !== 'blocked' &&
+                    (!w.units.some(
+                        (u) =>
+                            u.id === p.ownerId &&
+                            u.tag === p.tag &&
+                            u.kind === 'hq' &&
+                            u.strength > 0,
+                    ) ||
+                        p.unitIds.some(
+                            (id) =>
+                                !w.units.some(
+                                    (u) =>
+                                        u.id === id &&
+                                        u.tag === p.tag &&
+                                        belongsToGroup(w, u, p.ownerId, byId),
+                                ),
+                        ))
+                )
+                    return false;
+            }
+            plans.set(p.id, p);
+        }
+    }
+    for (const u of w.units) {
+        const authority = u.command?.authority;
+        if (authority?.kind !== 'plan') continue;
+        const p = plans.get(authority.planId);
+        if (!p || !validPlanAuthority(w, u, p)) return false;
+    }
+    return true;
+}
+function validCommand(u: Unit, ids: Set<number>): boolean {
+    const c = u.command;
+    if (c === undefined) return u.order.length === 0;
+    if (!obj(c) || !obj(c.authority) || !obj(c.task)) return false;
+    if (
+        !['manual', 'ai', 'plan'].includes(c.authority.kind) ||
+        (c.authority.kind === 'plan' && !int(c.authority.planId, 1))
+    )
+        return false;
+    if (c.task.kind === 'move')
+        return u.order.length > 0 && typeof c.task.friendlyOnly === 'boolean';
+    if (c.task.kind === 'hold')
+        return (
+            !u.order.length && ['manual', 'complete', 'invalid', 'retreat'].includes(c.task.reason)
+        );
+    if (c.task.kind !== 'mission' || !obj(c.task.operation)) return false;
+    const o = c.task.operation;
+    return (
+        !u.order.length &&
+        o.unitId === u.id &&
+        ids.has(o.target) &&
+        MISSIONS.some((m) => m.id === o.mission) &&
+        num(o.remaining) &&
+        (o.origin === undefined || ids.has(o.origin)) &&
+        (o.route === undefined || (Array.isArray(o.route) && o.route.every((id) => ids.has(id)))) &&
+        (o.carrier === undefined || int(o.carrier, 1))
+    );
 }
 export function checkMap(w: World, data: MapData) {
     const actual = mapIdentity(data);
@@ -310,7 +692,14 @@ function validSectors(x: unknown): boolean {
     return obj(x) && SECTORS.every((k) => num(x[k]));
 }
 function validSite(x: unknown): boolean {
-    if (!obj(x) || !validSectors(x.installed) || !obj(x.deposits)) return false;
+    if (
+        !obj(x) ||
+        !obj(x.installed) ||
+        !validSectors(x.installed) ||
+        !Object.values(x.installed).every((v) => int(v)) ||
+        !obj(x.deposits)
+    )
+        return false;
     const deposits = x.deposits;
     return (
         MATERIALS.every((k) => {
@@ -346,6 +735,7 @@ function validIndustry(n: Nation): boolean {
         !validSectors(x.used) ||
         !obj(x.flows) ||
         !obj(x.models) ||
+        !Object.values(x.models).every(obj) ||
         !Object.keys(EQUIPMENT_CATALOG).every((id) => Object.hasOwn(x.models, id)) ||
         !RESERVE_POLICIES.includes(x.reservePolicy) ||
         !obj(x.grossDemand) ||
@@ -354,8 +744,6 @@ function validIndustry(n: Nation): boolean {
         !obj(x.scarcity) ||
         !int(x.nextId, 1) ||
         !INDUSTRIAL_MANAGEMENT.includes(x.management) ||
-        (x.productionPriority !== undefined &&
-            !PRODUCTION_PRIORITIES.includes(x.productionPriority)) ||
         !obj(x.tradePolicy) ||
         !INDUSTRIAL_MANAGEMENT.includes(x.tradePolicy.management) ||
         !num(x.tradePolicy.dailyBudget, 0, 10000) ||
@@ -364,14 +752,39 @@ function validIndustry(n: Nation): boolean {
         return false;
     if (
         !int(x.lastDay, -1) ||
-        !obj(x.civilianPolicy) ||
-        !['supply', 'investment', 'training'].every((k) =>
-            num(x.civilianPolicy[k as keyof typeof x.civilianPolicy], 0, 1),
+        !validSectors(x.freeWork) ||
+        !obj(x.siteWork) ||
+        !Object.values(x.siteWork).every(validSectors) ||
+        (x.gearAllocation !== undefined &&
+            (!obj(x.gearAllocation) ||
+                !Object.entries(x.gearAllocation).every(
+                    ([family, offsets]) =>
+                        Object.values(x.models).some((m) => m.family === family) &&
+                        obj(offsets) &&
+                        Object.entries(offsets).every(
+                            ([id, offset]) =>
+                                /^[uj]:[0-9]+$/.test(id) && int(offset) && offset <= 6,
+                        ),
+                ))) ||
+        !obj(x.lineWork) ||
+        !Object.values(x.lineWork).every(
+            (v) =>
+                obj(v) &&
+                num(v.effective) &&
+                num(v.used, 0, (v.effective as number) + 1e-6) &&
+                numericRecord(v.docks),
         ) ||
+        !int(x.civilianCommitted) ||
+        !num(x.civilianWork) ||
         !obj(x.docks) ||
         !Object.entries(x.docks).every(
             ([k, d]) =>
-                int(Number(k)) && obj(d) && num(d.effective) && num(d.used, 0, d.effective + 1e-6),
+                int(Number(k)) &&
+                obj(d) &&
+                num(d.effective) &&
+                num(d.used, 0, d.effective + 1e-6) &&
+                num(d.committed, 0, d.effective + 1e-6) &&
+                num(d.lineUsed, 0, Math.min(d.used, d.committed) + 1e-6),
         )
     )
         return false;
@@ -404,6 +817,17 @@ function validIndustry(n: Nation): boolean {
                 'closing',
             ].every((k) => num(f[k])) ||
             !numericRecord(f.byUse)
+        )
+            return false;
+        // Closing is a snapshot, not the live stock after hourly actions.
+        const sources = f.opening + f.extraction + f.imports + f.produced;
+        const sinks = f.exports + f.used + f.overflow + f.closing;
+        const tolerance = 1e-6 + Number.EPSILON * 32 * Math.max(sources, sinks);
+        if (
+            Math.abs(sources - sinks) > tolerance ||
+            Math.abs(Object.values(f.byUse).reduce((sum, amount) => sum + amount, 0) - f.used) >
+                tolerance ||
+            f.used > f.demand + tolerance
         )
             return false;
     }
@@ -459,18 +883,19 @@ function validIndustry(n: Nation): boolean {
             l.id >= x.nextId ||
             ids.has(l.id) ||
             !Object.hasOwn(x.models, l.model) ||
-            !num(l.capacity) ||
-            !num(l.priority, 0, 100) ||
+            !obj(l.assignments) ||
+            !Object.entries(l.assignments).every(
+                ([id, count]) => int(Number(id)) && int(count, 1),
+            ) ||
             !num(l.efficiency, 0, 1) ||
             !num(l.experience, 0, 1) ||
             !num(l.retool) ||
             !num(l.carry, 0, 1) ||
             !int(l.produced) ||
             !int(l.output) ||
-            !['meet-demand', 'build-reserves', 'continuous', 'fixed-order'].includes(l.goal) ||
-            (l.goal === 'fixed-order') !== (l.target !== null) ||
-            (l.target !== null && !int(l.target)) ||
-            Object.hasOwn(l, 'stockTarget') ||
+            ['capacity', 'priority', 'goal', 'target', 'stockTarget'].some((key) =>
+                Object.hasOwn(l, key),
+            ) ||
             typeof l.paused !== 'boolean' ||
             typeof l.locked !== 'boolean' ||
             !str(l.bottleneck)
@@ -497,13 +922,18 @@ function validIndustry(n: Nation): boolean {
                 'storage',
                 'repair',
             ].includes(p.kind) ||
-            !num(p.amount, 0.000001) ||
+            !num(p.amount, 0.000001, 100) ||
             !num(p.work, 0.000001) ||
+            Math.abs(p.work - industrialProjectWork(p)) > 1e-9 ||
             !num(p.progress, 0, p.work) ||
             ((p.kind === 'expand' || p.kind === 'retool') &&
-                (!p.sector || !SECTORS.includes(p.sector))) ||
+                (!p.sector || !SECTORS.includes(p.sector) || !int(p.amount, 1))) ||
             (p.kind === 'retool' &&
-                (!p.from || !SECTORS.includes(p.from) || p.from === p.sector)) ||
+                (!p.from ||
+                    !SECTORS.includes(p.from) ||
+                    p.from === p.sector ||
+                    p.from === 'shipbuilding' ||
+                    p.sector === 'shipbuilding')) ||
             (p.kind === 'extract' && (!p.material || !MATERIALS.includes(p.material)))
         )
             return false;
@@ -563,12 +993,52 @@ function validTradeState(w: World, tags: Set<string>, ids: Set<number>): boolean
         !obj(x.mobilized) ||
         !Object.values(x.mobilized).every((v) => typeof v === 'boolean') ||
         !obj(x.weather) ||
-        !Object.values(x.weather).every((v) =>
-            ['clear', 'rain', 'snow', 'storm'].includes(String(v)),
-        ) ||
+        !Object.values(x.weather).every((v) => oneOf(v, ['clear', 'rain', 'snow', 'storm'])) ||
         !Array.isArray(x.intelligence) ||
         !obj(x.leaders) ||
         !int(x.lastDay, -1)
+    )
+        return false;
+    if (
+        !tagRecord(x.diplomaticPoints, tags) ||
+        !tagRecord(x.mobilized, tags) ||
+        ![...tags].every(
+            (tag) =>
+                Object.hasOwn(x.diplomaticPoints as object, tag) &&
+                Object.hasOwn(x.mobilized as object, tag),
+        ) ||
+        !provinceRecord(x.weather, ids) ||
+        !x.intelligence.every(
+            (m) =>
+                obj(m) &&
+                str(m.tag, 12) &&
+                tags.has(m.tag) &&
+                str(m.target, 12) &&
+                tags.has(m.target) &&
+                oneOf(m.mission, ['counterintelligence', 'military', 'disrupt', 'support']) &&
+                num(m.priority, 0, 100),
+        ) ||
+        !Object.entries(x.leaders).every(
+            ([id, l]) =>
+                int(Number(id), 1) &&
+                Number(id) < w.nextUnitId &&
+                obj(l) &&
+                str(l.name) &&
+                num(l.skill) &&
+                strings(l.traits),
+        )
+    )
+        return false;
+    const shipments = x.equipmentShipments;
+    if (
+        shipments !== undefined &&
+        (!obj(shipments) ||
+            !int(shipments.day) ||
+            shipments.day > dayOf(w) ||
+            !provinceRecord(shipments.ports, ids) ||
+            !numericRecord(shipments.ports) ||
+            !tagRecord(shipments.hulls, tags) ||
+            !numericRecord(shipments.hulls))
     )
         return false;
     const fleet = (d: Record<string, unknown>) =>
@@ -592,6 +1062,8 @@ function validTradeState(w: World, tags: Set<string>, ids: Set<number>): boolean
                 num(t.price, 0.000001) &&
                 fleet(t) &&
                 (t.route === undefined || route(t.route)) &&
+                (t.mode === undefined || t.mode === 'land' || t.mode === 'sea') &&
+                (t.reason === undefined || str(t.reason)) &&
                 ['shipped', 'delivered', 'lost', 'paid', 'failedDays'].every(
                     (k) => t[k] === undefined || num(t[k]),
                 ),
@@ -608,6 +1080,7 @@ function validTradeState(w: World, tags: Set<string>, ids: Set<number>): boolean
                 c.origin !== c.dest &&
                 route(c.route) &&
                 num(c.delivered) &&
+                (c.shipped === undefined || num(c.shipped, c.delivered)) &&
                 fleet(c),
         )
     );

@@ -1,5 +1,10 @@
 import type { EquipmentModel, Recipe } from './industry-types';
-import { allocateDockWork, availableCapacity, industry } from './industrial-core';
+import {
+    allocateDockWork,
+    availableCapacity,
+    dockAvailableCapacity,
+    industry,
+} from './industrial-core';
 import { equipmentRequirements } from './equipment';
 import type { Nation, ProductionJob, Province, World } from './types';
 
@@ -12,9 +17,7 @@ export const minimumHullPort = (family: string): number =>
     family === 'carrier' || family === 'battleship' ? 3 : family === 'cruiser' ? 2 : 1;
 
 export function dockRemaining(n: Nation, province: number): number {
-    const state = industry(n);
-    const dock = state.docks?.[province];
-    return dock ? Math.max(0, dock.effective - dock.used) : 0;
+    return dockAvailableCapacity(n, province);
 }
 const provinceIndexes = new WeakMap<Province[], Map<number, Province>>();
 function provinceAt(w: World, id: number): Province | undefined {
@@ -40,9 +43,7 @@ export function navalJobEligible(
         Object.keys(requirements).every((family) => {
             const m = n.industry?.models[family + '_1936'];
             return !!m && militaryHull(m) && p.port >= minimumHullPort(family);
-        }) &&
-        ((p.industry?.installed.shipbuilding ?? 0) > 0 ||
-            (n.industry.docks?.[province]?.effective ?? 0) > 0)
+        }) && (p.industry?.installed.shipbuilding ?? 0) > 0
     );
 }
 

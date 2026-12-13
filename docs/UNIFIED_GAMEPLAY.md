@@ -1,6 +1,6 @@
 # Unified Gameplay — national preparation and operational command
 
-Status: approved design target, NOT implemented. Baseline 55f9c11. This is the normative replacement for the production, research, training and operational design of Strategic Command; retain its shared physical, UI, diplomatic and delivery contracts as updated there. Read GAME_DESIGN_GUIDE.md, GAME_INTERFACE.md, MANPOWER.md, MAP.md and DEVELOPMENT_WORKFLOW.md. Preserve the Painted Military Command Atlas art direction.
+Status: approved design contract; implementation candidate uses campaign schema v6. Baseline 55f9c11. Acceptance remains subject to the verification and review gates below. This is the normative replacement for the production, research, training and operational design of Strategic Command; retain its shared physical, UI, diplomatic and delivery contracts as updated there. Read GAME_DESIGN_GUIDE.md, GAME_INTERFACE.md, MANPOWER.md, MAP.md and DEVELOPMENT_WORKFLOW.md. Preserve the Painted Military Command Atlas art direction.
 
 ## 1. Experience and scope
 

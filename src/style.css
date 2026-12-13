@@ -1296,13 +1296,13 @@ a:focus-visible {
     text-align: left;
 }
 /* Keep high-latitude map targets clear of the command summary. */
-.workspace:not(.management-open):not(.plans-open) > .right {
+.workspace:not(.management-open) > .right {
     top: auto;
     bottom: 76px;
     max-height: 42%;
 }
 @media (max-width: 650px) {
-    .workspace:not(.management-open):not(.plans-open) > .right {
+    .workspace:not(.management-open) > .right {
         bottom: 58px;
         max-height: 35%;
     }
@@ -1364,7 +1364,7 @@ button.active,
 .management-open .industry-card {
     background: var(--steel);
 }
-.workspace:not(.management-open):not(.plans-open):not(.country-picking) > .right {
+.workspace:not(.management-open):not(.country-picking) > .right {
     display: none;
 }
 .workspace.country-picking > .left {
@@ -1469,19 +1469,13 @@ button.active,
 }
 
 /* Keep the command forms dense enough to read alongside the programme. */
-.production-create,
-.research-policy {
+.production-create {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr));
     align-items: end;
     gap: 8px 14px;
 }
-.research-policy > h3,
-.research-policy > p {
-    grid-column: 1 / -1;
-}
-.production-create > .field-label,
-.research-policy > .field-label {
+.production-create > .field-label {
     margin: 0;
     min-width: 0;
 }
@@ -1869,7 +1863,6 @@ button.stock:focus-visible {
     margin-block: 8px;
 }
 .management-open .production-create > .field-label,
-.management-open .research-policy > .field-label,
 .management-open .form-grid > .field-label {
     margin: 0;
 }

@@ -14,15 +14,14 @@ test('map-first command navigation, research graph, search and accessibility pre
     await expect(map).toBeVisible();
     const zoom = await map.getAttribute('data-map-zoom');
     const offset = await map.getAttribute('data-map-offset-x');
-    await nav.locator('[data-value=researchPolicy]').click();
+    await nav.locator('[data-value=technology]').click();
     await panel.locator('#screen-nav [data-value=technology]').click();
     await expect(page.locator('.workspace')).toHaveClass(/management-open/);
     await expect(panel.locator('.tech-node').first()).toBeVisible();
     expect(await panel.locator('.tech-edges path').count()).toBeGreaterThan(0);
-    await panel.locator('.tech-node[data-value=industry]').click();
+    await panel.locator('.tech-node[data-value="industry:3"]').click();
     await expect(panel.locator('.tech-inspector')).toContainText('Set research goal');
     await panel.locator('.tech-inspector [data-action=researchSystemGoal]').click();
-    await panel.locator('.tech-inspector [data-value=researchProjects]').click();
     await expect(panel.locator('[data-research-id]').first()).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('.workspace')).not.toHaveClass(/management-open/);
@@ -31,17 +30,19 @@ test('map-first command navigation, research graph, search and accessibility pre
     await page.keyboard.press('Control+k');
     await expect(panel.locator('#provinceSearch')).toBeFocused();
     await panel.locator('#provinceSearch').fill('industry');
-    await panel.locator('[data-action=searchTech][data-value=industry]').click();
-    await expect(panel.locator('.tech-inspector')).toContainText('Project queued');
-    await panel.locator('.tech-inspector [data-value=researchProjects]').click();
+    await panel.locator('[data-action=searchTech][data-value="industry:3"]').click();
+    await expect(panel.locator('.tech-node[data-value="industry:3"]')).toHaveClass(/queued/);
     await panel
         .locator('[data-research-id]')
         .filter({ hasText: 'Industrial efficiency' })
         .getByRole('button', { name: 'Pause', exact: true })
         .click();
     await panel.locator('#screen-nav [data-value=technology]').click();
-    await expect(panel.locator('.tech-inspector')).toContainText('Paused');
-    await panel.locator('#screen-nav [data-value=researchDesigns]').click();
+    await expect(panel.locator('[data-research-id="industry:3"]')).toContainText('Paused');
+    await panel
+        .locator('summary')
+        .filter({ hasText: 'Equipment comparison and foreign procurement' })
+        .click();
     await expect(panel.locator('.compare-table')).toBeVisible();
     await panel.locator('#compare-base').selectOption('rifle_1936');
     await expect(panel.locator('.compare-table')).toContainText('Work / item');

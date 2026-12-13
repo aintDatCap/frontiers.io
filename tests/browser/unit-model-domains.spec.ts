@@ -39,6 +39,12 @@ test('selected land, HQ, aircraft and naval miniatures in a real campaign', asyn
     await page.locator('[data-action=tab][data-value=army]').first().click();
     const fleet = page.getByRole('button', { name: 'Locate 1st Fleet' }).first();
     await expect(fleet).toBeVisible();
+    await fleet
+        .locator(
+            "xpath=ancestor::div[contains(concat(' ',normalize-space(@class),' '),' force-row ')]",
+        )
+        .locator('[data-action=inspectFormation]')
+        .click();
     await fleet.click();
     await expect(canvas).toHaveAttribute(
         'data-unit-model-selected',
@@ -49,11 +55,17 @@ test('selected land, HQ, aircraft and naval miniatures in a real campaign', asyn
     const domains = JSON.parse((await canvas.getAttribute('data-unit-model-domains'))!);
     expect(domains.naval).toBeGreaterThan(0);
     await page.locator('#nav [data-value=army]').click();
-    await page.locator('#screen-nav [data-value=plans]').click();
-    await page.locator('[data-action=fog]').click();
-    await expect(page.locator('[data-action=fog]')).toContainText('off');
-    await page.locator('[data-action=fog]').click();
-    await expect(page.locator('[data-action=fog]')).toContainText('on');
+    await page.locator('#nav [data-value=overview]').click();
+    await page.locator('[data-action=pauseMenu]').click();
+    await page.locator('dialog [data-action=settings]').click();
+    const fog = page.getByRole('checkbox', { name: 'Map fog of war' });
+    await expect(fog).toBeChecked();
+    await fog.uncheck();
+    await expect(fog).not.toBeChecked();
+    await fog.check();
+    await expect(fog).toBeChecked();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
     await page.locator('[data-action=mode][data-value=terrain]').click();
     await expect(page.locator('#map-label')).toHaveText('TERRAIN MAP');
     expect(errors).toEqual([]);

@@ -25,7 +25,7 @@ const tags = ['USA', 'GER', 'JAP', 'ENG', 'ITA', 'SOV', 'POL'];
 const w = newWorld(data, 'GER');
 for (const n of Object.values(w.nations)) n.ai = true;
 w.nations.GER.industry!.management = 'automatic';
-w.nations.GER.researchSystem!.automation = true;
+
 const timings: number[] = [];
 const report = () =>
     Object.fromEntries(

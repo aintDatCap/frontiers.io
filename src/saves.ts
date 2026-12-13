@@ -1,8 +1,8 @@
 // Browser persistence is deliberately independent of campaign serialization.
 const DB_NAME = 'frontiers-io';
 const STORE_NAME = 'campaigns';
-const SLOT = 'strategic-command-v5';
-const FALLBACK_KEY = 'frontiers-io-campaign-storage-v5';
+const SLOT = 'strategic-command-v6';
+const FALLBACK_KEY = 'frontiers-io-campaign-storage-v6';
 
 interface SaveRecord {
     updatedAt: number;

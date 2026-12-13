@@ -21,7 +21,8 @@ for (const naval of [false, true])
                 const { newWorld } = await import(src + 'game.ts');
                 const { decodeMapData, mapX, mapY } = await import(src + 'map-raster.ts');
                 const { WarMap } = await import(src + 'map.ts');
-                const { hourlyMilitary, battleDetails } = await import(src + 'military.ts');
+                const { hourlyMilitary, battleDetails, issueMovementRoute, haltUnits } =
+                    await import(src + 'military.ts');
                 const { warKey } = await import(src + 'types.ts');
                 const data = decodeMapData(await (await fetch('/map.json')).json());
                 const world = newWorld(data, 'GER');
@@ -88,7 +89,12 @@ for (const naval of [false, true])
                 Object.assign(window, {
                     overhaulFixture: {
                         battle() {
-                            attacker.order = [target.id];
+                            if (
+                                !issueMovementRoute(world, attacker.tag, attacker.id, [target.id], {
+                                    kind: 'manual',
+                                })
+                            )
+                                return false;
                             attacker.progress = 100;
                             world.hour++;
                             hourlyMilitary(world);
@@ -106,8 +112,7 @@ for (const naval of [false, true])
                             map.focus(origin.id, zoom);
                         },
                         clear() {
-                            attacker.order = [];
-                            attacker.progress = 0;
+                            haltUnits(world, attacker.tag, [attacker.id]);
                             world.hour++;
                             hourlyMilitary(world);
                             map.drawOverlay();

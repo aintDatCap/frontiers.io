@@ -181,7 +181,7 @@ test('production and research validate requests and complete jobs', () => {
     assert.equal(queueProduction(w, 'GER', 'infantry', 5), false);
     assert.equal(queueProduction(w, 'GER', 'destroyer', 1), false);
     assert.ok(queueProduction(w, 'GER', 'infantry', 0));
-    assert.ok(setResearchPolicy(w, 'GER', { automation: false }));
+    assert.ok(setResearchPolicy(w, 'GER', { investment: 'high' }));
     assert.ok(queueResearchGoal(w, 'GER', 'armor'));
     assert.equal(queueResearchGoal(w, 'GER', 'armor'), false);
     assert.equal(queueResearchGoal(w, 'GER', 'missing'), false);
@@ -195,20 +195,14 @@ test('production and research validate requests and complete jobs', () => {
     // Supply an explicit fixture stock, and isolate the final research milestone.
     n.industry!.inventory.rifle_1936 = 7200;
     n.industry!.inventory.support_1936 = 240;
-    const project = n.researchSystem!.projects.find(
-        (p) => p.kind === 'technology' && p.technology === 'armor',
-    )!;
-    project.phase = 'industrialization';
-    project.progress = phaseRequirements(project).work - 0.001;
+    const capability = (n.tech.armor ?? 0) + 1;
+    const project = n.researchSystem!.programs['armor:' + capability]!;
+    project.progress = 0.999999;
     w.hour += 24;
     dailyEconomy(w);
     assert.equal(n.production.length, 0);
-    assert.ok(
-        !n.researchSystem!.projects.some(
-            (p) => p.kind === 'technology' && p.technology === 'armor',
-        ),
-    );
-    assert.equal(n.tech.armor, 1);
+    assert.equal(n.tech.armor, capability);
+    assert.equal(n.researchSystem!.programs['armor:' + capability], undefined);
     assert.deepEqual(w.units.at(-1)!.equipment, { rifle_1936: 7200, support_1936: 240 });
     assert.equal(n.industry!.inventory.rifle_1936 ?? 0, 0);
     assert.equal(w.units.length, count + 1);
@@ -240,4 +234,51 @@ test('leadership allocation uses one validated pool totaling 100%', () => {
         Object.values(n.leadershipBudget).reduce((a, b) => a + b, 0),
         100,
     );
+});
+
+test('save rejects orphan command authority and malformed plan geometry', () => {
+    const w = world();
+    const u = w.units.find((u) => u.tag === 'GER' && u.kind === 'land')!;
+    const hq = w.units.find((u) => u.tag === 'GER' && u.kind === 'hq')!;
+    assert.ok(u && hq);
+    u.parent = hq.id;
+    w.plans = {
+        nextPlanId: 2,
+        plans: [
+            {
+                id: 1,
+                tag: 'GER',
+                name: 'Defense',
+                ownerId: hq.id,
+                unitIds: [u.id],
+                front: [u.province],
+                objectives: [],
+                stance: 'defend',
+                color: 0xffc857,
+                status: 'ready',
+                reason: '',
+            },
+        ],
+    };
+    u.command = {
+        authority: { kind: 'plan', planId: 1 },
+        task: { kind: 'hold', reason: 'complete' },
+    };
+    u.order = [];
+    const raw = save(w);
+    assert.deepEqual(load(raw), w);
+    const bad = JSON.parse(raw);
+    bad.world.plans.plans[0].unitIds = [];
+    assert.throws(() => load(JSON.stringify(bad)), /Invalid save: operational plan/);
+    bad.world.plans.plans[0].unitIds = [u.id];
+    bad.world.plans.plans[0].front = [999999];
+    assert.throws(() => load(JSON.stringify(bad)), /Invalid save: operational plan/);
+    const orphan = JSON.parse(raw);
+    delete orphan.world.plans;
+    assert.throws(() => load(JSON.stringify(orphan)), /Invalid save: operational plan/);
+    const move = JSON.parse(raw);
+    const formation = move.world.units.find((v: { id: number }) => v.id === u.id);
+    delete formation.command;
+    formation.order = [4];
+    assert.throws(() => load(JSON.stringify(move)), /Invalid save: formation/);
 });

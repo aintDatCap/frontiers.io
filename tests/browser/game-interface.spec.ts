@@ -47,7 +47,11 @@ test('command interface preserves camera and exposes real settled resource flows
     const initialZoom = await map.getAttribute('data-map-zoom');
     await page.locator('[data-action=zoom][data-value="1"]').click();
     // Wait for the eased camera animation to reach its target before sampling it.
-    await expect(map).toHaveAttribute('data-map-zoom', (Number(initialZoom) * 1.3).toFixed(3));
+    await expect
+        .poll(async () =>
+            Math.abs(Number(await map.getAttribute('data-map-zoom')) - Number(initialZoom) * 1.3),
+        )
+        .toBeLessThan(0.002);
     const before = await map.getAttribute('data-map-zoom');
     const beforeX = await map.getAttribute('data-map-offset-x');
     const beforeY = await map.getAttribute('data-map-offset-y');
@@ -75,22 +79,21 @@ test('command interface preserves camera and exposes real settled resource flows
     await expect(coal).toContainText('Domestic extraction / production');
     await nav.locator('[data-value=production]').click();
     await expect(page.locator('#right [data-line-id]').first()).toBeVisible();
-    await nav.locator('[data-value=researchPolicy]').click();
+    await nav.locator('[data-value=technology]').click();
     await page.locator('#screen-nav [data-value=technology]').click();
-    await page.locator('.tech-node[data-value=synthetic_fuel]').click();
+    await page.locator('.tech-node[data-value="synthetic_fuel:1"]').click();
     await expect(page.locator('.tech-inspector')).toContainText('Prerequisites:');
     await expect(page.locator('.tech-edge.dependency-path')).not.toHaveCount(0);
-    await page.locator('.tech-node[data-value=agriculture]').click();
+    await page.locator('.tech-node[data-value="agriculture:1"]').click();
     await expect(page.locator('.tech-benefit')).toContainText('Reduces civilian goods demand');
     await nav.locator('[data-value=politics]').click();
     const balanced = page.locator('#right [data-action=leadershipPreset][data-value=Balanced]');
     await balanced.click();
-    await page.locator('#leadership-advanced > summary').click();
-    const allocation = page.locator('#leadership-research');
-    await expect(allocation).toHaveValue('40');
-    await allocation.fill('13');
-    await balanced.click();
-    await expect(allocation).toHaveValue('40');
+    await expect(page.locator('#right')).toContainText('Current leadership allocation');
+    await expect(page.locator('#right .line').filter({ hasText: 'research' }).last()).toContainText(
+        '40%',
+    );
+    await expect(page.locator('#right #leadership-research')).toHaveCount(0);
     await nav.locator('[data-value=army]').click();
     await expect(page.locator('#right')).toContainText('Order of battle', { ignoreCase: true });
     await nav.locator('[data-value=overview]').click();
@@ -110,8 +113,10 @@ test('narrow command views jump to actionable production and formation controls'
     const nav = page.locator('#nav');
     await expect(nav.locator('button')).toHaveCount(7, { timeout: 30000 });
     await nav.locator('[data-value=production]').click();
-    await page.locator('[data-action=jumpProductionLines]').click();
-    await expect(page.locator('#right [data-line-id] button:not(:disabled)').first()).toBeFocused();
+    const firstLineControl = page.locator('#right [data-line-id] button:not(:disabled)').first();
+    await expect(firstLineControl).toBeVisible();
+    await firstLineControl.focus();
+    await expect(firstLineControl).toBeFocused();
     await nav.locator('[data-value=army]').click();
     const row = page.locator('#right [data-action=inspectFormation]').first();
     const back = page.locator('[data-action=returnFormationList]');

@@ -4,7 +4,7 @@ import { atWar, note, type World, type Resource, type Nation, type Province } fr
 import { MATERIALS, INDUSTRIAL_MANAGEMENT, type Input, type TradePolicy } from './industry-types';
 import { reserveTarget } from './industrial-core';
 import { ensureCampaign, hasMilitaryAccess } from './campaign';
-import type { OperationsState } from './operations';
+import { missionOf } from './types';
 
 // Additive campaign approximations, not a reproduction of TFH formulas.
 export interface TradeDeal {
@@ -451,7 +451,6 @@ export function cancelTrade(w: World, from: string, to: string, resource: Resour
 function deliveryFraction(w: World, a: Nation, b: Nation, route: TradeRoute): number {
     if (route.mode === 'land') return 1;
     const sea = new Set(route.path.slice(1, -1));
-    const extended: World & { operations?: OperationsState } = w;
     let attack = 0,
         escort = 0;
     for (const u of [...w.units].sort((x, y) => x.id - y.id)) {
@@ -463,7 +462,7 @@ function deliveryFraction(w: World, a: Nation, b: Nation, route: TradeRoute): nu
             u.fuel <= 0
         )
             continue;
-        const mission = extended.operations?.missions[u.id];
+        const mission = missionOf(u);
         const onRoute =
             sea.has(u.province) ||
             (!!mission &&

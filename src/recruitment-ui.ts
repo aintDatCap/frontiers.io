@@ -4,9 +4,13 @@ import {
     buildPersonnel,
     buildRestriction,
     buildRestrictionAt,
+    trainingCapacity,
+    trainingProgressLimit,
+    earlyDeploymentRestriction,
+    trainingRelocationPreview,
 } from './economy';
 import { equipmentDemand } from './industrial-ai';
-import { equipmentRequirements } from './equipment';
+import { equipmentRequirements, trainingEquipmentFraction } from './equipment';
 import { formatCompact, formatQuantity } from './ui-format';
 import { equipmentIcon } from './ui-assets';
 import type { Nation, World, Province } from './types';
@@ -156,9 +160,11 @@ export function recruitmentImpact(
         number(q.remaining) +
         '</b></div><div><small>Training minimum</small><b>' +
         q.days +
-        ' days</b></div></div><p class="muted">Training requests up to ' +
+        ' days</b></div></div><p class="muted">Current national instructor pool: ' +
+        formatQuantity(trainingCapacity(n)) +
+        ' work/day for queued formations. This order requests up to ' +
         formatQuantity(q.work) +
-        ' capacity/day before policy and resource limits. Completion also requires equipment' +
+        ' instructor work/day before facility and supply limits. Basic training can start without equipment; specialist training requires issued equipment' +
         (q.naval ? ' and finished hulls' : '') +
         '.</p><h3>' +
         (q.naval ? 'Hull construction' : 'Equipment demand') +
@@ -228,6 +234,14 @@ export function recruitmentQueue(w: World, n: Nation, buildings = false) {
             .map((j) => {
                 const b = BUILD_ITEMS.find((b) => b.id === j.item);
                 const progress = Math.max(0, Math.min(100, (j.progress / j.days) * 100));
+                const gear = b?.kind ? trainingEquipmentFraction(n, j, b.brigades ?? []) : 1;
+                const limited =
+                    b?.kind && j.progress + 1e-8 >= trainingProgressLimit(n, j, b) && gear < 1;
+                const fallback = b?.kind ? trainingRelocationPreview(w, n.tag, j.id) : null;
+                const destination =
+                    fallback?.fallback === null || fallback?.fallback === undefined
+                        ? undefined
+                        : w.provinces.find((p) => p.id === fallback.fallback);
                 const h = w.units.find(
                     (u) => u.id === j.deploymentHQ && u.tag === n.tag && u.kind === 'hq',
                 );
@@ -239,27 +253,67 @@ export function recruitmentQueue(w: World, n: Nation, buildings = false) {
                     esc(b?.name ?? j.item) +
                     '" data-action="cancelProduction" data-value="' +
                     j.id +
-                    '">Cancel</button></div><div class="meter"><i style="width:' +
+                    '">Cancel</button>' +
+                    (b?.kind === 'land' && !earlyDeploymentRestriction(w, n.tag, j.id)
+                        ? button('Deploy early', 'deployFormationEarly', j.id)
+                        : '') +
+                    '</div><div class="meter"><i style="width:' +
                     progress +
                     '%"></i></div><small>' +
                     number(progress) +
                     '% ' +
                     (progress >= 100
-                        ? '· Waiting for equipment or hulls'
-                        : '· ' +
-                          formatQuantity(j.progress) +
-                          ' / ' +
-                          j.days +
-                          ' training/work days') +
+                        ? '· Waiting for deployment requirements'
+                        : limited
+                          ? '· Specialist training blocked by equipment'
+                          : '· ' +
+                            formatQuantity(j.progress) +
+                            ' / ' +
+                            j.days +
+                            ' training/work days') +
                     ' · ' +
                     esc(w.provinces.find((p) => p.id === j.province)?.name ?? 'Unknown site') +
+                    (b?.kind
+                        ? ' · ' + number(gear * 100) + '% minimum equipment-family coverage'
+                        : '') +
                     (j.reservedPersonnel
                         ? ' · ' + number(j.reservedPersonnel) + ' personnel'
                         : '') +
                     (j.deploymentHQ !== undefined
                         ? ' · ' + esc(h?.name ?? 'Independent (HQ unavailable)')
                         : '') +
-                    '</small></div>'
+                    '</small>' +
+                    (fallback?.reason
+                        ? '<p class="danger" role="status">' +
+                          esc(fallback.reason) +
+                          (destination ? '' : ' No safe fallback available.') +
+                          '</p>' +
+                          (destination
+                              ? button(
+                                    (destination.id === j.province
+                                        ? 'Deploy independently at '
+                                        : 'Relocate to ') +
+                                        destination.name +
+                                        (fallback.clearHQ && destination.id !== j.province
+                                            ? ' (independent command)'
+                                            : ''),
+                                    'relocateTraining',
+                                    j.id + ':' + destination.id,
+                                )
+                              : '')
+                        : '') +
+                    (b?.kind && gear < 1
+                        ? '<div class="row-actions">' +
+                          button(
+                              b.kind === 'naval'
+                                  ? 'Review shipyard capacity'
+                                  : 'Review shortages & production plan',
+                              'tab',
+                              'production',
+                          ) +
+                          '</div>'
+                        : '') +
+                    '</div>'
                 );
             })
             .join('') ||

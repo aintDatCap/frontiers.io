@@ -31,7 +31,7 @@ uv pip install --python .venv/bin/python Pillow
 
 ## Giocare
 
-Scegliere scenario e nazione, oppure personalizzare diplomazia, tecnologie e schieramenti con Custom Game. La simulazione parte in pausa. Selezionare province e unità sulla mappa, impartire ordini e regolare la velocità. Le schede consentono di gestire industria, ricerca, comando, operazioni, politica, diplomazia, intelligence, convogli, piani e statistiche. Salvataggi locali in IndexedDB con esportazione/importazione JSON. Il formato corrente è frontiers.io v5: le versioni precedenti e Iron Atlas non sono supportate; i dati precedenti non vengono cancellati. Avviare una nuova campagna. La mappa supporta trascinamento, WASD/frecce, zoom graduale verso il cursore, rilievi 3D e selezione delle province.
+Scegliere scenario e nazione, oppure personalizzare diplomazia, tecnologie e schieramenti con Custom Game. La simulazione parte in pausa. Selezionare province e unità sulla mappa, impartire ordini e regolare la velocità. Le schede consentono di gestire industria, ricerca, comando, operazioni, politica, diplomazia, intelligence, convogli e statistiche; i piani operativi si creano sulla mappa. Salvataggi locali in IndexedDB con esportazione/importazione JSON. Il formato corrente è frontiers.io v6: le versioni precedenti e Iron Atlas non sono supportate; i dati precedenti non vengono cancellati. Avviare una nuova campagna. La mappa supporta trascinamento, WASD/frecce, zoom graduale verso il cursore, rilievi 3D e selezione delle province.
 
 ## UI Studio
 

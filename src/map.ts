@@ -5,7 +5,7 @@ import { Application, Container, Graphics, Sprite, Texture, Text } from 'pixi.js
 import type { World, Province, Unit } from './types';
 import type { MapRaster } from './game';
 import { ensureStrategy } from './strategy';
-import { ensurePlans, visibleProvinceIds } from './plans';
+import { visibleProvinceIds } from './plans';
 import { MAP_WIDTH as W, MAP_HEIGHT as H, mapX, mapY, rasterColumn } from './map-raster';
 import { TerrainScene, cameraTilt, projectSurfaceY } from './terrain-scene';
 import { ATLAS_SEA_COLOR, atlasPoliticalColor } from './terrain-material';
@@ -22,7 +22,8 @@ import {
 } from './unit-models/registry';
 import type { Miniature } from './unit-model-layer';
 import { battleDetails } from './military';
-import { operationCombatTargets, type OperationsState } from './operations';
+import { operationCombatTargets } from './operations';
+import { missionOf } from './types';
 
 function storedModelPreference(key: string, fallback: boolean) {
     try {
@@ -124,11 +125,36 @@ export class WarMap {
     world: World;
     selected = -1;
     unit = -1;
+    selectedUnits = new Set<number>();
+    draftPlan: import('./plans').PlanIntent | null = null;
+    private selectionBox?: HTMLDivElement;
+    private showSelectionBox(x: number, y: number, dx: number, dy: number) {
+        if (!this.selectionBox) return;
+        const el = this.selectionBox;
+        el.hidden = false;
+        Object.assign(el.style, {
+            left: Math.min(x, x + dx) + 'px',
+            top: Math.min(y, y + dy) + 'px',
+            width: Math.abs(dx) + 'px',
+            height: Math.abs(dy) + 'px',
+        });
+    }
+    private hideSelectionBox() {
+        if (this.selectionBox) this.selectionBox.hidden = true;
+    }
+    onBoxSelect: (ids: number[]) => void = () => {};
     fog = true;
-    onSelect: (p: Province, u?: Unit) => void = () => {};
+    onSelect: (p: Province, u?: Unit, toggle?: boolean) => void = () => {};
     onOrder: (p: Province) => void = () => {};
     onHover: (p?: Province) => void = () => {};
-    private drag: { x: number; y: number; ox: number; oy: number; moved: boolean } | null = null;
+    private drag: {
+        x: number;
+        y: number;
+        ox: number;
+        oy: number;
+        moved: boolean;
+        box: boolean;
+    } | null = null;
     private ps: Map<number, Province>;
     private raster: MapRaster;
     private pixels!: Int32Array;
@@ -163,6 +189,11 @@ export class WarMap {
             preference: 'webgl',
         });
         host.appendChild(this.app.canvas);
+        this.selectionBox = document.createElement('div');
+        this.selectionBox.className = 'map-selection-box';
+        this.selectionBox.hidden = true;
+        this.selectionBox.setAttribute('aria-hidden', 'true');
+        host.appendChild(this.selectionBox);
         this.app.canvas.classList.add('tactical-canvas');
         this.app.canvas.setAttribute('aria-label', 'Interactive world map');
         this.app.canvas.tabIndex = 0;
@@ -248,6 +279,7 @@ export class WarMap {
                         ox: this.ox,
                         oy: this.oy,
                         moved: e.button === 1,
+                        box: e.button === 0 && e.shiftKey,
                     };
                 }
             },
@@ -261,6 +293,10 @@ export class WarMap {
                         dx = e.offsetX - d.x,
                         dy = e.offsetY - d.y;
                     if (Math.abs(dx) + Math.abs(dy) > 4) d.moved = true;
+                    if (d.moved && d.box) {
+                        this.showSelectionBox(d.x, d.y, dx, dy);
+                        return;
+                    }
                     if (d.moved) {
                         this.ox = d.ox + dx;
                         this.oy = d.oy + dy;
@@ -278,6 +314,7 @@ export class WarMap {
             'pointercancel',
             () => {
                 this.drag = null;
+                this.hideSelectionBox();
                 this.drawOverlay();
             },
             { signal },
@@ -306,7 +343,49 @@ export class WarMap {
                     return;
                 }
                 if (e.button !== 0 && e.button !== 1) return;
-                const moved = this.drag?.moved;
+                const drag = this.drag;
+                const moved = drag?.moved;
+                if (drag?.box && moved) {
+                    const x0 = Math.min(drag.x, e.offsetX),
+                        x1 = Math.max(drag.x, e.offsetX),
+                        y0 = Math.min(drag.y, e.offsetY),
+                        y1 = Math.max(drag.y, e.offsetY);
+                    const inside = (x: number, y: number) =>
+                        x >= x0 && x <= x1 && y >= y0 && y <= y1;
+                    const sites = new Set(
+                        this.counterHits
+                            .filter((h) =>
+                                inside(h.x * this.zoom + this.ox, h.y * this.scaleY + this.oy),
+                            )
+                            .map((h) => h.province),
+                    );
+                    for (const c of this.modelCandidates) {
+                        if (
+                            inside(
+                                c.x * this.zoom + this.ox,
+                                this.projectedY(c.x, c.y) * this.scaleY + this.oy,
+                            )
+                        ) {
+                            const u = this.world.units.find((u) => u.id === c.unitId);
+                            if (u) sites.add(u.province);
+                        }
+                    }
+                    const ids = this.world.units
+                        .filter((u) => {
+                            if (u.tag !== this.world.player || u.strength <= 0) return false;
+                            if (sites.has(u.province)) return true;
+                            const p = this.ps.get(u.province);
+                            if (!p) return false;
+                            const [x, y] = this.xy(p);
+                            return inside(x * this.zoom + this.ox, y * this.scaleY + this.oy);
+                        })
+                        .map((u) => u.id);
+                    this.drag = null;
+                    this.hideSelectionBox();
+                    this.onBoxSelect([...new Set(ids)]);
+                    this.drawOverlay();
+                    return;
+                }
                 this.drag = null;
                 if (moved) {
                     this.drawOverlay();
@@ -326,6 +405,7 @@ export class WarMap {
                         stack.find((u) => u.id === target?.unitId && u.strength > 0) ??
                             own ??
                             stack[0],
+                        e.shiftKey,
                     );
                 }
             },
@@ -584,7 +664,7 @@ export class WarMap {
             heading,
             palette: paletteFor(u.tag),
             preset: presetFor(u.tag),
-            selected: u.id === this.unit,
+            selected: u.id === this.unit || this.selectedUnits.has(u.id),
             organization: u.organization,
             reserve: !!u.reserve,
             pose: combatTarget !== undefined ? 'combat' : moving ? 'move' : 'idle',
@@ -875,6 +955,7 @@ export class WarMap {
         this.disposed = true;
         this.listeners.abort();
         if (this.frameId) cancelAnimationFrame(this.frameId);
+        this.selectionBox?.remove();
         this.diagnostics?.destroy();
         this.modelControls?.remove();
         for (const label of this.labelsCache.values()) label.destroy();
@@ -1204,9 +1285,6 @@ export class WarMap {
                 for (const id of defenders) engaged.set(id, opponent?.province ?? battle.target);
             }
         }
-        const missions = miniatures
-            ? (this.world as World & { operations?: OperationsState }).operations?.missions
-            : undefined;
         for (const counter of this.counters.values()) counter.graphic.visible = false;
         this.drawBorders();
         this.labelBoxes = [];
@@ -1244,7 +1322,9 @@ export class WarMap {
         }
         const visible = this.visibleIds;
         const groups = new Map<string, Unit[]>();
-        const selectedProvince = this.world.units.find((u) => u.id === this.unit)?.province;
+        const selectedProvince = this.world.units.find(
+            (u) => u.id === this.unit || this.selectedUnits.has(u.id),
+        )?.province;
         for (const u of this.world.units) {
             if (!visibleFormation(u, this.world.player, visible)) continue;
             const p = this.ps.get(u.province);
@@ -1270,7 +1350,7 @@ export class WarMap {
             const u =
                 (miniatures
                     ? representative(
-                          list.some((u) => u.id === this.unit)
+                          list.some((u) => u.id === this.unit || this.selectedUnits.has(u.id))
                               ? list
                               : list.some((u) => engaged.has(u.id))
                                 ? list.filter((u) => engaged.has(u.id))
@@ -1279,26 +1359,25 @@ export class WarMap {
                           this.world.player,
                       )
                     : undefined) ??
-                list.find((u) => u.id === this.unit) ??
+                list.find((u) => u.id === this.unit || this.selectedUnits.has(u.id)) ??
                 list.find((u) => u.tag === this.world.player && u.kind !== 'hq') ??
                 list[0];
             const p = this.ps.get(u.province);
             if (!p) continue;
             const candidate = miniatures
-                ? this.miniature(
-                      u,
-                      p,
-                      engaged.get(u.id),
-                      missions?.[u.id]?.target,
-                      !!missions?.[u.id],
-                  )
+                ? this.miniature(u, p, engaged.get(u.id), missionOf(u)?.target, !!missionOf(u))
                 : undefined;
             if (candidate) this.modelCandidates.push(candidate);
             const [x, y0] = this.xy(p),
                 y = y0 + (candidate ? (this.zoom >= 20 ? 25 : 17) : -8) / this.scaleY;
             const color = this.world.nations[u.tag]?.color ?? 0x999999;
             const pixels = candidate ? 10 : Math.max(5, Math.round(7 * size * this.zoom));
-            const style = [color, u.kind, u.id === this.unit, pixels].join(':');
+            const style = [
+                color,
+                u.kind,
+                u.id === this.unit || this.selectedUnits.has(u.id),
+                pixels,
+            ].join(':');
             let counter = this.counters.get(u.id);
             if (!counter) {
                 counter = { graphic: new Graphics(), style: '' };
@@ -1312,8 +1391,11 @@ export class WarMap {
                 g.rect(-pixels * 0.8, -pixels * 0.5, pixels * 1.6, pixels)
                     .fill(color)
                     .stroke({
-                        color: u.id === this.unit ? 0xffdc86 : 0x1e2c32,
-                        width: u.id === this.unit ? 2 : 1.1,
+                        color:
+                            u.id === this.unit || this.selectedUnits.has(u.id)
+                                ? 0xffdc86
+                                : 0x1e2c32,
+                        width: u.id === this.unit || this.selectedUnits.has(u.id) ? 2 : 1.1,
                     });
                 if (u.kind === 'land') {
                     g.moveTo(-pixels * 0.6, -pixels * 0.35)
@@ -1345,7 +1427,7 @@ export class WarMap {
                 }
             }
             g.visible = true;
-            if (u.id === this.unit)
+            if (u.id === this.unit || this.selectedUnits.has(u.id))
                 this.unitsLayer.setChildIndex(g, this.unitsLayer.children.length - 1);
             g.position.set(x, y);
             if (miniatures)
@@ -1519,49 +1601,64 @@ export class WarMap {
                     this.modelPhase + duration,
                 );
         }
-        const plans = ensurePlans(this.world);
-        if (plans.visible)
-            for (const plan of plans.plans)
-                if (plan.visible)
-                    for (const item of plan.items) {
-                        const col =
-                            typeof item.color === 'number'
-                                ? item.color
-                                : parseInt(item.color.slice(1), 16);
-                        if (item.kind === 'arrow') {
-                            const a = this.ps.get(item.from),
-                                b = this.ps.get(item.to);
-                            if (!a || !b) continue;
-                            const [x, y] = this.xy(a),
-                                [X, Y] = this.xy(b);
-                            if (Math.abs(X - x) > W / 2) continue;
-                            const angle = Math.atan2(Y - y, X - x),
-                                k = 7 * size;
-                            this.overlay
-                                .moveTo(x, y)
-                                .lineTo(X, Y)
-                                .stroke({ color: col, width: 2 * size });
-                            this.overlay
-                                .moveTo(
-                                    X - k * Math.cos(angle - 0.45),
-                                    Y - k * Math.sin(angle - 0.45),
-                                )
-                                .lineTo(X, Y)
-                                .lineTo(
-                                    X - k * Math.cos(angle + 0.45),
-                                    Y - k * Math.sin(angle + 0.45),
-                                )
-                                .stroke({ color: col, width: 2 * size });
-                        } else {
-                            const p = this.ps.get(item.province);
-                            if (!p) continue;
-                            const [x, y] = this.xy(p);
-                            this.overlay
-                                .circle(x, y, 4 * size)
-                                .stroke({ color: col, width: 2 * size });
-                            if (viewport(p)) this.label(item.text, x + 4 * size, y, 8 * size, col);
-                        }
-                    }
+        const plans = [
+            ...(this.world.plans?.plans ?? []),
+            ...(this.draftPlan
+                ? [{ ...this.draftPlan, tag: this.world.player, color: 0xf2d88c }]
+                : []),
+        ];
+        for (const plan of plans) {
+            if (plan.tag !== this.world.player) continue;
+            const color =
+                typeof plan.color === 'number' ? plan.color : parseInt(plan.color.slice(1), 16);
+            for (const id of plan.front) {
+                const p = this.ps.get(id);
+                if (!p) continue;
+                for (const path of this.borders.forProvince(id))
+                    this.drawBorderPath(this.overlay, path);
+                this.overlay.stroke({ color, width: 2 * size });
+            }
+            if (plan.stance === 'attack' && plan.front.length) {
+                for (const id of plan.objectives) {
+                    const dest = this.ps.get(id);
+                    if (!dest) continue;
+                    const origins = plan.front.flatMap((id) => {
+                        const p = this.ps.get(id);
+                        return p ? [p] : [];
+                    });
+                    const origin = origins.sort(
+                        (a, b) =>
+                            Math.hypot(a.x - dest.x, a.y - dest.y) -
+                                Math.hypot(b.x - dest.x, b.y - dest.y) || a.id - b.id,
+                    )[0];
+                    if (!origin || Math.abs(mapX(dest.x) - mapX(origin.x)) > W / 2) continue;
+                    const [x, y] = this.xy(origin),
+                        [dx, dy] = this.xy(dest);
+                    const angle = Math.atan2(dy - y, dx - x),
+                        head = 7 * size;
+                    this.overlay
+                        .moveTo(x, y)
+                        .lineTo(dx, dy)
+                        .moveTo(
+                            dx - head * Math.cos(angle - 0.45),
+                            dy - head * Math.sin(angle - 0.45),
+                        )
+                        .lineTo(dx, dy)
+                        .lineTo(
+                            dx - head * Math.cos(angle + 0.45),
+                            dy - head * Math.sin(angle + 0.45),
+                        )
+                        .stroke({ color, width: 2 * size, alpha: 0.9 });
+                }
+            }
+            for (const id of plan.objectives) {
+                const p = this.ps.get(id);
+                if (!p) continue;
+                const [x, y] = this.xy(p);
+                this.overlay.circle(x, y, 5 * size).stroke({ color, width: 2 * size });
+                if (viewport(p)) this.label(plan.name, x + 5 * size, y, 8 * size, color);
+            }
+        }
         const p = this.ps.get(this.selected);
         if (p) {
             const [x, y] = this.xy(p);
@@ -1577,7 +1674,7 @@ export class WarMap {
                 .circle(x, y, Math.max(2 / this.zoom, 2.5 * size))
                 .stroke({ color: 0xffd68c, width: 1.5 / this.zoom });
         }
-        const u = this.world.units.find((u) => u.id === this.unit);
+        const u = this.world.units.find((u) => u.id === this.unit || this.selectedUnits.has(u.id));
         if (u) {
             const p = this.ps.get(u.province);
             if (p) {

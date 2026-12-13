@@ -84,7 +84,7 @@ export function nationalAlerts(w: World, n: Nation): Alert[] {
                 formatCompact(q - (demand.stock[family] ?? 0)) +
                 ' missing. Review equipment demand and production.',
             action: 'tab',
-            value: 'needs',
+            value: 'production',
             severity: 'warning',
         });
     }
@@ -107,17 +107,24 @@ export function nationalAlerts(w: World, n: Nation): Alert[] {
             title: low + ' formations low on supplies',
             detail: 'Inspect affected formations and supply routes.',
             action: 'tab',
-            value: 'logistics',
+            value: 'army',
             severity: 'critical',
         });
-    const pending = n.researchSystem?.offers.filter((o) => o.status === 'pending').length ?? 0;
-    if (pending)
+    const blockedResearch = Object.values(n.researchSystem?.programs ?? {}).filter(
+        (p) =>
+            p.bottleneck &&
+            p.lastWork === 0 &&
+            !['prerequisites', 'not queued or paused', 'waiting for program slot'].includes(
+                p.bottleneck,
+            ),
+    ).length;
+    if (blockedResearch)
         alerts.push({
-            title: pending + ' equipment design offers',
-            detail: 'Compare performance and manufacturing costs before adoption.',
+            title: blockedResearch + ' constrained research programs',
+            detail: 'Review program funding, materials and industrial capacity.',
             action: 'tab',
-            value: 'researchDesigns',
-            severity: 'info',
+            value: 'technology',
+            severity: 'warning',
         });
     return alerts.sort(
         (a, b) =>
@@ -256,7 +263,13 @@ function readiness(label: string, value: number): string {
         '"></meter></span>'
     );
 }
-export function forceHierarchy(w: World, n: Nation, units: Unit[], selected: number) {
+export function forceHierarchy(
+    w: World,
+    n: Nation,
+    units: Unit[],
+    selected: number,
+    selection: ReadonlySet<number> = new Set(),
+) {
     const own = new Map(units.map((u) => [u.id, u]));
     const provinces = new Map(w.provinces.map((p) => [p.id, p.name]));
     const child = new Map<number, Unit[]>();
@@ -275,7 +288,7 @@ export function forceHierarchy(w: World, n: Nation, units: Unit[], selected: num
         const subordinate = child.get(u.id) ?? [];
         return (
             '<div class="tree-node"><div class="list-row force-row ' +
-            (selected === u.id ? 'active' : '') +
+            (selected === u.id || selection.has(u.id) ? 'active' : '') +
             '"><div class="force-row-body"><button class="force-select" data-action="inspectFormation" data-value="' +
             u.id +
             '" aria-pressed="' +
@@ -302,7 +315,13 @@ export function forceHierarchy(w: World, n: Nation, units: Unit[], selected: num
                     : (u.brigades[0] ??
                           { land: 'infantry', air: 'fighter', naval: 'destroyer' }[u.kind]),
             ) +
-            '</span><button data-action="locateUnit" data-value="' +
+            '</span><button data-action="toggleUnit" data-value="' +
+            u.id +
+            '" aria-pressed="' +
+            selection.has(u.id) +
+            '">' +
+            (selection.has(u.id) ? 'Remove' : 'Add') +
+            '</button><button data-action="locateUnit" data-value="' +
             u.id +
             '" aria-label="Locate ' +
             esc(u.name) +

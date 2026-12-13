@@ -1,10 +1,9 @@
 # Strategic Command — shared simulation and interaction contracts
 
 Status: active shared contracts. [UNIFIED_GAMEPLAY.md](UNIFIED_GAMEPLAY.md)
-owns the approved, not-yet-implemented redesign of industry, production,
+owns the approved redesign of industry, production,
 research, training and operational command. This document retains shared
-constraints, not superseded gameplay controls. Baseline 55f9c11; actual
-runtime remains v5 until implementation. Read ART_BIBLE.md, MANPOWER.md,
+constraints, not superseded gameplay controls. Baseline 55f9c11; Unified Gameplay uses campaign schema v6. Read ART_BIBLE.md, MANPOWER.md,
 MAP.md, UNIT_MODELS.md, IMPORT.md and AGENTS.md.
 Example coefficients are gameplay assumptions, not historical measurements.
 
@@ -58,7 +57,7 @@ Remove old aliases, fallback execution paths, retired types, exports, UI actions
 and migration-specific fixtures. Do not retain obsolete implementations behind
 advanced toggles. Keep map importer schema separate from campaign saves.
 
-Current campaign format v5 rejects older formats and Iron Atlas. Preserve it
+Current campaign format v6 rejects older formats and Iron Atlas. Preserve it
 for visual changes. For genuinely incompatible state changes use the next
 version, validate strictly, reject prior saves before replacing the current
 world and use a separate storage namespace. Never delete old user data.
@@ -236,7 +235,4 @@ and [DEVELOPMENT_WORKFLOW.md](DEVELOPMENT_WORKFLOW.md). Additional cross-cutting
   claim parity, historical precision, measured improvements or completion
   without evidence. Retired contracts and earlier reports are in Git history.
 
-The seven command areas and existing v5 production/research interfaces are the
-implementation baseline, not a second target. The visual overhaul at 55f9c11
-retains its art direction; new gameplay is pending and must supersede the
-old mechanics rather than layering a second implementation on them.
+The seven command areas retain the visual direction of 55f9c11. Unified Gameplay supersedes the v5 production, research and operational mechanics; no parallel legacy engine is supported.

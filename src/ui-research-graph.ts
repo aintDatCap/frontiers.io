@@ -1,4 +1,9 @@
-import { researchCatalog, researchState, researchDomain } from './research-system';
+import {
+    researchCatalog,
+    researchState,
+    researchDomain,
+    researchGoalPath,
+} from './research-system';
 import type { Nation } from './types';
 import { equipmentIcon, industryIcon, researchIcon } from './ui-assets';
 
@@ -60,15 +65,22 @@ const plateIndustry: Readonly<Record<string, string>> = {
     extraction: 'extract',
 };
 function illustration(t: Technology) {
-    return plateEquipment[t.id]
-        ? equipmentIcon(plateEquipment[t.id])
-        : plateIndustry[t.id]
-          ? industryIcon(plateIndustry[t.id])
+    return plateEquipment[t.technology]
+        ? equipmentIcon(plateEquipment[t.technology])
+        : plateIndustry[t.technology]
+          ? industryIcon(plateIndustry[t.technology])
           : researchIcon(researchDomain(t.id));
 }
 export function technologyGraph(nation: Nation, catalog: Technology[], selected: string): string {
     const research = researchState(nation);
-    const active = research.projects;
+    const active = new Set(
+        research.goals
+            .filter((g) => !g.paused)
+            .flatMap((g) => researchGoalPath(nation, g.id) ?? []),
+    );
+    const paused = new Set(
+        research.goals.filter((g) => g.paused).flatMap((g) => researchGoalPath(nation, g.id) ?? []),
+    );
     const byId = new Map(catalog.map((t) => [t.id, t]));
     const allById = new Map(researchCatalog().map((t) => [t.id, t]));
     const chosen = byId.get(selected) ?? catalog[0];
@@ -77,7 +89,7 @@ export function technologyGraph(nation: Nation, catalog: Technology[], selected:
     const visit = (id: string) => {
         if (path.has(id)) return;
         path.add(id);
-        for (const parent of Object.keys(allById.get(id)?.requires ?? {})) visit(parent);
+        for (const parent of allById.get(id)?.prerequisites ?? []) visit(parent);
     };
     visit(chosen.id);
     const ranks = new Map<string, number>();
@@ -85,7 +97,7 @@ export function technologyGraph(nation: Nation, catalog: Technology[], selected:
         if (ranks.has(id)) return ranks.get(id)!;
         if (visiting.has(id)) return 0;
         visiting.add(id);
-        const parents = Object.keys(byId.get(id)?.requires ?? {}).filter((x) => byId.has(x));
+        const parents = (byId.get(id)?.prerequisites ?? []).filter((x) => byId.has(x));
         const rank = parents.length ? 1 + Math.max(...parents.map((x) => depth(x, visiting))) : 0;
         visiting.delete(id);
         ranks.set(id, rank);
@@ -105,7 +117,7 @@ export function technologyGraph(nation: Nation, catalog: Technology[], selected:
     const positions = new Map<string, { x: number; y: number }>();
     for (const [rank, group] of [...columns].sort(([a], [b]) => a - b)) {
         const parentY = (t: Technology) => {
-            const ys = Object.keys(t.requires ?? {}).flatMap((id) => {
+            const ys = t.prerequisites.flatMap((id) => {
                 const p = positions.get(id);
                 return p ? [p.y] : [];
             });
@@ -116,38 +128,25 @@ export function technologyGraph(nation: Nation, catalog: Technology[], selected:
     }
     const width = Math.max(...columns.keys(), 0) * dx + nodeW + 24;
     const height = Math.max(...[...columns.values()].map((g) => g.length), 1) * dy + 30;
-    const unmet = (t: Technology) =>
-        Object.entries(t.requires ?? {}).filter(([id, l]) => (nation.tech[id] ?? 0) < l);
-    const queued = (t: Technology) =>
-        active.find((p) => p.kind === 'technology' && p.technology === t.id);
+    const complete = (t: Technology) => (nation.tech[t.technology] ?? 0) >= t.level;
+    const unmet = (t: Technology) => t.prerequisites.filter((id) => !complete(allById.get(id)!));
+    const queued = (t: Technology) => active.has(t.id);
     const state = (t: Technology) =>
-        (nation.tech[t.id] ?? 0) >= 100
-            ? 'maxed'
+        complete(t) ? 'maxed' : queued(t) ? 'queued' : unmet(t).length ? 'locked' : 'available';
+    const statusLabel = (t: Technology) =>
+        complete(t)
+            ? 'Completed'
             : queued(t)
-              ? 'queued'
-              : unmet(t).length
-                ? 'locked'
-                : 'available';
-    const stateLabels = {
-        maxed: 'Maximum level',
-        queued: 'Project queued',
-        locked: 'Needs prerequisites',
-        available: 'Available',
-    };
-    const statusLabel = (t: Technology) => {
-        const status = state(t);
-        const project = queued(t);
-        if (status !== 'queued' || !project) return stateLabels[status];
-        if (project.paused) return 'Paused';
-        if (project.priority === 0) return 'Priority zero';
-        if (research.lastDay < 0) return 'Project queued';
-        if (project.bottleneck)
-            return 'Last: ' + project.bottleneck.replaceAll('_', ' ').replaceAll('-', ' ');
-        return project.lastWork > 0 ? 'Worked last day' : 'Project queued';
-    };
+              ? research.programs[t.id]?.bottleneck ||
+                (research.programs[t.id]?.lastWork ? 'Advancing' : 'Queued')
+              : paused.has(t.id)
+                ? 'Paused'
+                : unmet(t).length
+                  ? 'Needs prerequisites'
+                  : 'Available';
     const edges = catalog
         .flatMap((t) =>
-            Object.keys(t.requires ?? {}).map((id) => {
+            t.prerequisites.map((id) => {
                 const from = positions.get(id),
                     to = positions.get(t.id);
                 if (!from || !to) return '';
@@ -178,7 +177,7 @@ export function technologyGraph(nation: Nation, catalog: Technology[], selected:
             (a, b) => Number(a.includes('dependency-path')) - Number(b.includes('dependency-path')),
         )
         .join('');
-    const locked = !!queued(chosen) || (nation.tech[chosen.id] ?? 0) >= 100;
+    const locked = !!queued(chosen) || complete(chosen);
     const actions =
         '<button class="primary" data-action="researchSystemGoal" data-value="' +
         esc(chosen.id) +
@@ -193,26 +192,22 @@ export function technologyGraph(nation: Nation, catalog: Technology[], selected:
         '</h3><h2>' +
         esc(chosen.name) +
         '</h2><p>Level ' +
-        (nation.tech[chosen.id] ?? 0) +
+        chosen.level +
         ' · ' +
         esc(statusLabel(chosen)) +
         '</p><p class="tech-benefit">' +
-        esc(benefits[chosen.id] ?? 'Advances this technology by one level.') +
+        esc(benefits[chosen.technology] ?? 'Advances this technology by one level.') +
         '</p><p class="muted">Prerequisites: ' +
-        (Object.entries(chosen.requires ?? {})
+        (chosen.prerequisites
             .map(
-                ([id, l]) =>
+                (id) =>
                     esc(allById.get(id)?.name ?? id) +
-                    ' · Level ' +
-                    (nation.tech[id] ?? 0) +
-                    ' / ' +
-                    l +
-                    ((nation.tech[id] ?? 0) >= l ? ' (met)' : ' (required)'),
+                    (complete(allById.get(id)!) ? ' (met)' : ' (required)'),
             )
             .join(' · ') || 'None') +
         '</p></div><div class="tech-inspector-actions">' +
         actions +
-        '<button data-action="tab" data-value="researchProjects">View projects</button></div></section><h3>Technology dependencies</h3><p class="muted">Select a technical plate to trace its prerequisite path. Highlighted connections lead to the selected technology. Missing prerequisite levels are planned first when setting a goal.</p><div class="tech-scroll" tabindex="0" aria-label="Technology dependency graph"><div class="tech-graph" style="width:' +
+        '</div></section><h3>Technology dependencies</h3><p class="muted">Select a technical plate to trace its prerequisite path. Highlighted connections lead to the selected technology. Missing prerequisite levels are planned first when setting a goal.</p><div class="tech-scroll" tabindex="0" aria-label="Technology dependency graph"><div class="tech-graph" style="width:' +
         width +
         'px;height:' +
         height +
@@ -254,7 +249,7 @@ export function technologyGraph(nation: Nation, catalog: Technology[], selected:
                     '</span><span class="tech-plate-copy"><b>' +
                     esc(t.name) +
                     '</b><small>Level ' +
-                    (nation.tech[t.id] ?? 0) +
+                    t.level +
                     ' · ' +
                     esc(statusLabel(t)) +
                     (path.has(t.id) && t.id !== chosen.id ? ' · Path' : '') +

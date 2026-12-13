@@ -1,5 +1,6 @@
 import type { IndustrySite, IndustryState, Material } from './industry-types';
 import type { ManpowerState } from './manpower';
+import type { Operation } from './operations';
 export type Resource = Material | 'energy' | 'fuel' | 'supplies' | 'money' | 'manpower';
 export type Terrain =
     'plains' | 'forest' | 'mountain' | 'urban' | 'desert' | 'jungle' | 'marsh' | 'sea';
@@ -60,11 +61,20 @@ export interface Nation {
     laws: Record<string, string>;
     relations: Record<string, number>;
     spies: Record<string, number>;
-    reinforcementBudget: number;
     leadershipBudget: { research: number; officers: number; diplomacy: number; espionage: number };
     ai: boolean;
     manpower?: ManpowerState;
     industry?: IndustryState;
+}
+export type CommandAuthority =
+    { kind: 'manual' } | { kind: 'ai' } | { kind: 'plan'; planId: number };
+export type UnitTask =
+    | { kind: 'move'; friendlyOnly: boolean }
+    | { kind: 'hold'; reason: 'manual' | 'complete' | 'invalid' | 'retreat' }
+    | { kind: 'mission'; operation: Operation };
+export interface UnitCommand {
+    authority: CommandAuthority;
+    task: UnitTask;
 }
 export interface Unit {
     id: number;
@@ -79,7 +89,10 @@ export interface Unit {
     organization: number;
     supply: number;
     fuel: number;
+    /** Physical movement queue; only the current command may assign it. */
     order: number[];
+    /** Absent means unassigned; a manual hold is deliberately not unassigned. */
+    command?: UnitCommand;
     progress: number;
     parent: number | null;
     experience: number;
@@ -97,6 +110,44 @@ export interface World {
     nextUnitId: number;
     scenario: string;
     mapSource?: string;
+}
+/** The sole write boundary for a new task and its physical movement queue. */
+export function setUnitCommand(
+    u: Unit,
+    authority: CommandAuthority,
+    task: UnitTask,
+    route: readonly number[] = [],
+): void {
+    u.command = { authority, task };
+    u.order = [...route];
+    u.progress = 0;
+}
+export function clearUnitCommand(u: Unit): void {
+    delete u.command;
+    u.order = [];
+    u.progress = 0;
+}
+export function holdUnitCommand(
+    u: Unit,
+    reason: Extract<UnitTask, { kind: 'hold' }>['reason'],
+): void {
+    if (u.command) setUnitCommand(u, u.command.authority, { kind: 'hold', reason });
+    else clearUnitCommand(u);
+}
+export function missionOf(u: Unit): Operation | undefined {
+    return u.command?.task.kind === 'mission' ? u.command.task.operation : undefined;
+}
+export function activeOperations(w: World): Operation[] {
+    return w.units.flatMap((u) => {
+        const op = missionOf(u);
+        return u.strength > 0 && op ? [op] : [];
+    });
+}
+export function carrierReserved(w: World, id: number, except = -1): boolean {
+    return w.units.some((u) => {
+        const op = missionOf(u);
+        return u.strength > 0 && op?.carrier === id && u.id !== except;
+    });
 }
 export const warKey = (a: string, b: string) => [a, b].sort().join(':');
 export const atWar = (w: World, a: string, b: string) => w.wars.includes(warKey(a, b));

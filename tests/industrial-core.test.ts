@@ -9,6 +9,7 @@ import {
     industry,
     beginIndustryDay,
     runEnergyAndFuel,
+    runCivilianEconomy,
     allocateWork,
     finishIndustryDay,
     INPUTS,
@@ -21,7 +22,16 @@ import {
     runIndustryProjects,
     cancelIndustryProject,
 } from '../src/industrial-projects';
-import { queueRecycle, runEquipmentOrders, queueLine } from '../src/equipment';
+import {
+    dailyEquipment,
+    dailyProductionLines,
+    queueRecycle,
+    runEquipmentOrders,
+    queueLine,
+    updateLine,
+} from '../src/equipment';
+import { dailyResearch, queueResearchGoal, researchState } from '../src/research-system';
+import { lineEstablishments } from '../src/industry-establishments';
 import { SECTORS, MATERIALS } from '../src/industry-types';
 import type { Province } from '../src/types';
 const p = (id: number, tag: string): Province => ({
@@ -58,6 +68,9 @@ test('real retool has downtime, site compatibility, physical capture and paid wo
         s = industry(n),
         site = w.provinces[0].industry!,
         ps = new Map(w.provinces.map((p) => [p.id, p]));
+    const initialVehicle = site.installed.vehicle;
+    const initialArmament = site.installed.armament;
+    const initialPolishVehicle = w.provinces[1].industry!.installed.vehicle;
     beginIndustryDay(w);
     const before = s.effective.vehicle;
     assert.equal(
@@ -65,7 +78,7 @@ test('real retool has downtime, site compatibility, physical capture and paid wo
             kind: 'retool',
             province: 0,
             from: 'vehicle',
-            sector: 'aircraft',
+            sector: 'shipbuilding',
             amount: 1,
         }),
         false,
@@ -89,7 +102,7 @@ test('real retool has downtime, site compatibility, physical capture and paid wo
     assert.ok(j.progress > 0);
     assert.ok(n.resources.money < money);
     assert.ok(cancelIndustryProject(w, 'GER', j.id));
-    assert.equal(site.installed.vehicle, 13);
+    assert.equal(site.installed.vehicle, initialVehicle);
     assert.ok(
         queueIndustryProject(w, 'GER', {
             kind: 'retool',
@@ -101,17 +114,160 @@ test('real retool has downtime, site compatibility, physical capture and paid wo
     );
     const j2 = s.projects[0];
     j2.progress = j2.work - 0.001;
+    // A replacement project cannot spend the cancelled project's daily commitment.
     runIndustryProjects(w, n, ps);
-    assert.equal(site.installed.vehicle, 12);
-    assert.equal(site.installed.armament, 26);
+    assert.equal(site.installed.vehicle, initialVehicle);
+    w.hour += 24;
+    beginIndustryDay(w);
+    n.resources.energy = 100;
+    runIndustryProjects(w, n, ps);
+    assert.equal(site.installed.vehicle, initialVehicle - 1);
+    assert.equal(site.installed.armament, initialArmament + 1);
     damageProvinceIndustry(w.provinces[0], provinceIndustrialCapacity(w.provinces[0]) * 0.5);
     w.provinces[0].controller = 'POL';
     w.hour += 24;
     beginIndustryDay(w);
     assert.equal(s.installed.vehicle, 0);
     assert.ok(site.damage > 0.49);
-    assert.ok(industry(w.nations.POL).installed.vehicle > 13);
+    assert.equal(
+        industry(w.nations.POL).installed.vehicle,
+        initialPolishVehicle + initialVehicle - 1,
+    );
 });
+test('cohorts are exclusive across lines, conversion and capture; damage does not change installed count', () => {
+    const w = fixture(),
+        n = w.nations.GER,
+        s = industry(n),
+        site = w.provinces[0].industry!;
+    s.lines = [];
+    site.installed.armament = 3;
+    assert.equal(queueLine(w, 'GER', 'rifle_1936', 0.5), false);
+    assert.ok(queueLine(w, 'GER', 'rifle_1936', 2));
+    const line = s.lines[0];
+    assert.deepEqual(line.assignments, { 0: 2 });
+    assert.equal(queueLine(w, 'GER', 'support_1936', 2), false);
+    const conversion = {
+        kind: 'retool',
+        province: 0,
+        from: 'armament',
+        sector: 'vehicle',
+        amount: 1,
+    } as const;
+    assert.ok(queueIndustryProject(w, 'GER', conversion));
+    assert.equal(queueIndustryProject(w, 'GER', conversion), false);
+    assert.equal(updateLine(w, 'GER', line.id, { capacity: 3 }), false);
+    assert.ok(updateLine(w, 'GER', line.id, { paused: true }));
+    beginIndustryDay(w);
+    const rate = s.siteWork[0].armament;
+    assert.ok(rate > 0);
+    assert.equal(s.lineWork[line.id].effective, 2 * rate);
+    assert.equal(s.freeWork.armament, 0);
+    assert.equal(s.installed.armament, 3);
+    const previous = s.effective.armament;
+    damageProvinceIndustry(w.provinces[0], provinceIndustrialCapacity(w.provinces[0]) * 0.25);
+    w.hour += 24;
+    beginIndustryDay(w);
+    assert.equal(s.installed.armament, 3);
+    assert.ok(s.effective.armament < previous);
+    const captured = w.provinces[1].industry!.installed.armament;
+    w.provinces[0].controller = 'POL';
+    w.hour += 24;
+    beginIndustryDay(w);
+    assert.equal(lineEstablishments(line), 0);
+    assert.equal(s.projects.length, 0);
+    assert.equal(s.installed.armament, 0);
+    assert.equal(industry(w.nations.POL).installed.armament, captured + 3);
+});
+
+test('a sole civilian establishment can convert itself using paid work and then manufacture equipment', () => {
+    const w = fixture(),
+        n = w.nations.GER,
+        s = industry(n),
+        site = w.provinces[0].industry!,
+        ps = new Map(w.provinces.map((p) => [p.id, p]));
+    s.lines = [];
+    for (const k of SECTORS) site.installed[k] = k === 'civilian' ? 1 : 0;
+    assert.ok(
+        queueIndustryProject(w, n.tag, {
+            kind: 'retool',
+            province: 0,
+            from: 'civilian',
+            sector: 'armament',
+            amount: 1,
+        }),
+    );
+    const project = s.projects[0];
+    const openingMoney = n.resources.money;
+    for (let day = 0; day < 120 && s.projects.length; day++) {
+        w.hour += 24;
+        const power = beginIndustryDay(w);
+        assert.equal(s.civilianCommitted, 0);
+        assert.equal(s.freeWork.civilian, 0);
+        assert.equal(s.effective.civilian, 0);
+        assert.equal(allocateWork(n, 'civilian', 1, {}, 'other consumer'), 0);
+        runEnergyAndFuel(n, power.get(n.tag)!);
+        runCivilianEconomy(n, 0);
+        runIndustryProjects(w, n, ps);
+        const progress = project.progress;
+        runIndustryProjects(w, n, ps);
+        assert.equal(project.progress, progress, 'same-day conversion cannot get a second budget');
+        assert.equal(
+            SECTORS.reduce((sum, k) => sum + site.installed[k], 0),
+            1,
+        );
+    }
+    assert.equal(s.projects.length, 0);
+    assert.equal(site.installed.armament, 1);
+    assert.ok(n.resources.money < openingMoney);
+    assert.ok(queueLine(w, n.tag, 'rifle_1936', 1));
+    const line = s.lines[0];
+    for (let day = 0; day < 30; day++) {
+        w.hour += 24;
+        const power = beginIndustryDay(w);
+        runEnergyAndFuel(n, power.get(n.tag)!);
+        dailyProductionLines(w, n);
+        assert.equal(s.freeWork.armament, 0);
+        assert.ok(s.used.armament <= s.effective.armament + 1e-8);
+    }
+    assert.ok(line.produced > 0);
+});
+
+test('civilian essentials, committed production, real repair and prototype share finite work', () => {
+    const w = fixture(),
+        n = w.nations.GER,
+        s = industry(n),
+        site = w.provinces[0].industry!;
+    s.lines = [];
+    s.inventory = {};
+    s.damaged = { rifle_1936: 50 };
+    n.tech.infantry = 1;
+    n.tech.industry = 1;
+    for (const k of SECTORS) site.installed[k] = k === 'civilian' ? 1 : k === 'armament' ? 2 : 0;
+    assert.ok(queueLine(w, n.tag, 'rifle_1936', 1));
+    assert.ok(queueResearchGoal(w, n.tag, 'infantry:2'));
+    const research = researchState(n);
+    research.programs['infantry:2'] = { progress: 0.65, lastWork: 0, bottleneck: '' };
+    w.hour += 24;
+    const power = beginIndustryDay(w);
+    const line = s.lines[0],
+        budget = s.lineWork[line.id].effective,
+        free = s.freeWork.armament;
+    assert.ok(budget > 0 && free > 0);
+    assert.equal(s.civilianCommitted, 1);
+    assert.equal(s.freeWork.civilian, 0);
+    runEnergyAndFuel(n, power.get(n.tag)!);
+    runCivilianEconomy(n, 0);
+    dailyProductionLines(w, n);
+    dailyEquipment(w, n, []);
+    dailyResearch(w, n);
+    assert.ok(s.lineWork[line.id].used > 0);
+    assert.ok((s.recovered.rifle_1936 ?? 0) > 0);
+    assert.ok(research.programs['infantry:2'].progress > 0.65);
+    assert.ok(s.used.armament <= budget + free + 1e-8);
+    assert.ok(s.used.armament + s.freeWork.armament <= s.effective.armament + 1e-8);
+    assert.ok(s.used.civilian <= s.effective.civilian + 1e-8);
+});
+
 test('energy flow and synthetic inputs, no free extraction, bounded stocks and same-day guard', () => {
     const w = fixture(),
         n = w.nations.GER,
@@ -182,7 +338,7 @@ test('queued recycling executes only inside real work day and hull lines are rej
 });
 
 test('obsolete saves are rejected; current format round trips deterministically', () => {
-    for (const version of [1, 2, 3]) {
+    for (const version of [1, 2, 3, 4, 5]) {
         const old = JSON.parse(save(fixture()));
         old.version = version;
         assert.throws(() => load(JSON.stringify(old)), /Unsupported save format/);

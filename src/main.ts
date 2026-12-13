@@ -32,13 +32,7 @@ import {
 } from './manpower';
 import { populationAt } from './population';
 import { decodeMapData } from './map-raster';
-import {
-    ensureTheaters,
-    configureTheater,
-    addObjective,
-    removeObjective,
-    STANCES,
-} from './theaters';
+import { belongsToGroup } from './theaters';
 import { customPage, customCountryResults } from './custom-ui';
 import './style.css';
 import './atlas-layout.css';
@@ -47,7 +41,6 @@ import {
     resourceLedger,
     industryPanel,
     productionLines,
-    needsPanel,
     equipmentLedger,
     provinceIndustry,
     handleIndustryAction,
@@ -58,13 +51,22 @@ import {
 } from './industry-ui';
 import {
     enhanceIndustryPanel,
-    handleWorkflowAction,
     resetIndustryWorkflows,
+    syncIndustryAllocationInputs,
 } from './industry-workflows';
 import { newWorld, tick, availableScenarios, resources, save, load, type MapData } from './game';
 import { WarMap, type MapMode } from './map';
-import { dateOf, atWar, setLeadershipBudget, type World, type Province, type Unit } from './types';
-import { BUILD_ITEMS, queueProduction, queueFormationBatch } from './economy';
+import {
+    dateOf,
+    atWar,
+    missionOf,
+    carrierReserved,
+    setLeadershipBudget,
+    type World,
+    type Province,
+    type Unit,
+} from './types';
+import { BUILD_ITEMS, queueProduction, queueFormationBatch, deployFormationEarly } from './economy';
 import {
     newRecruitDraft,
     recruitmentPanel,
@@ -74,7 +76,7 @@ import {
     constructionPanel,
 } from './recruitment-ui';
 import { equipmentReadiness, equipmentRequirements, queueRefit } from './equipment';
-import { issueOrder, BRIGADES, battleDetails } from './military';
+import { issueOrders, previewOrders, haltUnits, BRIGADES, battleDetails } from './military';
 import {
     ensureStrategy,
     tradeOffer,
@@ -85,7 +87,14 @@ import {
     setTradeEmbargo,
     cancelTrade,
 } from './strategy';
-import { ensureOperations, MISSIONS, orderMission, changeBrigades, assignHQ } from './operations';
+import {
+    ensureOperations,
+    MISSIONS,
+    orderMissions,
+    previewMissions,
+    changeBrigades,
+    assignHQ,
+} from './operations';
 import { loadLocalMap } from './local-map';
 import { influence } from './diplomacy';
 import {
@@ -119,11 +128,13 @@ import {
 import {
     ensurePlans,
     createPlan,
-    addPlanArrow,
-    addPlanMarker,
+    preparePlan,
+    executePlan,
+    pausePlan,
+    returnToPlan,
+    previewPlan,
+    type PlanIntent,
     removePlan,
-    removePlanItem,
-    togglePlanVisibility,
     visibleProvinceIds,
 } from './plans';
 
@@ -146,8 +157,14 @@ const esc = (x: unknown) =>
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 const compact = formatCompact;
 const color = (n: number) => '#' + n.toString(16).padStart(6, '0');
-const button = (label: string, action: string, value: string | number = '', cls = '') =>
-    `<button class="${cls}" data-action="${action}" data-value="${esc(value)}">${esc(label)}</button>`;
+const button = (
+    label: string,
+    action: string,
+    value: string | number = '',
+    cls = '',
+    disabled = false,
+) =>
+    `<button class="${cls}" data-action="${action}" data-value="${esc(value)}" ${disabled ? 'disabled' : ''}>${esc(label)}</button>`;
 const bar = (v: number, cls = '') =>
     `<div class="meter ${cls}"><i style="width:${Math.min(100, Math.max(0, v))}%"></i></div>`;
 const section = (s: string) => `<h3>${esc(s)}</h3>`;
@@ -402,24 +419,7 @@ function rememberDraft(el: HTMLInputElement | HTMLSelectElement | HTMLTextAreaEl
     draft.set(key, { value: el.value, checked: el instanceof HTMLInputElement && el.checked });
     draftByView.set(panel, draft);
 }
-function clearDraftKeys(...keys: string[]) {
-    const draft = draftByView.get(panel);
-    for (const key of keys) draft?.delete(key);
-    // Explicitly resetting a draft must restore authoritative values even if the
-    // generated markup is identical to the last render.
-    const right = document.getElementById('right');
-    if (right) renderedMarkup.delete(right);
-}
-function refreshResearchSharePreview() {
-    const input = document.querySelector<HTMLInputElement>('#research-public-share');
-    const output = document.getElementById('research-private-share-preview');
-    if (!input || !output) return;
-    const value = Number(input.value);
-    output.textContent =
-        input.value.trim() && Number.isInteger(value) && value >= 0 && value <= 100
-            ? 100 - value + '% private'
-            : 'Enter a public share between 0 and 100%.';
-}
+
 function restoreDraft() {
     const draft = draftByView.get(panel);
     if (!draft) return;
@@ -489,7 +489,7 @@ function playInterfaceFeedback(action: string) {
     }
 }
 let comparedModel = '';
-let selectedTech = 'industry';
+let selectedTech = 'industry:2';
 let casualtyView = 'service';
 let casualtyNation = '';
 let data: MapData,
@@ -521,6 +521,34 @@ let missionMode = '',
     spyMission = 'military',
     brigadeDraft: string[] = [],
     brigadeUnit = -1;
+const selection = new Set<number>();
+let planDraft: PlanIntent | null = null;
+let planPick: 'front' | 'objectives' | null = null;
+function selectedIds(): number[] {
+    const valid = new Set(
+        w.units.filter((u) => u.tag === w.player && u.strength > 0).map((u) => u.id),
+    );
+    for (const id of selection) if (!valid.has(id)) selection.delete(id);
+    const ids = [...selection].sort((a, b) => a - b);
+    if (unitId >= 0 && !w.units.some((u) => u.id === unitId && u.strength > 0))
+        unitId = ids.at(-1) ?? -1;
+    if (map) {
+        map.selectedUnits = new Set(ids);
+        map.unit = unitId;
+    }
+    return ids;
+}
+function selectFormation(id: number, toggle = false) {
+    const unit = w.units.find((u) => u.id === id);
+    if (!toggle) selection.clear();
+    if (unit?.tag === w.player && unit.strength > 0) {
+        if (toggle && selection.has(id)) selection.delete(id);
+        else selection.add(id);
+    }
+    unitId = toggle && !selection.has(id) ? ([...selection].at(-1) ?? -1) : id;
+    map.unit = unitId;
+    map.selectedUnits = new Set(selectedIds());
+}
 const n = () => w.nations[w.player];
 const p = () => w.provinces.find((p) => p.id === selected);
 const u = () => w.units.find((u) => u.id === unitId);
@@ -557,9 +585,6 @@ let menuNationQuery = '';
 let customWorld: World | null = null,
     customDraft: CustomSetup | null = null;
 let saved = false,
-    planId = -1,
-    planOrigin = -1,
-    planMarker = false,
     fog = true;
 function toast(text: string) {
     message = text;
@@ -662,7 +687,7 @@ async function begin(world: World) {
     draftByView.clear();
     scrollByView.clear();
     disclosureByView.clear();
-    selectedTech = 'industry';
+    selectedTech = 'industry:2';
     targetTag =
         Object.keys(w.nations).find((t) => t !== w.player && t === 'FRA') ??
         Object.keys(w.nations).find((t) => t !== w.player)!;
@@ -671,15 +696,15 @@ async function begin(world: World) {
     brigadeUnit = -1;
     mapMode = 'political';
     isRunning = true;
-    root.innerHTML = `<div class="game"><header class="topbar"><div id="national" class="national"></div><div id="stocks" class="stocks"></div><div id="clock" class="clock"></div>${button('Menu', 'pauseMenu', '', 'menu-trigger')}</header><nav id="nav" class="nav departments" aria-label="Main command areas"></nav><main class="workspace"><aside id="left" class="left sidebar province-inspector" aria-label="Province inspector"></aside><div class="map-area"><div id="map"></div><div class="map-top"><div id="map-label" class="map-label">POLITICAL MAP</div><div class="map-tools">${button('⌖ Capital', 'capital')}${labeledControl('Zoom out', '−', 'zoom', -1)}${labeledControl('Zoom in', '+', 'zoom', 1)}${button('World', 'worldView')}${button('Search', 'tab', 'search')}${button('Chronicle', 'tab', 'chronicle')}${button('Briefing', 'tab', 'briefing')}</div></div><div id="hover" class="hover"></div><div class="map-bottom"><div id="modes" class="modes"></div><small>Drag / WASD to pan · Wheel to zoom · Right-click to order</small></div></div><section id="right" class="right sidebar" aria-label="Management"></section><div id="toast" class="toast" role="status" aria-live="polite"></div></main><footer class="statusbar"><div id="status"></div></footer><input type="file" id="file" accept=".json" hidden></div>`;
-    planId = -1;
-    planOrigin = -1;
-    planMarker = false;
+    root.innerHTML = `<div class="game"><header class="topbar"><div id="national" class="national"></div><div id="stocks" class="stocks"></div><div id="clock" class="clock"></div>${button('Menu', 'pauseMenu', '', 'menu-trigger')}</header><nav id="nav" class="nav departments" aria-label="Main command areas"></nav><main class="workspace"><aside id="left" class="left sidebar province-inspector" aria-label="Province inspector"></aside><div class="map-area"><div id="map"></div><div class="map-top"><div id="map-label" class="map-label">POLITICAL MAP</div><div class="map-tools">${button('⌖ Capital', 'capital')}${labeledControl('Zoom out', '−', 'zoom', -1)}${labeledControl('Zoom in', '+', 'zoom', 1)}${button('World', 'worldView')}${button('Search', 'tab', 'search')}${button('Chronicle', 'tab', 'chronicle')}${button('Briefing', 'tab', 'briefing')}</div></div><div id="hover" class="hover"></div><div class="map-bottom"><div id="modes" class="modes"></div><small>Drag / WASD to pan · Shift-click / Shift-drag to select · Right-click to order</small></div></div><section id="right" class="right sidebar" aria-label="Management"></section><div id="toast" class="toast" role="status" aria-live="polite"></div></main><footer class="statusbar"><div id="status"></div></footer><input type="file" id="file" accept=".json" hidden></div>`;
+    selection.clear();
+    planDraft = null;
+    planPick = null;
     map = new WarMap(w, data.raster);
     map.fog = fog;
     await map.init(byId('map'));
     map.selected = selected;
-    map.onSelect = (province, stack) => {
+    map.onSelect = (province, stack, toggle) => {
         if (document.querySelector('dialog[open]')) return;
         if (recruitPicking) {
             if (
@@ -701,22 +726,17 @@ async function begin(world: World) {
             else finishCountryPicker(province.controller);
             return;
         }
-        if (planOrigin >= 0) {
-            addPlanArrow(w, planId, planOrigin, province.id);
-            planOrigin = -1;
+        if (planDraft && planPick) {
+            const list = planPick === 'front' ? planDraft.front : planDraft.objectives;
+            const index = list.indexOf(province.id);
+            if (index >= 0) list.splice(index, 1);
+            else list.push(province.id);
+            map.draftPlan = planDraft;
             map.drawOverlay();
-            renderRight();
+            renderLeft();
             return;
         }
-        if (planMarker) {
-            planMarker = false;
-            const label = prompt('Marker label', province.name);
-            if (label !== null) addPlanMarker(w, planId, province.id, label);
-            map.drawOverlay();
-            renderRight();
-            return;
-        }
-        if ((moveMode || missionMode) && u()?.tag === w.player) {
+        if ((moveMode || missionMode) && selectedIds().length) {
             sendOrder(province);
             moveMode = false;
             return;
@@ -724,12 +744,36 @@ async function begin(world: World) {
         inspectorOpen = true;
         byId('right').parentElement!.classList.remove('inspector-closed');
         selected = province.id;
-        unitId = stack?.id ?? -1;
+        selectFormation(stack?.id ?? -1, toggle);
         map.selected = selected;
         map.unit = unitId;
         map.drawOverlay();
         renderLeft();
         if (['army', 'industry', 'production'].includes(panel)) renderRight();
+    };
+    map.onBoxSelect = (ids) => {
+        if (
+            recruitPicking ||
+            countryPicker ||
+            planPick ||
+            moveMode ||
+            missionMode ||
+            document.querySelector('dialog[open]')
+        )
+            return;
+        inspectorOpen = true;
+        byId('right').parentElement!.classList.remove('inspector-closed');
+        for (const id of ids) selection.add(id);
+        unitId = [...selection].at(-1) ?? -1;
+        map.unit = unitId;
+        map.selectedUnits = new Set(selectedIds());
+        const unit = u();
+        if (unit) {
+            selected = unit.province;
+            map.selected = selected;
+        }
+        map.drawOverlay();
+        renderLeft();
     };
     map.onOrder = sendOrder;
     map.onHover = (province) => {
@@ -749,33 +793,68 @@ async function begin(world: World) {
 }
 function sendOrder(province: Province) {
     if (countryPicker || recruitPicking || document.querySelector('dialog[open]')) return;
-    const unit = u();
-    if (!unit || unit.tag !== w.player) {
-        toast('Select one of your units first.');
+    const ids = selectedIds();
+    if (!ids.length) {
+        toast('Select your formations first.');
         return;
     }
     if (missionMode) {
         const mission = missionMode;
-        missionMode = '';
+        const preview = previewMissions(w, w.player, ids, province.id, mission);
+        const accepted = preview.orders.map((o) => o.operation.unitId);
+        if (!accepted.length) {
+            toast('No selected formation can perform this mission.');
+            return;
+        }
+        if (
+            preview.rejected.length &&
+            !confirm(
+                'Order ' +
+                    accepted.length +
+                    ' eligible formations; ' +
+                    preview.rejected.length +
+                    ' rejected (range, access, type or transport)?',
+            )
+        )
+            return;
         toast(
-            orderMission(w, unit.id, province.id, mission)
-                ? 'Mission ordered: ' + mission.replaceAll('_', ' ')
+            orderMissions(w, w.player, accepted, province.id, mission)
+                ? 'Mission ordered.'
                 : 'Invalid mission target.',
         );
-        map.drawOverlay();
-        renderLeft();
-        renderRight();
-        return;
-    }
-    if (issueOrder(w, unit.id, province.id)) {
-        toast('Order issued: ' + unit.name + ' → ' + province.name);
+        missionMode = '';
+    } else {
+        const preview = previewOrders(w, w.player, ids, province.id);
+        const accepted = preview.orders.map((o) => o.unitId);
+        if (!accepted.length) {
+            toast('No valid route. Check access, terrain and war status.');
+            return;
+        }
+        if (
+            preview.rejected.length &&
+            !confirm(
+                'Order ' +
+                    accepted.length +
+                    ' eligible formations; ' +
+                    preview.rejected.length +
+                    ' have no legal route?',
+            )
+        )
+            return;
+        toast(
+            issueOrders(w, w.player, accepted, province.id) ? 'Orders issued.' : 'Orders rejected.',
+        );
         moveMode = false;
-        map.drawOverlay();
-        renderLeft();
-    } else toast('No valid route. Check access, terrain and war status.');
+    }
+    map.drawOverlay();
+    renderLeft();
+    renderRight();
 }
+
 function render() {
     if (!isRunning) return;
+    selectedIds();
+    map.draftPlan = planDraft;
     renderTop();
     renderLeft();
     renderRight();
@@ -948,17 +1027,179 @@ function renderModes() {
         ? 'SELECT DEPLOYMENT SITE · ESC TO CANCEL'
         : mapMode.toUpperCase() + ' MAP';
 }
+function contextualCommand(): string {
+    const ids = selectedIds();
+    if (!ids.length && !planDraft) return '';
+    const units = w.units.filter((u) => ids.includes(u.id));
+    const groups = units.filter((u) => u.kind === 'hq');
+    const land = units.filter((u) => u.kind === 'land');
+    const common = MISSIONS.filter(
+        (m) =>
+            units.length &&
+            units.every(
+                (u) => m.kind === u.kind || (u.kind === 'hq' && m.id === 'strategic_redeployment'),
+            ),
+    );
+    // Resolve the nearest common command, never an arbitrary ancestor in world order.
+    let group: Unit | undefined;
+    if (units.length === land.length + groups.length) {
+        if (groups.length === 1 && land.every((u) => belongsToGroup(w, u, groups[0].id))) {
+            group = groups[0];
+        } else if (!groups.length && land.length) {
+            const byId = new Map(w.units.map((u) => [u.id, u]));
+            const seen = new Set<number>();
+            let parent = land[0].parent;
+            while (parent !== null && !seen.has(parent)) {
+                seen.add(parent);
+                const candidate = byId.get(parent);
+                if (!candidate || candidate.kind !== 'hq' || candidate.tag !== w.player) break;
+                if (land.every((u) => belongsToGroup(w, u, candidate.id, byId))) {
+                    group = candidate;
+                    break;
+                }
+                parent = candidate.parent;
+            }
+        }
+    }
+    let html =
+        '<section class="contextual-command"><b>Command · ' +
+        ids.length +
+        ' selected</b>' +
+        '<div class="row-actions">' +
+        button(
+            moveMode ? 'Choose destination…' : 'Move / attack',
+            'move',
+            '',
+            'primary',
+            !ids.length,
+        ) +
+        button('Halt / hold', 'halt') +
+        '</div>';
+    let secondary =
+        '<details class="command-secondary"><summary>Selected formations, missions and assignments</summary>' +
+        units
+            .map(
+                (u) =>
+                    '<div class="line"><span>' +
+                    esc(u.name) +
+                    '</span>' +
+                    button('Remove', 'toggleUnit', u.id) +
+                    '</div>',
+            )
+            .join('') +
+        common.map((m) => button(m.name, 'mission', m.id, 'wide')).join('');
+    if (land.length)
+        secondary +=
+            '<label class="field-label">Assign selected land formations to army<select id="command-group"><option value="-1">Independent</option>' +
+            w.units
+                .filter((h) => h.tag === w.player && h.kind === 'hq')
+                .map((h) => '<option value="' + h.id + '">' + esc(h.name) + '</option>')
+                .join('') +
+            '</select></label>' +
+            button('Assign to army', 'assignSelected', '', 'wide');
+    let newPlans = '';
+    if (group) {
+        const ownerId = group.id;
+        const eligible = w.units.filter((u) => belongsToGroup(w, u, ownerId) && u.tag === w.player);
+        newPlans +=
+            '<small class="muted">' +
+            esc(group.name) +
+            ' · ' +
+            (land.length || eligible.length) +
+            ' eligible land formations</small><div class="row-actions">' +
+            button('New defensive plan', 'newPlan', ownerId + ':defend', '', !eligible.length) +
+            button('New offensive plan', 'newPlan', ownerId + ':attack', '', !eligible.length) +
+            '</div>';
+    }
+    for (const pl of (w.plans?.plans ?? []).filter(
+        (pl) =>
+            pl.tag === w.player &&
+            (ids.includes(pl.ownerId) || pl.unitIds.some((id) => ids.includes(id))),
+    )) {
+        const preview = previewPlan(w, w.player, pl, pl.id);
+        html +=
+            '<div class="callout command-plan"><b>' +
+            esc(pl.name) +
+            '</b><p>' +
+            esc(pl.status) +
+            ' · ' +
+            preview.ready +
+            '/' +
+            preview.total +
+            ' ready · ' +
+            preview.controlled +
+            ' controlled</p>' +
+            button(
+                'Prepare',
+                'planPrepare',
+                pl.id,
+                '',
+                !preview.valid || !['draft', 'paused', 'blocked', 'ready'].includes(pl.status),
+            ) +
+            button(
+                'Execute',
+                'planExecute',
+                pl.id,
+                'primary',
+                pl.status !== 'ready' || !preview.canExecute,
+            ) +
+            button(
+                'Pause',
+                'planPause',
+                pl.id,
+                '',
+                !['preparing', 'ready', 'executing', 'blocked'].includes(pl.status),
+            ) +
+            '<p>' +
+            esc(pl.reason || preview.executionReason) +
+            '</p><details><summary>Plan options</summary>' +
+            button('Return selected to plan', 'planReturn', pl.id) +
+            button('Delete', 'planDelete', pl.id) +
+            '</details></div>';
+    }
+    if (planDraft) {
+        const preview = previewPlan(w, w.player, planDraft);
+        html +=
+            '<div class="callout command-plan"><b>' +
+            esc(planDraft.name) +
+            '</b><p>Click map provinces to toggle segments or objectives.</p>' +
+            button(
+                'Pick front (' + planDraft.front.length + ')',
+                'pickFront',
+                '',
+                planPick === 'front' ? 'active' : '',
+            ) +
+            button(
+                'Pick objectives (' + planDraft.objectives.length + ')',
+                'pickObjectives',
+                '',
+                planPick === 'objectives' ? 'active' : '',
+            ) +
+            '<p>' +
+            esc(preview.reason || 'Ready to save draft') +
+            '</p>' +
+            button('Save draft', 'savePlan', '', 'primary', !preview.valid) +
+            button('Cancel', 'cancelPlan') +
+            '</div>';
+    }
+    return html + (planDraft ? '' : newPlans) + secondary + '</details></section>';
+}
 function renderLeft() {
     const left = byId('left');
     const replaceInspector = (html: string) => {
-        const body = left.querySelector<HTMLElement>('.panel-body');
-        const scroll = body?.scrollTop ?? 0;
+        const scroll = left.scrollTop;
+        const selectionKey = selectedIds().join(',') + ':' + Boolean(planDraft);
+        const secondaryOpen = left.querySelector<HTMLDetailsElement>('.command-secondary')?.open;
         const focus = document.activeElement;
         if (!setMarkup(left, html)) return;
-        if (left.dataset.province === String(selected)) {
-            const next = left.querySelector<HTMLElement>('.panel-body');
-            if (next) next.scrollTop = scroll;
-        }
+        left.scrollTop =
+            left.dataset.province === String(selected) &&
+            left.dataset.commandSelection === selectionKey
+                ? scroll
+                : 0;
+        left.dataset.commandSelection = selectionKey;
+        const secondary = left.querySelector<HTMLDetailsElement>('.command-secondary');
+        if (secondary && secondaryOpen) secondary.open = true;
         left.dataset.province = String(selected);
         if (focus instanceof HTMLElement && !focus.isConnected && focus.dataset.action)
             [...left.querySelectorAll<HTMLElement>('[data-action]')]
@@ -977,8 +1218,15 @@ function renderLeft() {
         );
         return;
     }
-    const province = p(),
-        unit = u();
+    const province = p();
+    const inspected = u();
+    const unit =
+        inspected &&
+        (inspected.tag === w.player ||
+            !fog ||
+            visibleProvinceIds(w, w.player).has(inspected.province))
+            ? inspected
+            : undefined;
     if (!province) {
         replaceInspector('<p class="muted">Select a province.</p>');
         return;
@@ -990,7 +1238,7 @@ function renderLeft() {
         (v) => v.province === province.id && (visible || v.tag === w.player),
     );
     replaceInspector(
-        `<div class="panel-header"><div class="eyebrow">PROVINCE <button class="inspector-toggle" data-action="toggleInspector" data-value="" aria-expanded="${inspectorOpen}" aria-label="${inspectorOpen ? 'Collapse' : 'Expand'} province inspector">${inspectorOpen ? '−' : '+'}</button></div><h2>${esc(province.name)}</h2><span class="muted">${nation && nation.tag !== w.player ? '<button class="country-inspector" data-action="provinceDiplomacy" data-value="' + esc(nation.tag) + '">' + nationFlag(nation.tag) + ' ' + esc(nation.name) + '</button>' : (nation ? nationFlag(nation.tag) : '') + ' ' + esc(nation?.name ?? 'International waters')} · ${esc(province.terrain)}</span></div><div class="panel-body inspector-body"><div class="metrics"><div><small>Industry</small><b>${fmt(provinceIndustrialCapacity(province))}</b></div><div><small>Victory</small><b>${province.vp}</b></div><div><small>Supply</small><b>${fmt(province.supply)}%</b></div></div><div class="line"><span>Population</span><b title="${fmt(populationAt(w, province))}">${formatManpower(populationAt(w, province))}</b></div><div class="line"><span>Infrastructure</span><b>${fmt(province.infrastructure)}%</b></div>${bar(province.infrastructure)}<div class="line"><span>Port / Airbase / Fort</span><b>${province.port} / ${province.airbase} / ${province.fort}</b></div><div class="line"><span>Owner</span><b>${esc(w.nations[province.owner]?.name ?? '—')}</b></div>${visible ? provinceIndustry(province) : ''}<div class="province-actions">${own ? button('Invest in province', 'tab', 'industry', 'wide') : button('Diplomatic view', 'provinceDiplomacy', province.controller, 'wide')}${own ? button('Build in province', 'tab', 'construction', 'wide') + button('Recruit here', 'recruitHere', province.id, 'wide') : ''}</div><h3>Formations <span class="muted">${stack.length}</span></h3>${stack.map((v) => `<button class="unit-row ${v.id === unitId ? 'active' : ''}" data-action="unit" data-value="${v.id}"><span class="unit-icon ${v.kind}">${v.kind === 'land' ? '×' : v.kind === 'hq' ? 'HQ' : v.kind === 'air' ? '✈' : '≈'}</span><span><b>${esc(v.name)}</b><small>${v.tag} · ${v.kind} · ${fmt(v.organization)}% org</small></span></button>`).join('') || '<p class="muted">No formations stationed here.</p>'}${unit ? `<h3>Selected formation</h3><div class="line"><b>${esc(unit.name)}</b></div><div class="line"><span>Strength</span><b>${fmt(unit.strength)}%</b></div>${bar(unit.strength)}<div class="line"><span>Personnel</span><b>${fmt(personnel(unit))} / ${fmt(establishment(unit.brigades))}</b></div>${unitEquipment(unit)}<div class="line"><span>Organization</span><b>${fmt(unit.organization)}%</b></div>${bar(unit.organization, 'blue')}<div class="line"><span>Supplies / Fuel</span><b>${fmt(unit.supply)} / ${fmt(unit.fuel)}</b></div><div class="line"><span>Brigades</span><b>${unit.brigades.length}</b></div><p class="muted">${unit.brigades.map(esc).join(' · ')}</p><p class="muted">${unit.order.length ? 'En route: ' + esc(w.provinces.find((p) => p.id === unit.order.at(-1))?.name) + ' (' + unit.order.length + ' steps)' : 'Standing by'}</p>${unit.tag === w.player ? `<div class="row-actions">${button(moveMode ? 'Choose destination…' : 'Move / attack', 'move', '', moveMode ? 'active' : 'primary')}${button('Halt', 'halt')}</div>${button('Manage formation', 'tab', 'army', 'wide')}` : ''}` : ''}</div>`,
+        `<div class="panel-header"><div class="eyebrow">PROVINCE <button class="inspector-toggle" data-action="toggleInspector" data-value="" aria-expanded="${inspectorOpen}" aria-label="${inspectorOpen ? 'Collapse' : 'Expand'} province inspector">${inspectorOpen ? '−' : '+'}</button></div><h2>${esc(province.name)}</h2><span class="muted">${nation && nation.tag !== w.player ? '<button class="country-inspector" data-action="provinceDiplomacy" data-value="' + esc(nation.tag) + '">' + nationFlag(nation.tag) + ' ' + esc(nation.name) + '</button>' : (nation ? nationFlag(nation.tag) : '') + ' ' + esc(nation?.name ?? 'International waters')} · ${esc(province.terrain)}</span></div><div class="panel-body inspector-body">${contextualCommand()}<div class="metrics"><div><small>Industry</small><b>${fmt(provinceIndustrialCapacity(province))}</b></div><div><small>Victory</small><b>${province.vp}</b></div><div><small>Supply</small><b>${fmt(province.supply)}%</b></div></div><div class="line"><span>Population</span><b title="${fmt(populationAt(w, province))}">${formatManpower(populationAt(w, province))}</b></div><div class="line"><span>Infrastructure</span><b>${fmt(province.infrastructure)}%</b></div>${bar(province.infrastructure)}<div class="line"><span>Port / Airbase / Fort</span><b>${province.port} / ${province.airbase} / ${province.fort}</b></div><div class="line"><span>Owner</span><b>${esc(w.nations[province.owner]?.name ?? '—')}</b></div>${visible ? provinceIndustry(province) : ''}<div class="province-actions">${own ? button('Invest in province', 'tab', 'industry', 'wide') : button('Diplomatic view', 'provinceDiplomacy', province.controller, 'wide')}${own ? button('Build in province', 'tab', 'construction', 'wide') + button('Recruit here', 'recruitHere', province.id, 'wide') : ''}</div><h3>Formations <span class="muted">${stack.length}</span></h3>${stack.map((v) => `<button class="unit-row ${v.id === unitId || selection.has(v.id) ? 'active' : ''}" data-action="unit" data-value="${v.id}"><span class="unit-icon ${v.kind}">${v.kind === 'land' ? '×' : v.kind === 'hq' ? 'HQ' : v.kind === 'air' ? '✈' : '≈'}</span><span><b>${esc(v.name)}</b><small>${v.tag} · ${v.kind} · ${fmt(v.organization)}% org</small></span></button>`).join('') || '<p class="muted">No formations stationed here.</p>'}${unit ? `<h3>Selected formation</h3><div class="line"><b>${esc(unit.name)}</b></div><div class="line"><span>Strength</span><b>${fmt(unit.strength)}%</b></div>${bar(unit.strength)}<div class="line"><span>Personnel</span><b>${fmt(personnel(unit))} / ${fmt(establishment(unit.brigades))}</b></div>${unitEquipment(unit)}<div class="line"><span>Organization</span><b>${fmt(unit.organization)}%</b></div>${bar(unit.organization, 'blue')}<div class="line"><span>Supplies / Fuel</span><b>${fmt(unit.supply)} / ${fmt(unit.fuel)}</b></div><div class="line"><span>Brigades</span><b>${unit.brigades.length}</b></div><p class="muted">${unit.brigades.map(esc).join(' · ')}</p><p class="muted">${unit.order.length ? 'En route: ' + esc(w.provinces.find((p) => p.id === unit.order.at(-1))?.name) + ' (' + unit.order.length + ' steps)' : 'Standing by'}</p>${unit.tag === w.player ? button('Manage formation', 'tab', 'army', 'wide') : ''}` : ''}</div>`,
     );
 }
 const range = (key: string, value: number, action: string) =>
@@ -1018,7 +1266,7 @@ function renderRight() {
         }
         right.dataset.view = panel;
         const workspace = right.parentElement!;
-        workspace.classList.remove('management-open', 'plans-open', 'country-picking');
+        workspace.classList.remove('management-open', 'country-picking');
         workspace.classList.toggle('inspector-closed', !inspectorOpen);
         byId('left').inert = false;
         workspace.querySelector<HTMLElement>('.map-area')!.inert = false;
@@ -1065,14 +1313,11 @@ function renderRight() {
                 '</div>' +
                 button('Cancel', 'cancelCountry', '', 'wide');
             break;
-        case 'needs':
-            html = needsPanel(w, a);
-            break;
         case 'production':
             html =
                 '<div class="row-actions">' +
-                button('Review equipment needs', 'tab', 'needs') +
                 button('Recruit formations', 'tab', 'recruitment') +
+                button('Convert establishments', 'tab', 'industry') +
                 '</div>' +
                 productionLines(a, w) +
                 '<details id="production-stockpile"><summary>Stockpile and maintenance</summary>' +
@@ -1088,9 +1333,6 @@ function renderRight() {
             html = constructionPanel(w, a, p());
             break;
         case 'technology':
-        case 'researchProjects':
-        case 'researchDesigns':
-        case 'researchPolicy':
             html = researchPanel(w, a, panel, selectedTech, comparedModel);
             break;
         case 'politics':
@@ -1118,22 +1360,18 @@ function renderRight() {
                     .map((key) => button(key, 'leadershipPreset', key))
                     .join('') +
                 '</div>' +
-                '<details id="leadership-advanced" class="industry-card"><summary>Advanced allocation</summary><p class="muted">Allocate the same national leadership pool. The four whole percentages must total 100%.</p><div class="production-create">' +
+                '<div class="industry-card"><h3>Current leadership allocation</h3>' +
                 Object.entries(a.leadershipBudget)
                     .map(
                         ([k, v]) =>
-                            '<label class="field-label">' +
+                            '<div class="line"><span>' +
                             esc(k) +
-                            ' (%)<input type="number" min="0" max="100" step="1" id="leadership-' +
-                            esc(k) +
-                            '" value="' +
+                            '</span><b>' +
                             fmt(v) +
-                            '"></label>',
+                            '%</b></div>',
                     )
                     .join('') +
-                '</div>' +
-                button('Apply allocation', 'leadershipApply') +
-                '</details>';
+                '<p class="muted">Presets allocate the same leadership pool. Set research spending in Technologies.</p></div>';
             break;
         case 'diplomacy':
             html = `<div class="atlas-split diplomatic-dossier"><section class="dossier-sheet">${countryButton('target', targetTag)}${
@@ -1189,7 +1427,7 @@ function renderRight() {
                 '</b></div></div><div class="atlas-oob"><section>' +
                 section('Order of battle') +
                 button('Recruit formations', 'tab', 'recruitment', 'primary') +
-                forceHierarchy(w, a, units, unitId) +
+                forceHierarchy(w, a, units, unitId, selection) +
                 '</section><section id="formation-inspector" tabindex="-1" aria-label="Formation inspector">' +
                 button(
                     units.some((unit) => unit.id === unitId)
@@ -1201,10 +1439,8 @@ function renderRight() {
                 ) +
                 section('Formation inspector') +
                 formationManagement() +
-                '</section></div>';
-            break;
-        case 'logistics':
-            html =
+                '</section></div>' +
+                '<details id="force-logistics"><summary>Supply and convoy routes</summary>' +
                 `<div class="metrics"><div><small>Supplies</small><b>${fmt(a.resources.supplies)}</b></div><div><small>Fuel</small><b>${fmt(a.resources.fuel)}</b></div><div><small>Ports</small><b>${owned.filter((p) => p.port > 0).length}</b></div></div>${button('Show supply map', 'mode', 'supply', 'wide')}${section('Convoy routes')}<label class="field-label">Origin port<select data-input="convoyOrigin"><option value="-1">Select a port</option>${owned
                     .filter((p) => p.port > 0)
                     .map(
@@ -1237,21 +1473,9 @@ function renderRight() {
                 }` +
                 '<details id="logistics-inventory"><summary>Equipment inventory and maintenance</summary>' +
                 equipmentLedger(w, a) +
-                '</details>';
+                '</details>' +
+                ' </details>';
             break;
-        case 'theaters': {
-            const ts = ensureTheaters(w);
-            html =
-                '<p class="muted">Assign a headquarters its own objectives. Only idle, supplied land formations in its command hierarchy will receive orders.</p>' +
-                units
-                    .filter((u) => u.kind === 'hq')
-                    .map((h) => {
-                        const t = ts.commands[h.id];
-                        return `<div class="callout"><b>${esc(h.name)}</b><p>${t?.enabled ? 'Automation active' : 'Manual control'}</p><label class="field-label">Stance<select data-input="theaterStance" data-key="${h.id}">${STANCES.map((s) => `<option value="${s}" ${(t?.stance ?? 'defend') === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>${button(t?.enabled ? 'Disable' : 'Enable', 'theaterToggle', h.id, 'wide')}${button('Add selected province', 'theaterAdd', h.id, 'wide')}${(t?.objectives ?? []).map((id) => `<div class="line"><span>${esc(w.provinces.find((p) => p.id === id)?.name)}</span>${button('×', 'theaterRemove', h.id + ':' + id)}</div>`).join('')}</div>`;
-                    })
-                    .join('');
-            break;
-        }
         case 'government': {
             const g = ensureGovernment(w).nations[a.tag];
             html =
@@ -1309,21 +1533,6 @@ function renderRight() {
                             `<div class="line"><span>${esc(d.kind)} · ${esc(d.from)} → ${esc(d.to)}</span></div>`,
                     )
                     .join('');
-            break;
-        }
-        case 'plans': {
-            const ps = ensurePlans(w);
-            html =
-                section('Operational plans') +
-                button('New plan', 'newPlan', '', 'wide') +
-                button(fog ? 'Fog of war: on' : 'Fog of war: off', 'fog', '', 'wide') +
-                ps.plans
-                    .map(
-                        (pl) =>
-                            `<div class="callout"><b>${esc(pl.name)}</b><p>${pl.items.length} annotations</p>${button('Add arrow from selected province', 'planArrow', pl.id, 'wide')}${button('Add marker on map', 'planMarker', pl.id, 'wide')}${button(pl.visible ? 'Hide' : 'Show', 'planToggle', pl.id)}${button('Delete', 'planDelete', pl.id)}${pl.items.map((i) => button('Remove ' + i.kind, 'planItem', pl.id + ':' + i.id, 'wide')).join('')}</div>`,
-                    )
-                    .join('') +
-                '<p class="muted">Annotations do not issue unit orders.</p>';
             break;
         }
         case 'ledger': {
@@ -1394,7 +1603,6 @@ function renderRight() {
         scrollByView.set(previousView, byId('right').scrollTop);
     const workspace = byId('right').parentElement!;
     workspace.classList.toggle('management-open', management);
-    workspace.classList.toggle('plans-open', panel === 'plans');
     workspace.classList.toggle('country-picking', Boolean(countryPicker));
     workspace.classList.toggle('inspector-closed', !inspectorOpen);
     byId('left').inert = management || Boolean(countryPicker);
@@ -1402,7 +1610,7 @@ function renderRight() {
     byId('right').dataset.view = panel;
     const changed = setMarkup(
         byId('right'),
-        `<div class="panel-header management-header"><div class="management-title"><div><div class="eyebrow">${esc(a.name)} · ${esc(a.faction || 'Non-aligned')}</div><h2>${heading}</h2></div>${management || panel === 'plans' ? button('Return to map', 'tab', 'overview') : ''}</div><nav id="screen-nav" class="screen-nav" aria-label="Area navigation">${countryPicker ? '' : secondaryNav(panel)}</nav></div><div class="panel-body">${html}</div>`,
+        `<div class="panel-header management-header"><div class="management-title"><div><div class="eyebrow">${esc(a.name)} · ${esc(a.faction || 'Non-aligned')}</div><h2>${heading}</h2></div>${management ? button('Return to map', 'tab', 'overview') : ''}</div><nav id="screen-nav" class="screen-nav" aria-label="Area navigation">${countryPicker ? '' : secondaryNav(panel)}</nav></div><div class="panel-body">${html}</div>`,
         !sameView || ['resources', 'production', 'industry'].includes(panel),
     );
     if (!changed) return;
@@ -1425,7 +1633,8 @@ function renderRight() {
                 e.open = saved;
         });
     if (panel !== 'recruitment') restoreDraft();
-    refreshResearchSharePreview();
+    if (['production', 'industry'].includes(panel) && body)
+        syncIndustryAllocationInputs(body, w, a);
     if (sameView) {
         byId('right').querySelector('.tech-scroll')?.scrollTo(graphScroll[0], graphScroll[1]);
         for (const d of byId('right').querySelectorAll<HTMLDetailsElement>(
@@ -1599,7 +1808,7 @@ function formationManagement() {
         brigadeUnit = v.id;
         brigadeDraft = [...v.brigades];
     }
-    const op = ensureOperations(w).missions[v.id],
+    const op = missionOf(v),
         leader = ensureStrategy(w).leaders[v.id];
     return `<div class="callout"><h3>${esc(v.name)}</h3><div class="line"><span>Commander</span><b>${esc(leader?.name ?? 'Unassigned')} · ${leader?.skill ?? 0}</b></div>${op ? '<p class="muted">Mission: ' + esc(op.mission.replaceAll('_', ' ')) + ' · ' + op.remaining + ' h</p>' : ''}</div>${section('Personnel')}<div class="line"><span>Active / target</span><b>${fmt(personnel(v))} / ${fmt(targetPersonnel(n(), v))}</b></div>${unitEquipment(v)}${refitControls(v)}${button('Reinforcement: ' + (v.reinforcementPriority === undefined ? 'Inherited (' + ['Low', 'Normal', 'High'][reinforcementPriority(v, new Map(w.units.map((u) => [u.id, u])))] + ')' : ['Low', 'Normal', 'High'][v.reinforcementPriority]), 'priority', '', 'wide')}${button('Disband formation', 'disband', '', 'wide')}${section('Orders')}${MISSIONS.filter(
         (m) => m.kind === v.kind || (v.kind === 'hq' && m.id === 'strategic_redeployment'),
@@ -1720,6 +1929,7 @@ function loop() {
     }
     renderTop();
     if (w.hour % 24 < actual || performance.now() - lastRender > 850) {
+        selectedIds();
         map.redraw();
         if (!countryPicker && !document.activeElement?.closest('#left')) renderLeft();
         if (
@@ -1756,9 +1966,7 @@ function focusProvince(id: number) {
     const province = w.provinces.find((p) => p.id === id);
     if (!province) return;
     selected = id;
-    unitId = -1;
     map.selected = id;
-    map.unit = -1;
     map.focus(id, Math.max(map.zoom, 3));
     renderLeft();
     if (['industry', 'production'].includes(panel)) renderRight();
@@ -1766,10 +1974,8 @@ function focusProvince(id: number) {
 function focusUnit(id: number) {
     const v = w.units.find((u) => u.id === id);
     if (!v) return;
-    unitId = id;
     selected = v.province;
     map.selected = selected;
-    map.unit = id;
     map.focus(selected, Math.max(map.zoom, 3));
     renderLeft();
     renderRight();
@@ -1968,52 +2174,29 @@ async function action(key: string, val: string) {
     }
     if (!isRunning) return;
     formDirty = false;
-    const industryMessage =
-        handleWorkflowAction(w, key, val) ??
-        handleIndustryAction(w, key, val) ??
-        handleResearchAction(w, key, val);
+    const industryMessage = handleIndustryAction(w, key, val) ?? handleResearchAction(w, key, val);
     if (industryMessage !== undefined) {
-        if (industryMessage === 'Research order updated.' && key === 'researchSystemPreset')
-            clearDraftKeys('research-public-share');
-        if (industryMessage === 'Research order updated.' && key === 'researchSystemPolicy')
-            clearDraftKeys(
-                'research-public-share',
-                'research-investment',
-                'research-adoption',
-                'research-adoption-cap',
-            );
-        if (industryMessage === 'Civilian priorities updated.' && key === 'economyCivilianPreset')
-            clearDraftKeys(
-                'civilian-priority-supply',
-                'civilian-priority-investment',
-                'civilian-priority-training',
-            );
+        if (industryMessage === 'Industrial order updated.') {
+            const drafts = draftByView.get(panel);
+            if (key.startsWith('industryCapacity') || key === 'industryUpdateLine')
+                drafts?.delete('line-capacity-' + val);
+            if (key === 'industryTransferLine') {
+                const source = document.querySelector<HTMLSelectElement>('#transfer-source-' + val);
+                drafts?.delete('line-capacity-' + val);
+                if (source) drafts?.delete('line-capacity-' + source.value);
+            }
+            if (key === 'industryApplyPlan' || key === 'industryApplySingle')
+                for (const draft of drafts?.keys() ?? [])
+                    if (draft.startsWith('line-capacity-')) drafts?.delete(draft);
+        }
         toast(industryMessage);
-        if (key !== 'researchSystemPreview') render();
+        render();
         return;
     }
     switch (key) {
         case 'menu':
             pauseMenu();
             return;
-        case 'theaterToggle': {
-            const id = Number(val),
-                t = ensureTheaters(w).commands[id];
-            configureTheater(w, w.player, id, t?.stance ?? 'defend', !t?.enabled);
-            break;
-        }
-        case 'theaterAdd':
-            toast(
-                addObjective(w, w.player, Number(val), selected)
-                    ? 'Objective added.'
-                    : 'Invalid or duplicate objective.',
-            );
-            break;
-        case 'theaterRemove': {
-            const [id, p] = val.split(':').map(Number);
-            removeObjective(w, w.player, id, p);
-            break;
-        }
         case 'partyOrganize':
             toast(
                 organizeParty(w, w.player, val) ? 'Party organization increased.' : 'Unavailable.',
@@ -2043,44 +2226,97 @@ async function action(key: string, val: string) {
             map.redraw();
             break;
         case 'newPlan': {
-            const name = prompt('Plan name', 'Operation');
-            if (name) createPlan(w, name);
+            const [ownerId, stance] = val.split(':');
+            const owner = w.units.find(
+                (u) => u.id === Number(ownerId) && u.tag === w.player && u.kind === 'hq',
+            );
+            if (!owner) break;
+            const members = w.units.filter(
+                (u) => u.tag === w.player && belongsToGroup(w, u, owner.id),
+            );
+            const chosen = members.filter((u) => selection.has(u.id));
+            planDraft = {
+                name: (stance === 'attack' ? 'Offensive' : 'Defensive') + ' · ' + owner.name,
+                ownerId: owner.id,
+                unitIds: (chosen.length ? chosen : members).map((u) => u.id),
+                front: [],
+                objectives: [],
+                stance: stance === 'attack' ? 'attack' : 'defend',
+            };
+            planPick = 'front';
+            panel = 'overview';
             break;
         }
-        case 'planArrow':
-            planId = Number(val);
-            planOrigin = selected;
-            planMarker = false;
-            moveMode = false;
-            missionMode = '';
-            toast('Select arrow destination');
-            return;
-        case 'planMarker':
-            planId = Number(val);
-            planMarker = true;
-            planOrigin = -1;
-            moveMode = false;
-            missionMode = '';
-            toast('Select marker location');
-            return;
-        case 'planToggle':
-            togglePlanVisibility(w, Number(val));
-            map.drawOverlay();
+        case 'pickFront':
+            planPick = 'front';
             break;
+        case 'pickObjectives':
+            planPick = 'objectives';
+            break;
+        case 'cancelPlan':
+            planDraft = null;
+            planPick = null;
+            break;
+        case 'savePlan': {
+            if (!planDraft) break;
+            const preview = previewPlan(w, w.player, planDraft);
+            if (!preview.valid) {
+                toast(preview.reason);
+                break;
+            }
+            if (createPlan(w, w.player, planDraft)) {
+                planDraft = null;
+                planPick = null;
+                toast('Plan saved. Prepare and execute explicitly.');
+            }
+            break;
+        }
+        case 'planPrepare':
+            toast(
+                preparePlan(w, w.player, Number(val))
+                    ? 'Preparation ordered.'
+                    : 'Plan cannot prepare. Check front and readiness.',
+            );
+            break;
+        case 'planExecute':
+            toast(
+                executePlan(w, w.player, Number(val))
+                    ? 'Plan executing.'
+                    : 'Plan cannot execute. Check readiness and hostility.',
+            );
+            break;
+        case 'planPause':
+            toast(pausePlan(w, w.player, Number(val)) ? 'Plan paused.' : 'Plan cannot pause.');
+            break;
+        case 'planReturn': {
+            let returned = 0;
+            for (const id of selectedIds())
+                if (returnToPlan(w, w.player, Number(val), id)) returned++;
+            toast(returned + ' formations returned to plan authority.');
+            break;
+        }
         case 'planDelete':
-            removePlan(w, Number(val));
-            map.drawOverlay();
+            if (confirm('Delete this operational plan and release its orders?'))
+                removePlan(w, w.player, Number(val));
             break;
-        case 'planItem': {
-            const [id, item] = val.split(':').map(Number);
-            removePlanItem(w, id, item);
-            map.drawOverlay();
+        case 'assignSelected': {
+            const target = Number(
+                document.querySelector<HTMLSelectElement>('#command-group')?.value,
+            );
+            let assigned = 0;
+            for (const id of selectedIds())
+                if (
+                    w.units.find((u) => u.id === id)?.kind === 'land' &&
+                    assignHQ(w, id, target < 0 ? null : target)
+                )
+                    assigned++;
+            toast(assigned + ' formations assigned.');
             break;
         }
         case 'fog':
             fog = !fog;
             map.fog = fog;
-            unitId = -1;
+            selectFormation(-1);
             map.unit = -1;
             map.drawOverlay();
             break;
@@ -2109,7 +2345,7 @@ async function action(key: string, val: string) {
             return;
         case 'searchModel':
             comparedModel = val;
-            panel = 'researchDesigns';
+            panel = 'technology';
             render();
             return;
         case 'researchInspect':
@@ -2182,8 +2418,14 @@ async function action(key: string, val: string) {
         case 'worldView':
             map.worldView();
             return;
+        case 'toggleUnit':
+            selectFormation(Number(val), true);
+            map.drawOverlay();
+            renderLeft();
+            if (panel === 'army') renderRight();
+            return;
         case 'unit':
-            unitId = Number(val);
+            selectFormation(Number(val));
             map.unit = unitId;
             map.drawOverlay();
             renderLeft();
@@ -2191,7 +2433,7 @@ async function action(key: string, val: string) {
             return;
         case 'inspectFormation':
             if (w.units.some((v) => v.id === Number(val) && v.tag === w.player)) {
-                unitId = Number(val);
+                selectFormation(Number(val));
                 selected = w.units.find((v) => v.id === unitId)!.province;
                 map.selected = selected;
                 map.unit = unitId;
@@ -2252,15 +2494,15 @@ async function action(key: string, val: string) {
             );
             return;
         case 'halt':
-            if (u()?.tag === w.player) {
-                u()!.order = [];
-                u()!.progress = 0;
-                delete ensureOperations(w).missions[u()!.id];
-                map.drawOverlay();
-            }
+            toast(
+                haltUnits(w, w.player, selectedIds())
+                    ? 'Selected formations halted.'
+                    : 'Cannot halt selection.',
+            );
+            map.drawOverlay();
             break;
         case 'mission':
-            if (u()?.tag === w.player) {
+            if (selectedIds().length) {
                 panel = 'overview';
                 renderTop();
                 renderRight();
@@ -2274,13 +2516,12 @@ async function action(key: string, val: string) {
             if (
                 v &&
                 v.tag === w.player &&
-                !Object.values(ensureOperations(w).missions).some(
-                    (o) => o.unitId === v.id || o.carrier === v.id,
-                ) &&
+                !missionOf(v) &&
+                !carrierReserved(w, v.id) &&
                 confirm('Disband ' + v.name + ' and return surviving personnel?')
             ) {
                 if (disbandUnit(w, v.id)) {
-                    unitId = -1;
+                    selectFormation(-1);
                     map.unit = -1;
                     map.drawOverlay();
                     toast('Formation disbanded.');
@@ -2485,6 +2726,18 @@ async function action(key: string, val: string) {
             );
             break;
         }
+        case 'deployFormationEarly':
+            if (
+                confirm(
+                    'Deploy before completing training? This formation will enter service with reduced experience, organization and potentially missing equipment.',
+                )
+            )
+                toast(
+                    deployFormationEarly(w, w.player, Number(val))
+                        ? 'Formation deployed early.'
+                        : 'Early deployment requirements are no longer met.',
+                );
+            break;
         case 'cancelProduction':
             cancelProduction(n(), Number(val));
             break;
@@ -2536,46 +2789,11 @@ async function action(key: string, val: string) {
         case 'leadershipPreset': {
             const preset = LEADERSHIP_PRESETS[val];
             if (preset) {
-                if (setLeadershipBudget(n(), preset)) {
-                    clearDraftKeys(
-                        'leadership-research',
-                        'leadership-officers',
-                        'leadership-diplomacy',
-                        'leadership-espionage',
-                    );
-                    renderRight();
-                }
+                if (setLeadershipBudget(n(), preset)) renderRight();
             }
             return;
         }
-        case 'leadershipApply': {
-            const read = (key: string) => {
-                const value = document
-                    .querySelector<HTMLInputElement>('#leadership-' + key)
-                    ?.value.trim();
-                return value ? Number(value) : NaN;
-            };
-            const success = setLeadershipBudget(n(), {
-                research: read('research'),
-                officers: read('officers'),
-                diplomacy: read('diplomacy'),
-                espionage: read('espionage'),
-            });
-            if (success)
-                clearDraftKeys(
-                    'leadership-research',
-                    'leadership-officers',
-                    'leadership-diplomacy',
-                    'leadership-espionage',
-                );
-            toast(
-                success
-                    ? 'Leadership allocation updated.'
-                    : 'Enter four whole percentages totaling 100%.',
-            );
-            renderRight();
-            return;
-        }
+
         case 'automation':
             n().ai = !n().ai;
             toast('Automation flag ' + (n().ai ? 'enabled' : 'disabled') + '.');
@@ -2602,12 +2820,31 @@ async function action(key: string, val: string) {
         }
     }
     render();
+    if (
+        key.startsWith('plan') ||
+        [
+            'newPlan',
+            'pickFront',
+            'pickObjectives',
+            'savePlan',
+            'cancelPlan',
+            'assignSelected',
+        ].includes(key)
+    )
+        map.drawOverlay();
 }
 root.addEventListener('click', (e) => {
     const el = (e.target as HTMLElement).closest<HTMLElement>('[data-action]');
     if (el && !el.matches(':disabled')) {
         if (e.isTrusted) playInterfaceFeedback(el.dataset.action ?? '');
-        void action(el.dataset.action!, el.dataset.value ?? '').catch((e) => {
+        const actionKey = el.dataset.action!;
+        const key =
+            e.shiftKey && ['unit', 'inspectFormation'].includes(actionKey)
+                ? 'toggleUnit'
+                : e.shiftKey && ['industryCapacityUp', 'industryCapacityDown'].includes(actionKey)
+                  ? actionKey + '5'
+                  : actionKey;
+        void action(key, el.dataset.value ?? '').catch((e) => {
             console.error(e);
             toast(String(e));
         });
@@ -2615,6 +2852,7 @@ root.addEventListener('click', (e) => {
 });
 root.addEventListener('input', (e) => {
     const el = e.target as HTMLInputElement;
+    if (el.dataset.allocationInput) return;
     if (el.id === 'chooseMap') {
         data = el.value === 'local-hoi3' && localData ? localData : fallbackData;
         if (data.capitals[menuNation] === undefined) menuNation = Object.keys(data.capitals)[0];
@@ -2675,18 +2913,9 @@ root.addEventListener('input', (e) => {
         return;
     }
     rememberDraft(el);
-    if (el.id === 'research-public-share') refreshResearchSharePreview();
     if (el.closest('#right') && !el.dataset.input && !draftKey(el)) formDirty = true;
     const k = el.dataset.key;
     switch (el.dataset.input) {
-        case 'theaterStance':
-            if (k) {
-                const id = Number(k),
-                    t = ensureTheaters(w).commands[id];
-                configureTheater(w, w.player, id, el.value, t?.enabled ?? false);
-                renderRight();
-            }
-            break;
         case 'minister':
             if (k) {
                 toast(
@@ -2783,12 +3012,13 @@ window.addEventListener('keydown', (e) => {
     }
     if (isRunning && e.key === 'Escape' && panel === 'overview') {
         e.preventDefault();
-        if (moveMode || missionMode || planOrigin >= 0 || planMarker) {
+        if (moveMode || missionMode || planDraft) {
             moveMode = false;
             missionMode = '';
-            planOrigin = -1;
-            planMarker = false;
+            planDraft = null;
+            planPick = null;
             render();
+            map.drawOverlay();
         } else pauseMenu();
         return;
     }

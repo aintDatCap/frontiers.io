@@ -26,28 +26,36 @@ test('UI Studio renders shared artwork and interactive synthetic specimens', asy
         )
         .toBe(true);
     const frame = page.frameLocator('iframe');
-    await expect(frame.getByRole('heading', { name: 'Production lines' })).toBeVisible();
-    await frame.getByRole('button', { name: 'Increase assigned work' }).click();
-    await expect(frame.locator('#capacity')).toHaveText('16.1');
-    await frame.getByRole('button', { name: 'Pause', exact: true }).click();
-    await expect(frame.locator('#line-status')).toHaveText('Paused');
-    await frame.getByRole('button', { name: 'Lock', exact: true }).click();
-    await expect(frame.getByRole('button', { name: 'Unlock', exact: true })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-    );
-
+    await expect(
+        frame.getByRole('heading', { name: 'Production lines', exact: true }),
+    ).toBeVisible();
+    const card = frame.locator('[data-line-id]').first();
+    await expect(card).toBeVisible();
+    const original = Number(await card.locator('.strategic-line-capacity b').textContent());
+    await card.getByRole('button', { name: '+1', exact: true }).click();
+    await expect(card.locator('.strategic-line-capacity b')).toHaveText(String(original + 1));
+    await card.getByRole('button', { name: 'Pause', exact: true }).click();
+    await expect(card).toContainText('Paused');
+    await card.getByRole('button', { name: 'Delegate', exact: true }).click();
+    await expect(card.getByRole('button', { name: 'Lock', exact: true })).toBeVisible();
     await page.getByLabel('Fixture').selectOption('shortage');
-    await expect(frame.locator('#line-status')).toHaveText('Blocked — fuel shortage');
-    await page.getByRole('combobox', { name: 'Specimen' }).selectOption('researchProjects');
-    await expect(frame.locator('#research-status')).toHaveText('Blocked — materials');
-    await frame.getByRole('button', { name: 'Cancel research project' }).click();
-    await expect(frame.getByRole('dialog')).toBeVisible();
-    await frame.getByRole('button', { name: 'Keep project' }).click();
-    await expect(frame.getByRole('dialog')).not.toBeVisible();
-
+    await expect(frame.locator('[data-line-id]').first()).toContainText(
+        /shortage|unavailable|no output/i,
+    );
+    await page.getByRole('combobox', { name: 'Specimen' }).selectOption('technology');
+    await expect(frame.locator('[data-research-id="armor:3"]')).toBeVisible();
+    await frame
+        .locator('[data-research-id="armor:3"]')
+        .getByRole('button', { name: 'Pause', exact: true })
+        .click();
+    await expect(frame.locator('[data-research-id="armor:3"]')).toContainText('Paused');
+    await frame
+        .locator('[data-research-id="armor:3"]')
+        .getByRole('button', { name: 'Cancel goal' })
+        .click();
+    await expect(frame.locator('[data-research-id="armor:3"]')).toHaveCount(0);
     await page.getByLabel('Fixture').selectOption('pending');
-    await expect(frame.locator('#research-status')).toHaveText('Awaiting settlement');
+    await expect(frame.getByText('Program slots', { exact: true })).toBeVisible();
     await page.getByLabel('Fixture').selectOption('war');
     await page.getByRole('combobox', { name: 'Specimen' }).selectOption('army');
     await frame.getByRole('button', { name: '2nd Armoured Division' }).click();

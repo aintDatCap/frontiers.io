@@ -2,7 +2,16 @@ import { formationPreview, newRecruitDraft, recruitSite } from '../src/recruitme
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newWorld, save, load } from '../src/game';
-import { queueProduction, queueFormationBatch, dailyEconomy, BUILD_ITEMS } from '../src/economy';
+import {
+    queueProduction,
+    queueFormationBatch,
+    dailyEconomy,
+    BUILD_ITEMS,
+    earlyDeploymentRestriction,
+    deployFormationEarly,
+    trainingRelocationPreview,
+    relocateTraining,
+} from '../src/economy';
 import { changeBrigades } from '../src/operations';
 import { dailyStrategy, mobilize } from '../src/strategy';
 import {
@@ -88,7 +97,7 @@ test('reserve division production, mobilization and demobilization conserve peop
     n.production[0].equipment = { rifle_1936: 7200, support_1936: 240 };
     // Prevent recruitment and unrelated reinforcements during completion.
     manpowerState(n).lastDay = Math.floor(w.hour / 24);
-    n.reinforcementBudget = 0;
+    for (const unit of w.units) unit.supply = 0;
     dailyEconomy(w);
     const u = w.units.at(-1)!;
     assert.equal(u.reserve, true);
@@ -233,4 +242,136 @@ test('recruitment preview is pure, site-bound and batch assignment survives a sa
     assert.ok(cancelProduction(n, n.production[0].id));
     assert.ok(cancelProduction(n, n.production[0].id));
     assert.equal(n.resources.manpower, 50000);
+});
+
+test('basic training uses real supplies before equipment arrives; specialized work stops at the gear limit', () => {
+    const w = fixture(),
+        n = w.nations.GER;
+    n.resources.manpower = 50000;
+    n.industry!.lines = [];
+    n.industry!.inventory = {};
+    assert.ok(queueFormationBatch(w, n.tag, 'infantry', 0, false, 2));
+    const [a, b] = n.production;
+    const initial = n.resources.manpower;
+    w.hour += 24;
+    dailyEconomy(w);
+    assert.ok(a.progress > 0 && b.progress > 0);
+    assert.ok(n.industry!.flows.supplies.byUse['formation training'] > 0);
+    a.progress = a.days / 2;
+    b.progress = b.days / 2;
+    w.hour += 24;
+    dailyEconomy(w);
+    assert.equal(a.progress, a.days / 2);
+    assert.equal(b.progress, b.days / 2);
+    assert.ok(earlyDeploymentRestriction(w, n.tag, a.id));
+    a.equipment = { rifle_1936: 4320, support_1936: 144 };
+    a.progress = a.days * 0.6;
+    assert.equal(earlyDeploymentRestriction(w, n.tag, a.id), null);
+    const reserved = a.reservedPersonnel;
+    assert.ok(deployFormationEarly(w, n.tag, a.id));
+    const u = w.units.at(-1)!;
+    assert.equal(personnel(u), reserved);
+    assert.equal(u.equipment!.rifle_1936, 4320);
+    assert.ok(u.experience < 20 && u.organization < 30);
+    assert.equal(n.production.length, 1);
+    const beforeCancel = n.resources.manpower;
+    assert.ok(cancelProduction(n, b.id));
+    assert.equal(n.resources.manpower, beforeCancel + 9000);
+    assert.ok(n.resources.manpower >= initial);
+});
+
+test('captured training site waits for explicit player fallback without losing reservations', () => {
+    const w = fixture(),
+        n = w.nations.GER;
+    n.resources.manpower = 50000;
+    assert.ok(queueProduction(w, n.tag, 'infantry', 0));
+    const j = n.production[0];
+    j.equipment = { rifle_1936: 20 };
+    j.progress = 1;
+    const people = j.reservedPersonnel;
+    w.provinces[0].controller = 'POL';
+    w.provinces[1].owner = 'GER';
+    w.provinces[1].controller = 'GER';
+    const before = JSON.stringify(w);
+    const proposal = trainingRelocationPreview(w, n.tag, j.id);
+    assert.equal(proposal.fallback, 1);
+    assert.equal(JSON.stringify(w), before);
+    w.hour += 24;
+    dailyEconomy(w);
+    assert.equal(j.province, 0);
+    assert.equal(j.progress, 1);
+    assert.equal(j.reservedPersonnel, people);
+    assert.equal(j.equipment.rifle_1936, 20);
+    assert.equal(relocateTraining(w, n.tag, j.id, 0), false);
+    assert.ok(relocateTraining(w, n.tag, j.id, 1));
+    assert.equal(j.province, 1);
+    assert.equal(j.progress, 1);
+    assert.equal(j.reservedPersonnel, people);
+    assert.equal(j.equipment.rifle_1936, 20);
+    assert.equal(relocateTraining(w, n.tag, j.id, 1), false);
+});
+
+test('real training and reinforcement share instructors even without a skilled-worker reserve', () => {
+    const w = fixture(),
+        n = w.nations.GER,
+        u = w.units.find((u) => u.tag === n.tag && u.kind === 'land')!;
+    w.units = [u];
+    u.strength = 50;
+    u.supply = 100;
+    n.officers = 10;
+    n.resources.manpower = 100000;
+    n.industry!.lines = [];
+    n.industry!.inventory = {};
+    // Close the replacement workforce fallback; only actual instructors remain.
+    w.provinces[0].population = 0;
+    n.industry!.skilled = 0;
+    assert.ok(queueFormationBatch(w, n.tag, 'infantry', 0, false, 5));
+    const before = personnel(u);
+    const total = before + n.resources.manpower + trainingPersonnel(n);
+    w.hour += 24;
+    manpowerState(n).lastDay = Math.floor(w.hour / 24);
+    dailyEconomy(w);
+    assert.ok(n.production.every((j) => j.progress > 0));
+    assert.ok(personnel(u) > before);
+    assert.equal(n.industry!.skilled, 0);
+    assert.equal(personnel(u) + n.resources.manpower + trainingPersonnel(n), total);
+});
+
+test('isolated real formation and training job cannot draw national stock until route opens', () => {
+    const w = fixture(),
+        n = w.nations.GER,
+        u = w.units.find((u) => u.tag === n.tag && u.kind === 'land')!;
+    w.units = [u];
+    w.provinces[1].owner = n.tag;
+    w.provinces[1].controller = n.tag;
+    w.provinces[0].neighbors = [];
+    w.provinces[1].neighbors = [];
+    u.province = 1;
+    u.strength = 50;
+    u.supply = 100;
+    u.equipment = {};
+    n.industry!.lines = [];
+    n.industry!.inventory = { rifle_1936: 1000, support_1936: 100 };
+    n.resources.manpower = 100000;
+    assert.ok(queueProduction(w, n.tag, 'infantry', 1));
+    const j = n.production[0];
+    const before = personnel(u);
+    w.hour += 24;
+    manpowerState(n).lastDay = Math.floor(w.hour / 24);
+    dailyEconomy(w);
+    assert.equal(personnel(u), before);
+    assert.equal(j.progress, 0);
+    assert.deepEqual(u.equipment, {});
+    assert.equal(j.equipment, undefined);
+    assert.equal(n.industry!.inventory.rifle_1936, 1000);
+    w.provinces[0].neighbors = [1];
+    w.provinces[1].neighbors = [0];
+    w.hour += 24;
+    manpowerState(n).lastDay = Math.floor(w.hour / 24);
+    dailyEconomy(w);
+    assert.ok(personnel(u) > before);
+    assert.ok(j.progress > 0);
+    assert.ok((u.equipment.rifle_1936 ?? 0) > 0);
+    assert.ok((j.equipment?.rifle_1936 ?? 0) > 0);
+    assert.equal((u.equipment.rifle_1936 ?? 0) + (j.equipment?.rifle_1936 ?? 0), 1000);
 });

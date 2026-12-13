@@ -1,6 +1,5 @@
 import { initializeManpower } from './manpower';
 import { seedPopulation } from './population';
-import { dailyTheaters } from './theaters';
 import { ensureGovernment, dailyGovernment } from './government';
 import type { World, Province, Nation, Unit, Resource } from './types';
 import { note, atWar, dateOf } from './types';
@@ -14,7 +13,7 @@ import { dailyStrategy, ensureStrategy } from './strategy';
 import { hourlyOperations, ensureOperations } from './operations';
 import { ensureCampaign, dailyCampaign } from './campaign';
 import { balanceFallback, applyScenarioHistory } from './history';
-import { ensurePlans } from './plans';
+import { hourlyPlans, reconcilePlanOrders } from './plans';
 import { checkWorld } from './validation';
 export interface MapRaster {
     width: number;
@@ -155,7 +154,6 @@ export function newWorld(data: MapData, player: string, scenario = '1936'): Worl
             },
             relations: {},
             spies: {},
-            reinforcementBudget: 5,
             leadershipBudget: { research: 65, officers: 15, diplomacy: 10, espionage: 10 },
             ai: tag !== player,
         };
@@ -283,7 +281,7 @@ export function newWorld(data: MapData, player: string, scenario = '1936'): Worl
             n.laws.conscription = 'two-year';
         }
     }
-    initializeManpower(w);
+    initializeManpower(w, new Set(data.initialUnits?.map((u) => u.tag)));
     initializeIndustry(w, seeds);
     initializeEquipment(w);
     initializeResearch(w);
@@ -302,6 +300,7 @@ export function tick(w: World, hours = 1) {
     for (let i = 0; i < hours; i++) {
         if (ensureCampaign(w).end) break;
         w.hour++;
+        hourlyPlans(w);
         hourlyOperations(w);
         hourlyMilitary(w);
         if (w.hour % 24 === 0) {
@@ -312,11 +311,13 @@ export function tick(w: World, hours = 1) {
             dailyPolitics(w);
             historicalEvents(w);
             dailyCampaign(w);
-            dailyTheaters(w);
             dailyAI(w);
             for (const n of Object.values(w.nations)) finishIndustryDay(n, false);
             w.log = w.log.slice(-250);
         }
+        // Movement, casualties, surrender and policy changes can invalidate
+        // an intent during this tick. Do not publish a stale ready plan.
+        reconcilePlanOrders(w);
     }
 }
 function historicalEvents(w: World) {
@@ -343,13 +344,13 @@ function historicalEvents(w: World) {
             w.log.push(d + ' · ' + event);
 }
 export function save(w: World) {
-    return JSON.stringify({ format: 'frontiers.io', version: 5, world: w });
+    return JSON.stringify({ format: 'frontiers.io', version: 6, world: w });
 }
 export function load(s: string): World {
     const data = JSON.parse(s);
-    if (data?.format !== 'frontiers.io' || data?.version !== 5)
+    if (data?.format !== 'frontiers.io' || data?.version !== 6)
         throw Error(
-            'Unsupported save format. Strategic Command requires a new campaign (version 5). Existing files are unchanged.',
+            'Unsupported save format. This build requires a new campaign (version 6). Existing files are unchanged.',
         );
     return checkWorld(data.world);
 }

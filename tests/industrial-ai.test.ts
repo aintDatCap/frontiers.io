@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dailyAI, dailyPolitics } from '../src/diplomacy';
-import { initializeEquipment, queueLine } from '../src/equipment';
+import { initializeEquipment, queueLine, updateLine } from '../src/equipment';
 import {
     initializeIndustry,
+    beginIndustryDay,
     industry,
     queueIndustryProject,
     reserveTarget,
@@ -15,7 +16,9 @@ import {
     applyIndustryPlan,
 } from '../src/industrial-ai';
 import { ensureStrategy } from '../src/strategy';
-import { researchState } from '../src/research-system';
+import { licenseResearchModel, researchState } from '../src/research-system';
+import { lineEstablishments } from '../src/industry-establishments';
+import { SECTORS } from '../src/industry-types';
 import type { Nation, Province, Unit, World } from '../src/types';
 
 function fixture() {
@@ -54,7 +57,6 @@ function fixture() {
         },
         relations: {},
         spies: {},
-        reinforcementBudget: 1,
         leadershipBudget: { research: 1, officers: 1, diplomacy: 1, espionage: 1 },
         ai: true,
     });
@@ -105,6 +107,12 @@ function fixture() {
         i.lines = [];
         i.inventory = {};
     }
+    // Most planner tests model a nation with enough whole armament cohorts to diversify.
+    assert.ok(p.industry);
+    p.industry.installed.armament = 20;
+    beginIndustryDay(w);
+    // Planning occurs after the daily civilian settlement, not before it.
+    for (const n of [a, b]) industry(n).civilianFulfilled = industry(n).civilianDemand;
     return { w, a, b, p, q, i: industry(a) };
 }
 
@@ -128,15 +136,15 @@ function formation(tag = 'AAA', brigades = ['infantry'], kind: Unit['kind'] = 'l
     };
 }
 
-test('player automation is opt-in and does not change locked or quantity-contract lines', () => {
+test('player automation is opt-in and does not change locked continuous lines', () => {
     const { w, a, i, p } = fixture();
     w.player = a.tag;
     a.ai = false;
     i.management = 'manual';
     const u = formation();
     w.units.push(u);
-    assert.equal(queueLine(w, a.tag, 'rifle_1936', 0.1), true);
-    assert.equal(queueLine(w, a.tag, 'truck_1936', 0.1, 100), true);
+    assert.equal(queueLine(w, a.tag, 'rifle_1936', 1), true);
+    assert.equal(queueLine(w, a.tag, 'truck_1936', 1), true);
     i.lines[0].locked = true;
     const before = structuredClone(i);
     dailyAI(w);
@@ -157,9 +165,14 @@ test('replacement demand is served before recruitment; capacity is capped and we
     dailyIndustrialAI(w, a, [p], [u], true);
     assert.equal(a.production.length, 0);
     assert.equal(a.laws.economy, 'war');
-    assert.ok(i.lines.some((l) => l.model === 'rifle_1936' && l.priority === 90));
-    assert.ok(i.lines.some((l) => l.model === 'support_1936' && l.priority === 90));
-    assert.ok(i.lines.reduce((sum, l) => sum + l.capacity, 0) <= i.effective.armament + 1e-8);
+    assert.ok(i.lines.some((l) => l.model === 'rifle_1936'));
+    assert.ok(i.lines.some((l) => l.model === 'support_1936'));
+    for (const sector of SECTORS) {
+        const assigned = i.lines
+            .filter((l) => i.models[l.model].sector === sector)
+            .reduce((sum, l) => sum + lineEstablishments(l), 0);
+        assert.ok(Number.isInteger(assigned) && assigned <= p.industry!.installed[sector]);
+    }
     const lineIds = i.lines.map((l) => l.id);
     const snapshot = structuredClone(i);
     w.hour += 24;
@@ -197,7 +210,7 @@ test('a minor with no armament capacity imports conserved equipment and queues e
     dailyIndustrialAI(w, a, [p], [u], false);
     assert.equal(i.lines.length, 0);
     assert.ok(i.inventory.rifle_1936 > 0);
-    assert.equal(i.inventory.rifle_1936 + industry(b).inventory.rifle_1936, 1000);
+    assert.equal(i.inventory.rifle_1936 + (industry(b).inventory.rifle_1936 ?? 0), 1000);
     assert.equal(a.resources.money + b.resources.money, money);
     assert.ok(i.projects.some((j) => j.kind === 'expand' && j.sector === 'armament'));
     w.hour += 28 * 24;
@@ -208,6 +221,37 @@ test('a minor with no armament capacity imports conserved equipment and queues e
     );
 });
 
+test('one delegated armament cohort reserves a service week without touching locked lines', () => {
+    const { w, a, i, p } = fixture();
+    w.player = a.tag;
+    w.units.push(formation());
+    p.industry!.installed.armament = 1;
+    assert.ok(queueLine(w, a.tag, 'rifle_1936', 1, false));
+    i.damaged.rifle_1936 = 100;
+    w.hour = 14 * 24;
+    assert.ok(applyIndustryPlan(w, planIndustry(w, a)));
+    assert.equal(
+        i.lines.reduce((sum, l) => sum + lineEstablishments(l), 0),
+        0,
+    );
+    beginIndustryDay(w);
+    assert.ok(i.freeWork.armament > 0);
+    assert.equal(i.freeWork.armament, i.effective.armament);
+    w.hour += 7 * 24;
+    assert.ok(applyIndustryPlan(w, planIndustry(w, a)));
+    assert.equal(
+        i.lines.reduce((sum, l) => sum + lineEstablishments(l), 0),
+        1,
+    );
+    beginIndustryDay(w);
+    assert.equal(i.freeWork.armament, 0);
+    const line = i.lines.find((l) => lineEstablishments(l) === 1)!;
+    assert.ok(updateLine(w, a.tag, line.id, { locked: true }));
+    w.hour += 7 * 24;
+    assert.ok(applyIndustryPlan(w, planIndustry(w, a)));
+    assert.equal(lineEstablishments(i.lines.find((l) => l.id === line.id)!), 1);
+});
+
 test('persistent aluminum shortage switches an unlocked fighter line to an allowed alternative', () => {
     const { w, a, i, p } = fixture();
     w.hour = 0;
@@ -215,7 +259,7 @@ test('persistent aluminum shortage switches an unlocked fighter line to an allow
     a.resources.aluminum = 0;
     const u = formation('AAA', ['fighter'], 'air');
     w.units.push(u);
-    assert.equal(queueLine(w, a.tag, 'fighter_1936', 0.5, null, 'meet-demand'), true);
+    assert.equal(queueLine(w, a.tag, 'fighter_1936', 1, false), true);
     const id = i.lines[0].id;
     dailyIndustrialAI(w, a, [p], [u], true);
     assert.equal(i.lines[0].id, id);
@@ -274,29 +318,24 @@ test('industrial automation never authorizes foreign purchases for the player', 
     );
 });
 
-test('AI commissions a material-saving design when no domestic alternative or partner is available', () => {
+test('scarcity never unlocks an unavailable design or manufactures missing materials', () => {
     const { w, a, b, i, p } = fixture();
     w.hour = 0;
     b.ai = false;
-    delete i.models.fighter_mixed;
-    a.tech.mixed_airframe = 1;
+    a.tech.air = 0;
     i.scarcity.aluminum = 1;
     a.resources.aluminum = 0;
     const u = formation('AAA', ['fighter'], 'air');
     w.units.push(u);
-    const research = researchState(a);
+    assert.equal(queueLine(w, a.tag, 'fighter_mixed', 1), false);
     dailyIndustrialAI(w, a, [p], [u], true);
-    const project = research.projects.find((x) => x.kind === 'design');
-    assert.ok(project && project.kind === 'design');
-    assert.equal(project.commissioned, true);
-    assert.ok((project.model.recipe.aluminum ?? 0) < (i.models.fighter_1936.recipe.aluminum ?? 0));
-    assert.equal(i.models[project.model.id], undefined, 'no instant unlock');
-    w.hour += 28 * 24;
-    dailyIndustrialAI(w, a, [p], [u], true);
-    assert.equal(research.projects.filter((x) => x.kind === 'design').length, 1);
+    assert.ok(i.lines.every((l) => l.model !== 'fighter_mixed'));
+    assert.equal(a.resources.aluminum, 0);
+    assert.equal(i.inventory.fighter_1936 ?? 0, 0);
+    assert.equal(i.inventory.fighter_mixed ?? 0, 0);
 });
 
-test('AI licenses a substantially less material-intensive foreign model, paying the seller', () => {
+test('contextual license pays the seller and permits a less material-intensive model', () => {
     const { w, a, b, i, p } = fixture();
     w.hour = 0;
     i.scarcity.aluminum = 1;
@@ -310,7 +349,7 @@ test('AI licenses a substantially less material-intensive foreign model, paying 
     industry(b).models[source.id] = source;
     const buyerMoney = a.resources.money;
     const sellerMoney = b.resources.money;
-    dailyIndustrialAI(w, a, [p], [u], true);
+    assert.ok(licenseResearchModel(w, a.tag, b.tag, source.id));
     const entry = Object.entries(research.licenses).find(([, x]) => x.source === source.id);
     assert.ok(entry);
     const [licensed, terms] = entry;
@@ -353,16 +392,17 @@ test('assisted planning is a pure deterministic preview and stale acceptance is 
     assert.deepEqual(planIndustry(w, a), plan);
     dailyIndustrialAI(w, a, [p], [u], false);
     assert.deepEqual(w, before);
-    i.effective.armament = 0;
+    const installed = p.industry!.installed.armament;
+    p.industry!.installed.armament = 0;
     const changed = structuredClone(w);
     assert.equal(applyIndustryPlan(w, plan), false);
     assert.deepEqual(w, changed);
-    i.effective.armament = i.installed.armament;
+    p.industry!.installed.armament = installed;
     assert.equal(applyIndustryPlan(w, planIndustry(w, a)), true);
     assert.ok(i.lines.length);
     const d = industrialDemand(a, [u]);
     assert.equal(d.horizon, 30);
-    assert.equal(d.immediate.rifle, d.replacements.rifle);
+    assert.equal(d.immediate.rifle, Math.max(0, d.replacements.rifle - (d.stock.rifle ?? 0)));
     assert.equal(d.gross.rifle, d.targets.rifle + (d.committed.rifle ?? 0));
     assert.equal(
         d.deficits.rifle,
@@ -370,40 +410,59 @@ test('assisted planning is a pure deterministic preview and stale acceptance is 
     );
 });
 
-test('completed fixed orders do not reserve idle work and a single assisted action is atomic', () => {
-    const { w, a, i } = fixture();
+test('paused locked lines reserve cohorts and a single assisted action is atomic', () => {
+    const { w, a, i, p } = fixture();
     w.player = a.tag;
     i.management = 'assisted';
-    assert.ok(queueLine(w, a.tag, 'rifle_1936', i.effective.armament, 1));
-    i.lines[0].produced = 1;
-    const u = formation();
-    w.units.push(u);
+    const count = p.industry!.installed.armament;
+    assert.ok(count > 2);
+    assert.ok(queueLine(w, a.tag, 'rifle_1936', 1));
+    assert.ok(updateLine(w, a.tag, i.lines[0].id, { paused: true }));
+    assert.equal(queueLine(w, a.tag, 'support_1936', count), false);
+    w.units.push(formation());
     const plan = planIndustry(w, a);
     assert.ok(plan.actions.length);
     const before = structuredClone(i.lines[0]);
     assert.ok(applyIndustryPlan(w, plan, 0));
     assert.deepEqual(i.lines[0], before);
     assert.equal(i.lines.length, 2);
+    assert.ok(i.lines.reduce((sum, l) => sum + lineEstablishments(l), 0) <= count);
 });
 
-test('national priority changes planner weights but not locked orders or physical capacity', () => {
+test('locking a delegated line invalidates stale assistance without changing any allocation', () => {
     const { w, a, i } = fixture();
     w.player = a.tag;
     i.management = 'assisted';
     w.units.push(formation('AAA', ['infantry']));
-    a.production.push({ id: 1, item: 'artillery', province: 1, progress: 0, cost: 1, days: 50 });
-    assert.ok(queueLine(w, a.tag, 'rifle_1936', 0.1));
-    i.lines[0].locked = true;
-    const demand = industrialDemand(a, w.units);
-    i.productionPriority = 'reinforcement';
-    const reinforcement = planIndustry(w, a, demand);
-    i.productionPriority = 'expansion';
-    const expansion = planIndustry(w, a, demand);
-    assert.notDeepEqual(reinforcement, expansion);
-    assert.ok(expansion.actions.every((x) => x.kind !== 'update' || x.id !== i.lines[0].id));
-    const before = structuredClone(i.lines);
-    assert.equal(applyIndustryPlan(w, reinforcement), false);
-    assert.deepEqual(i.lines, before);
-    assert.equal(applyIndustryPlan(w, expansion), true);
-    assert.deepEqual(i.lines[0], before[0]);
+    assert.ok(queueLine(w, a.tag, 'rifle_1936', 1, false));
+    const plan = planIndustry(w, a);
+    assert.ok(plan.actions.some((x) => x.kind === 'update' && x.id === i.lines[0].id));
+    assert.ok(updateLine(w, a.tag, i.lines[0].id, { locked: true }));
+    const before = structuredClone(w);
+    assert.equal(applyIndustryPlan(w, plan), false);
+    assert.deepEqual(w, before);
+    const fresh = planIndustry(w, a);
+    assert.ok(fresh.actions.every((x) => x.kind !== 'update' || x.id !== i.lines[0].id));
+    assert.ok(applyIndustryPlan(w, fresh));
+    assert.deepEqual(i.lines[0], before.nations[a.tag].industry!.lines[0]);
+});
+
+test('assisted proposal becomes stale when the source cohort changes at equal national count', () => {
+    const { w, a, b, i, p, q } = fixture();
+    w.player = a.tag;
+    i.management = 'assisted';
+    w.units.push(formation());
+    const plan = planIndustry(w, a);
+    assert.ok(plan.actions.some((action) => action.kind === 'create'));
+    assert.ok(p.industry && q.industry);
+    q.industry.installed = structuredClone(p.industry.installed);
+    p.controller = b.tag;
+    q.controller = a.tag;
+    const before = structuredClone(w);
+    assert.equal(
+        applyIndustryPlan(w, plan),
+        false,
+        'a count-identical plan must not silently change its provincial source',
+    );
+    assert.deepEqual(w, before);
 });

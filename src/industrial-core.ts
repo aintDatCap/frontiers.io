@@ -1,4 +1,11 @@
 import { MATERIALS, SECTORS, STOCKS } from './industry-types';
+import {
+    ESTABLISHMENT_WORK,
+    industrialServiceSectors,
+    normalizeEstablishments,
+    reconcileEstablishments,
+} from './industry-establishments';
+import type { ProductionLine } from './industry-types';
 import type {
     Flows,
     IndustryProject,
@@ -87,8 +94,12 @@ function blankIndustry(n: Nation): IndustryState {
     return {
         installed: sectors(),
         docks: {},
+        freeWork: sectors(),
+        siteWork: {},
+        lineWork: {},
+        civilianCommitted: 0,
+        civilianWork: 0,
         lastDay: -1,
-        civilianPolicy: { supply: 1, investment: 1, training: 1 },
         effective: sectors(),
         used: sectors(),
         flows: flows(n),
@@ -110,7 +121,6 @@ function blankIndustry(n: Nation): IndustryState {
         maintenance: [],
         nextId: 1,
         management: n.ai ? 'automatic' : 'assisted',
-        productionPriority: 'balanced',
         tradePolicy: {
             management: n.ai ? 'automatic' : 'manual',
             dailyBudget: 20,
@@ -204,6 +214,9 @@ export function initializeIndustry(w: World, seeds: ReadonlyMap<number, number> 
         const seed = seeds.get(p.id) ?? 0;
         if (!p.industry && hasSite(p, capitals, seed))
             p.industry = createSite(p, capitals.has(p.id), seed);
+    }
+    normalizeEstablishments(w, fresh);
+    for (const p of w.provinces) {
         const n = w.nations[p.controller];
         if (!n || !fresh.has(n.tag)) continue;
         const state = industry(n);
@@ -211,14 +224,20 @@ export function initializeIndustry(w: World, seeds: ReadonlyMap<number, number> 
         if (!p.industry) continue;
         for (const s of SECTORS) state.installed[s] += p.industry.installed[s];
         if (p.port > 0 && p.industry.installed.shipbuilding > 0)
-            state.docks[p.id] = { effective: p.industry.installed.shipbuilding, used: 0 };
+            state.docks[p.id] = {
+                effective: p.industry.installed.shipbuilding * ESTABLISHMENT_WORK,
+                used: 0,
+                committed: 0,
+                lineUsed: 0,
+            };
         state.storage += p.industry.storage;
     }
     for (const n of Object.values(w.nations)) {
         if (!fresh.has(n.tag)) continue;
         const state = industry(n);
         state.skilled = state.workforce * (0.04 + Math.min(0.04, 0.005 * tech(n, 'education')));
-        state.effective = { ...state.installed };
+        for (const key of SECTORS) state.effective[key] = state.installed[key] * ESTABLISHMENT_WORK;
+        state.freeWork = { ...state.effective };
         for (const k of STOCKS) {
             n.resources[k] = Math.min(state.storage, positive(n.resources[k]));
         }
@@ -238,7 +257,7 @@ export function addResource(n: Nation, key: Input, quantity: number, label: stri
 }
 export function availableCapacity(n: Nation, sector: Sector): number {
     const state = industry(n);
-    return Math.max(0, state.effective[sector] - state.used[sector]);
+    return Math.max(0, state.freeWork[sector]);
 }
 /** Bundle transaction: no charge for inputs or work that cannot be used. */
 export function allocateWork(
@@ -248,6 +267,7 @@ export function allocateWork(
     recipe: Recipe,
     label: string,
     dock?: number,
+    consumer?: number | 'civilian',
 ): number {
     if (
         !Number.isFinite(requested) ||
@@ -259,15 +279,32 @@ export function allocateWork(
         entries = Object.entries(recipe);
     if (entries.some(([key, v]) => !INPUTS.some((k) => k === key) || !Number.isFinite(v) || v < 0))
         return 0;
-    let done = sector === null ? requested : Math.min(requested, availableCapacity(n, sector));
+    const line = typeof consumer === 'number' ? state.lineWork[consumer] : undefined;
+    if (typeof consumer === 'number' && !line) return 0;
+    if (consumer === 'civilian' && sector !== 'civilian') return 0;
+    if (typeof consumer === 'number') {
+        const order = state.lines.find((l) => l.id === consumer);
+        if (!order || state.models[order.model]?.sector !== sector) return 0;
+    }
+    const capacity = line
+        ? Math.max(0, line.effective - line.used)
+        : consumer === 'civilian'
+          ? state.civilianWork
+          : sector === null
+            ? requested
+            : availableCapacity(n, sector);
+    let done = Math.min(requested, capacity);
     if (sector === 'shipbuilding') {
-        const available =
-            dock === undefined
-                ? Object.values(state.docks).reduce(
-                      (a, d) => a + Math.max(0, d.effective - d.used),
-                      0,
-                  )
-                : Math.max(0, (state.docks[dock]?.effective ?? 0) - (state.docks[dock]?.used ?? 0));
+        const available = line
+            ? dock === undefined
+                ? Object.values(line.docks).reduce((sum, work) => sum + work, 0)
+                : (line.docks[dock] ?? 0)
+            : dock === undefined
+              ? Object.keys(state.docks).reduce(
+                    (sum, key) => sum + dockAvailableCapacity(n, Number(key)),
+                    0,
+                )
+              : dockAvailableCapacity(n, dock);
         done = Math.min(done, available);
     }
     const wanted = done;
@@ -290,19 +327,79 @@ export function allocateWork(
         f.byUse[label] = (f.byUse[label] ?? 0) + spent;
         f.closing = n.resources[key];
     }
-    if (sector !== null)
-        state.used[sector] = Math.min(state.effective[sector], state.used[sector] + done);
+    if (sector !== null) {
+        state.used[sector] += done;
+        if (line) line.used += done;
+        else if (consumer === 'civilian')
+            state.civilianWork = Math.max(0, state.civilianWork - done);
+        else state.freeWork[sector] = Math.max(0, state.freeWork[sector] - done);
+    }
     if (sector === 'shipbuilding') {
         let left = done;
-        for (const d of dock === undefined ? Object.values(state.docks) : [state.docks[dock]]) {
+        const ids = dock === undefined ? Object.keys(state.docks).map(Number) : [dock];
+        for (const id of ids) {
+            const d = state.docks[id];
             if (!d) continue;
-            const spent = Math.min(left, Math.max(0, d.effective - d.used));
+            const spent = Math.min(
+                left,
+                line ? (line.docks[id] ?? 0) : dockAvailableCapacity(n, id),
+            );
             d.used += spent;
+            if (line) {
+                d.lineUsed += spent;
+                line.docks[id] -= spent;
+            }
             left -= spent;
             if (left <= 1e-10) break;
         }
     }
     return done;
+}
+export function dockAvailableCapacity(n: Nation, province: number): number {
+    const d = industry(n).docks[province];
+    return d ? Math.max(0, d.effective - d.committed - (d.used - d.lineUsed)) : 0;
+}
+export function lineEffectiveWork(n: Nation, line: ProductionLine): number {
+    const state = industry(n);
+    const sector = state.models[line.model]?.sector;
+    if (!sector) return 0;
+    return Object.entries(line.assignments).reduce(
+        (sum, [id, count]) => sum + count * (state.siteWork[Number(id)]?.[sector] ?? 0),
+        0,
+    );
+}
+export function allocateLineWork(
+    n: Nation,
+    line: ProductionLine,
+    requested: number,
+    recipe: Recipe,
+    label: string,
+): number {
+    const sector = industry(n).models[line.model]?.sector;
+    return sector ? allocateWork(n, sector, requested, recipe, label, undefined, line.id) : 0;
+}
+/** A converting cohort works on itself, not on production or the unassigned pool.
+ * Project and line IDs share nextId, so their daily commitments cannot collide.
+ * The productive sector's effective/used totals exclude conversion downtime.
+ */
+export function allocateConversionWork(
+    n: Nation,
+    project: IndustryProject,
+    requested: number,
+    recipe: Recipe,
+): number {
+    const state = industry(n);
+    const budget = state.lineWork[project.id];
+    if (!budget || project.kind !== 'retool' || !state.projects.includes(project)) return 0;
+    const work = allocateWork(
+        n,
+        null,
+        Math.min(requested, budget.effective - budget.used),
+        recipe,
+        'industrial project ' + project.id,
+    );
+    budget.used += work;
+    return work;
 }
 export function allocateDockWork(
     n: Nation,
@@ -369,9 +466,12 @@ export function beginIndustryDay(
     w: World,
     ctx: DailyIndustryContext = DEFAULT_CONTEXT,
 ): Map<string, PowerPool> {
+    reconcileEstablishments(w);
     const power = new Map<string, PowerPool>(),
         populations = new Map<string, number>(),
-        downtime = new Map<string, Sectors>();
+        downtime = new Map<string, Sectors>(),
+        civilianRates = new Map<string, number>(),
+        commitments = new Map<number, { id: number; sector: Sector; count: number }[]>();
     for (const n of Object.values(w.nations)) {
         const state = industry(n);
         n.resources.energy = 0;
@@ -380,11 +480,25 @@ export function beginIndustryDay(
         state.effective = sectors();
         state.used = sectors();
         state.docks = {};
+        state.freeWork = sectors();
+        state.siteWork = {};
+        state.lineWork = {};
+        state.civilianCommitted = 0;
+        state.civilianWork = 0;
         state.lastDay = Math.floor(w.hour / 24);
         state.storage = 0;
         state.civilianDemand = 0;
         state.civilianFulfilled = 0;
         power.set(n.tag, emptyPower());
+        for (const l of state.lines) {
+            const sector = state.models[l.model]?.sector;
+            if (!sector) continue;
+            for (const [id, count] of Object.entries(l.assignments)) {
+                const list = commitments.get(Number(id)) ?? [];
+                list.push({ id: l.id, sector, count });
+                commitments.set(Number(id), list);
+            }
+        }
         for (const j of state.projects) {
             if (j.kind !== 'retool' || !j.from) continue;
             const key = n.tag + ':' + j.province;
@@ -450,10 +564,50 @@ export function beginIndustryDay(
         const reserved = p.owner === n.tag ? downtime.get(n.tag + ':' + p.id) : undefined;
         for (const key of SECTORS) {
             if (key === 'shipbuilding' && p.port <= 0) continue;
-            const capacity = Math.max(0, s.installed[key] - (reserved?.[key] ?? 0)) * scale;
+            const count = Math.max(0, s.installed[key] - (reserved?.[key] ?? 0));
+            if (reserved?.[key]) {
+                for (const j of state.projects) {
+                    if (j.kind === 'retool' && j.province === p.id && j.from === key)
+                        state.lineWork[j.id] = {
+                            effective: j.amount * ESTABLISHMENT_WORK * scale,
+                            used: 0,
+                            docks: {},
+                        };
+                }
+            }
+            const capacity = count * ESTABLISHMENT_WORK * scale;
             const effective = key === 'shipbuilding' ? Math.min(capacity, p.port * 2) : capacity;
+            const rate = count > 0 ? effective / count : 0;
+            if (count > 0) (state.siteWork[p.id] ??= sectors())[key] = rate;
             state.effective[key] += effective;
-            if (key === 'shipbuilding' && effective > 0) state.docks[p.id] = { effective, used: 0 };
+            let committed = 0;
+            for (const l of commitments.get(p.id) ?? []) {
+                if (l.sector !== key) continue;
+                const assigned = l.count;
+                if (!assigned) continue;
+                const work = assigned * rate;
+                const budget = (state.lineWork[l.id] ??= { effective: 0, used: 0, docks: {} });
+                budget.effective += work;
+                if (key === 'shipbuilding') budget.docks[p.id] = work;
+                committed += assigned;
+            }
+            let free = Math.max(0, count - committed);
+            if (key === 'civilian' && rate > 0) {
+                const need = Math.max(0, state.civilianDemand - state.civilianWork);
+                const assigned = Math.min(free, Math.ceil(need / rate));
+                state.civilianCommitted += assigned;
+                state.civilianWork += assigned * rate;
+                if (assigned > 0) civilianRates.set(n.tag, rate);
+                free -= assigned;
+            }
+            state.freeWork[key] += free * rate;
+            if (key === 'shipbuilding' && effective > 0)
+                state.docks[p.id] = {
+                    effective,
+                    used: 0,
+                    committed: committed * rate,
+                    lineUsed: 0,
+                };
         }
         const e = power.get(n.tag)!;
         e.hydro += Math.min(s.hydro, s.hydroPotential) * scale;
@@ -473,6 +627,21 @@ export function beginIndustryDay(
             addResource(n, key, yieldAmount, 'extraction');
         }
     }
+    // When essentials would monopolize every civilian plant, outstanding
+    // physical services get one whole plant every other day. This is a
+    // visible reduction in essentials, not extra work or fractional assignment.
+    for (const n of Object.values(w.nations)) {
+        const state = industry(n);
+        const rate = civilianRates.get(n.tag) ?? 0;
+        if (state.lastDay % 2 !== 0 || state.freeWork.civilian > 1e-8 || rate <= 0) continue;
+        const construction =
+            state.projects.some((j) => j.kind !== 'retool') &&
+            SECTORS.every((k) => k === 'shipbuilding' || state.freeWork[k] <= 1e-8);
+        if (!construction && !industrialServiceSectors(n).has('civilian')) continue;
+        state.civilianCommitted--;
+        state.civilianWork -= rate;
+        state.freeWork.civilian += rate;
+    }
     return power;
 }
 export function runEnergyAndFuel(n: Nation, power: PowerPool, logisticDemand = 0): void {
@@ -488,11 +657,14 @@ export function runEnergyAndFuel(n: Nation, power: PowerPool, logisticDemand = 0
     );
     const energyTarget =
         state.civilianDemand * 0.65 +
-        availableCapacity(n, 'civilian') * 0.55 +
-        availableCapacity(n, 'armament') * 0.75 +
-        availableCapacity(n, 'vehicle') * 1.1 +
-        availableCapacity(n, 'aircraft') * 1.3 +
-        availableCapacity(n, 'shipbuilding') * 1.3 +
+        state.effective.civilian * 0.55 +
+        state.effective.armament * 0.75 +
+        state.effective.vehicle * 1.1 +
+        state.effective.aircraft * 1.3 +
+        state.effective.shipbuilding * 1.3 +
+        state.projects
+            .filter((j) => j.kind === 'retool')
+            .reduce((sum, j) => sum + (state.lineWork[j.id]?.effective ?? 0) * 0.5, 0) +
         refineryWork * 0.15 +
         power.syntheticFuel * 0.8 +
         power.syntheticRubber * 0.8;
@@ -541,6 +713,8 @@ export function runCivilianEconomy(
         s.civilianDemand,
         { coal: 0.1, metal: 0.14, energy: 0.65 },
         'civilian essentials',
+        undefined,
+        'civilian',
     );
     const deficit = s.civilianDemand > 0 ? 1 - s.civilianFulfilled / s.civilianDemand : 0;
     n.dissent = clamp(n.dissent + (deficit > 0.001 ? deficit * 0.12 : -0.04), 100);
@@ -559,7 +733,7 @@ export function runCivilianEconomy(
     const supplyWork = allocateWork(
         n,
         'civilian',
-        Math.min(targetWork, availableCapacity(n, 'civilian') * 0.9 * s.civilianPolicy.supply),
+        Math.min(targetWork, availableCapacity(n, 'civilian') * 0.9),
         { energy: 0.55, metal: 0.15, coal: 0.08 },
         'military supplies',
     );

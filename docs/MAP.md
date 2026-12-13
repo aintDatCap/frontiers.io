@@ -236,7 +236,7 @@ Coordinates wrap at the antimeridian; the visual cut begins at −160°.
 The independent map is an approximate historical reconstruction from
 modern geography, not a historically exact province map or a globe.
 The local importer retains its own map identity; see IMPORT.md.
-Current campaign format v5 rejects older formats without deleting user files.
+Current campaign format v6 rejects older formats without deleting user files.
 Legacy renderer measurements are available in Git before this specification;
 capture a fresh comparable baseline for the rework.
 

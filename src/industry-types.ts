@@ -54,32 +54,16 @@ export interface EquipmentModel {
     requires?: Record<string, number>;
     provenance: string;
 }
-export const PRODUCTION_GOALS = [
-    'meet-demand',
-    'build-reserves',
-    'continuous',
-    'fixed-order',
-] as const;
-export const PRODUCTION_PRIORITIES = [
-    'balanced',
-    'reinforcement',
-    'expansion',
-    'stockpile',
-] as const;
-export type ProductionPriority = (typeof PRODUCTION_PRIORITIES)[number];
-export type ProductionGoal = (typeof PRODUCTION_GOALS)[number];
 export interface ProductionLine {
     id: number;
     model: string;
-    goal: ProductionGoal;
-    capacity: number;
-    priority: number;
+    /** Exclusive integer commitments to provincial cohorts. */
+    assignments: Record<number, number>;
     efficiency: number;
     experience: number;
     retool: number;
     carry: number;
     produced: number;
-    target: number | null;
     paused: boolean;
     locked: boolean;
     output: number;
@@ -121,9 +105,13 @@ export interface TradePolicy {
 }
 export interface IndustryState {
     installed: Sectors;
-    docks: Record<number, { effective: number; used: number }>;
+    docks: Record<number, { effective: number; used: number; committed: number; lineUsed: number }>;
+    freeWork: Sectors;
+    siteWork: Record<number, Sectors>;
+    lineWork: Record<number, { effective: number; used: number; docks: Record<number, number> }>;
+    civilianCommitted: number;
+    civilianWork: number;
     lastDay: number;
-    civilianPolicy: { supply: number; investment: number; training: number };
     effective: Sectors;
     used: Sectors;
     flows: Flows;
@@ -135,7 +123,6 @@ export interface IndustryState {
     skilled: number;
     civilianDemand: number;
     civilianFulfilled: number;
-    productionPriority?: ProductionPriority;
     lines: ProductionLine[];
     models: Record<string, EquipmentModel>;
     inventory: Record<string, number>;
@@ -144,6 +131,8 @@ export interface IndustryState {
     recovered: Record<string, number>;
     projects: IndustryProject[];
     maintenance: EquipmentWorkOrder[];
+    /** Bounded per-family fair allocation offsets, not inventory. */
+    gearAllocation?: Record<string, Record<string, number>>;
     nextId: number;
     management: IndustrialManagement;
     tradePolicy: TradePolicy;

@@ -1,29 +1,33 @@
 import { BUILD_ITEMS, buildPersonnel, queueProduction } from './economy';
-import { equipmentRequirements, queueLine, switchLine, updateLine } from './equipment';
+import {
+    equipmentRequirements,
+    queueLine,
+    switchLine,
+    updateLine,
+    procureEquipment,
+} from './equipment';
+import {
+    availableEstablishments,
+    freeEstablishmentsAt,
+    industrialServiceSectors,
+    lineEstablishments,
+} from './industry-establishments';
 import {
     cancelIndustryProject,
     queueIndustryProject,
     reserveTarget,
     RESERVE_DAYS,
+    lineEffectiveWork,
 } from './industrial-core';
 import { militaryHull } from './naval-equipment';
 import {
     MATERIALS,
     SECTORS,
     type EquipmentModel,
-    type ProductionLine,
     type IndustryProject,
     type Sector,
 } from './industry-types';
 import { personnel, targetPersonnel } from './manpower';
-import {
-    commissionDesign,
-    DEFAULT_DESIGN,
-    licenseResearchModel,
-    previewDesign,
-    procureResearchEquipment,
-    researchState,
-} from './research-system';
 import { atWar, type Nation, type Province, type Unit, type World } from './types';
 
 type Gear = Record<string, number>;
@@ -133,24 +137,6 @@ export function equipmentDemand(n: Nation, units: readonly Unit[], recruit = fal
     };
 }
 
-/** One quantity constraint for actual execution and the read-only forecast. */
-export function productionGoalNeed(
-    line: ProductionLine,
-    model: EquipmentModel,
-    demand: ReturnType<typeof equipmentDemand>,
-    familyStock: number,
-): number {
-    switch (line.goal) {
-        case 'fixed-order':
-            return Math.max(0, (line.target ?? 0) - line.produced);
-        case 'continuous':
-            return Infinity;
-        case 'meet-demand':
-            return Math.max(0, (demand.targets[model.family] ?? 0) - familyStock);
-        case 'build-reserves':
-            return Math.max(0, (demand.reserves[model.family] ?? 0) - familyStock);
-    }
-}
 export function industrialDemand(n: Nation, units: readonly Unit[], recruit = false) {
     const d = equipmentDemand(n, units, recruit);
     const { targets, stock, replacements, training } = d;
@@ -160,7 +146,6 @@ export function industrialDemand(n: Nation, units: readonly Unit[], recruit = fa
     if (i) {
         // Budget one shared pool per input and sector. Forecast is a conservative
         // fixed-efficiency estimate, not guaranteed future output.
-        const sectorLeft = { ...i.effective };
         const inputs = Object.fromEntries(
             Object.entries(i.flows).map(([key, f]) => [
                 key,
@@ -178,23 +163,19 @@ export function industrialDemand(n: Nation, units: readonly Unit[], recruit = fa
                 ),
             ]),
         );
-        for (const l of [...i.lines].sort((a, b) => b.priority - a.priority || a.id - b.id)) {
+        for (const l of [...i.lines].sort((a, b) => a.id - b.id)) {
             const m = i.models[l.model];
-            if (!m || militaryHull(m) || !allowed(n, m) || l.paused || l.capacity <= 0) continue;
-            const days = Math.max(0, horizon - Math.ceil(l.retool / l.capacity));
-            let work = Math.min(l.capacity, sectorLeft[m.sector]);
-            const need = productionGoalNeed(
-                l,
-                m,
-                d,
-                (stock[m.family] ?? 0) + (forecast[m.family] ?? 0),
-            );
+            if (!m || militaryHull(m) || !allowed(n, m) || l.paused || lineEstablishments(l) <= 0)
+                continue;
+            const nominal = lineEffectiveWork(n, l);
+            if (nominal <= 0) continue;
+            const days = Math.max(0, horizon - Math.ceil(l.retool / nominal));
+            let work = nominal;
             for (const [key, rate] of Object.entries(m.recipe))
                 if (rate > 0) work = Math.min(work, (inputs[key] ?? 0) / rate);
-            const q = Math.floor(Math.min(need, (work * days * l.efficiency) / m.work));
+            const q = Math.floor(l.carry + (work * days * l.efficiency) / m.work);
             if (q <= 0) continue;
             const assigned = (q * m.work) / Math.max(0.15, l.efficiency) / horizon;
-            sectorLeft[m.sector] -= assigned;
             for (const [key, rate] of Object.entries(m.recipe)) inputs[key] -= assigned * rate;
             sum(forecast, m.family, q);
         }
@@ -216,7 +197,7 @@ function burden(n: Nation, m: EquipmentModel): number {
     const i = n.industry;
     if (!i) return Infinity;
     return (
-        m.work *
+        (m.work / Math.pow((m.stats.attack + m.stats.defense + m.stats.reliability) / 3, 1.8)) *
         (0.25 +
             MATERIALS.reduce((score, key) => {
                 const f = i.flows[key];
@@ -240,19 +221,14 @@ export interface IndustryPlan {
     recruit: boolean;
     monthly: boolean;
     actions: IndustryAction[];
+    /** Exact source commitments on which the proposal was based. */
+    source: string;
 }
 type IndustryAction =
-    | {
-          kind: 'update';
-          id: number;
-          capacity: number;
-          paused: boolean;
-          priority: number;
-          model?: string;
-      }
-    | { kind: 'create'; model: string; capacity: number; priority: number };
+    | { kind: 'update'; id: number; capacity: number; paused: boolean; model?: string }
+    | { kind: 'create'; model: string; capacity: number };
 
-/** A pure proposal; no allocations, line edits, or gear reservations. */
+/** Pure weekly proposal: only unlocked allocations can change. */
 export function planIndustry(
     w: World,
     n: Nation,
@@ -263,162 +239,139 @@ export function planIndustry(
     monthly = Math.floor(w.hour / 24) % 28 === 0,
     recruit = false,
 ): IndustryPlan {
-    const plan: IndustryPlan = { tag: n.tag, recruit, monthly, actions: [] };
+    const plan: IndustryPlan = { tag: n.tag, recruit, monthly, actions: [], source: '' };
     const i = n.industry;
     if (!i) return plan;
+    const sites = w.provinces.filter(
+        (p) =>
+            p.controller === n.tag &&
+            p.industry &&
+            SECTORS.some((k) => p.industry!.installed[k] > 0),
+    );
+    const local = { ...w, provinces: sites };
+    plan.source = JSON.stringify({
+        sites: sites.map((p) => [
+            p.id,
+            p.port,
+            p.industry!.installed,
+            p.industry!.damage,
+            p.infrastructure,
+        ]),
+        lines: i.lines.map((l) => [l.id, l.model, l.assignments, l.locked, l.paused, l.retool]),
+        conversions: i.projects
+            .filter((j) => j.kind === 'retool')
+            .map((j) => [j.id, j.province, j.from, j.amount]),
+    });
+    // Reserve capacity for actual service demand, not an idle plant in every sector.
+    // A one-plant sector alternates weekly between delegated production and services.
+    const services = industrialServiceSectors(n);
+    if (n.production.some((j) => BUILD_ITEMS.some((b) => b.id === j.item && b.kind === 'naval')))
+        services.add('shipbuilding');
+    const assignable = (sector: Sector) =>
+        availableEstablishments(local, n, sector) +
+        i.lines
+            .filter((l) => !l.locked && i.models[l.model]?.sector === sector)
+            .reduce((a, l) => a + lineEstablishments(l), 0);
+    if (
+        i.projects.some((j) => j.kind !== 'retool') &&
+        availableEstablishments(local, n, 'civilian') <= i.civilianCommitted &&
+        !SECTORS.some(
+            (k) => k !== 'civilian' && k !== 'shipbuilding' && services.has(k) && assignable(k) > 0,
+        )
+    ) {
+        const construction = SECTORS.filter((k) => k !== 'civilian' && k !== 'shipbuilding').sort(
+            (a, b) => assignable(b) - assignable(a),
+        )[0];
+        if (construction && assignable(construction) > 0) services.add(construction);
+    }
+    const serviceWeek = Math.floor(w.hour / (24 * 7)) % 2 === 0;
     for (const sector of SECTORS) {
         if (sector === 'civilian') continue;
         const lines = i.lines.filter((l) => i.models[l.model]?.sector === sector);
-        const fixed = lines.filter(
-            (l) =>
-                l.locked ||
-                l.goal === 'fixed-order' ||
-                l.goal === 'continuous' ||
-                l.goal === 'build-reserves',
-        );
-        let reservedCapacity = 0;
+        const managed = lines.filter((l) => !l.locked);
         const fixedOutput: Gear = {};
-        for (const l of fixed) {
+        for (const l of lines.filter((l) => l.locked && !l.paused && l.retool === 0)) {
             const m = i.models[l.model];
-            if (!m || l.paused || !allowed(n, m)) continue;
-            const need = productionGoalNeed(
-                l,
-                m,
-                d,
-                (d.stock[m.family] ?? 0) + (fixedOutput[m.family] ?? 0),
-            );
-            if (need <= 0) continue;
-            reservedCapacity += Math.min(
-                l.capacity,
-                l.retool + (need * m.work) / Math.max(0.15, l.efficiency),
-            );
-            if (l.retool <= 0)
+            if (m && allowed(n, m))
                 sum(
                     fixedOutput,
                     m.family,
-                    Math.floor(Math.min(need, (7 * l.capacity * l.efficiency) / m.work)),
+                    Math.floor((7 * lineEffectiveWork(n, l) * l.efficiency) / m.work),
                 );
         }
-        const cap = Math.max(
-            0,
-            Math.min(i.effective[sector], i.installed[sector]) - reservedCapacity,
-        );
+        let remaining = assignable(sector);
+        if (services.has(sector) && (remaining > 1 || (remaining === 1 && serviceWeek)))
+            remaining--;
         const candidates = Object.keys(d.targets)
             .sort()
             .flatMap((id) => {
                 const best = modelsFor(n, id)[0];
                 if (!best || best.sector !== sector || militaryHull(best)) return [];
-                const supplied = (d.stock[id] ?? 0) + (fixedOutput[id] ?? 0);
-                const need = Math.max(0, d.targets[id] - supplied);
-                const replacement = Math.max(0, (d.replacements[id] ?? 0) - supplied);
-                const training =
-                    Math.max(
-                        0,
-                        (d.replacements[id] ?? 0) +
-                            (d.training[id] ?? 0) +
-                            (d.planned[id] ?? 0) -
-                            supplied,
-                    ) - replacement;
-                const reserve = Math.max(0, need - replacement - training);
-                const strategy = i.productionPriority ?? 'balanced';
-                const weight =
-                    strategy === 'reinforcement'
-                        ? need + 7 * replacement
-                        : strategy === 'expansion'
-                          ? need + 7 * training
-                          : strategy === 'stockpile'
-                            ? need + 7 * reserve
-                            : need + 2 * replacement;
+                const stock = (d.stock[id] ?? 0) + (fixedOutput[id] ?? 0);
+                const need = Math.max(0, d.targets[id] - stock);
+                const replacement = Math.max(0, (d.replacements[id] ?? 0) - stock);
+                const existing = managed
+                    .filter((l) => i.models[l.model]?.family === id)
+                    .sort((a, b) => b.efficiency - a.efficiency || a.id - b.id)[0];
+                // Retain a running assignment until stock is 10% above target; avoid weekly oscillation.
+                if (need <= 0 && (!existing || existing.paused || stock > d.targets[id] * 1.1))
+                    return [];
                 return [
                     {
                         id,
                         best,
                         need,
-                        weight: Math.min(1e9, best.work * weight),
-                        replacement,
-                        training,
-                        reserve,
+                        existing,
+                        weight: Math.max(1, (need + 2 * replacement) * best.work),
+                        count: 0,
                     },
                 ];
             })
-            .filter((x) => x.need > 0)
-            .sort((a, b) => b.weight - a.weight || a.id.localeCompare(b.id));
-        const chosen = candidates.slice(0, 8);
-        const total = chosen.reduce((s, x) => s + x.weight, 0);
-        const managed = lines.filter((l) => !fixed.includes(l));
+            .sort((a, b) => b.weight - a.weight || a.id.localeCompare(b.id))
+            .slice(0, 8);
+        const weight = candidates.reduce((a, c) => a + c.weight, 0);
+        const budget = remaining;
+        for (const c of candidates) {
+            c.count =
+                weight > 0 ? Math.min(remaining, Math.floor((budget * c.weight) / weight)) : 0;
+            remaining -= c.count;
+        }
+        for (const c of candidates) {
+            if (remaining <= 0) break;
+            c.count++;
+            remaining--;
+        }
         const used = new Set<number>();
-        let remaining = cap;
-        for (const c of chosen) {
-            if (cap <= 0 || total <= 0) break;
-            const capacity = Math.min(
-                remaining,
-                (cap * c.weight) / total,
-                (c.need * c.best.work) / 7 / 0.35,
-            );
-            const strategy = i.productionPriority ?? 'balanced';
-            const priority =
-                strategy === 'expansion'
-                    ? c.training > 0
-                        ? 90
-                        : c.replacement > 0
-                          ? 75
-                          : 50
-                    : strategy === 'stockpile'
-                      ? c.reserve > 0
-                          ? 90
-                          : c.replacement > 0
-                            ? 75
-                            : 50
-                      : (d.replacements[c.id] ?? 0) > (d.stock[c.id] ?? 0)
-                        ? 90
-                        : (d.training[c.id] ?? 0) > 0
-                          ? 75
-                          : 50;
-            if (capacity < 0.0001) continue;
-            const existing = managed
-                .filter((l) => i.models[l.model]?.family === c.id)
-                .sort((a, b) => b.efficiency - a.efficiency || a.id - b.id)[0];
-            if (existing) {
-                const old = i.models[existing.model];
+        for (const c of candidates) {
+            if (!c.count) continue;
+            const l = c.existing;
+            if (l) {
+                const old = i.models[l.model];
                 const shouldSwitch =
                     monthly &&
-                    existing.retool === 0 &&
+                    l.retool === 0 &&
                     old.id !== c.best.id &&
                     (!allowed(n, old) || burden(n, c.best) < burden(n, old) * 0.7);
-                const model = shouldSwitch ? c.best : old;
-                plan.actions.push({
-                    kind: 'update',
-                    id: existing.id,
-                    capacity,
-                    paused: false,
-                    priority,
-                    ...(shouldSwitch ? { model: model.id } : {}),
-                });
-                used.add(existing.id);
-                remaining = Math.max(0, remaining - capacity);
-            } else {
-                plan.actions.push({ kind: 'create', model: c.best.id, capacity, priority });
-                remaining = Math.max(0, remaining - capacity);
-            }
+                if (lineEstablishments(l) !== c.count || l.paused || shouldSwitch)
+                    plan.actions.push({
+                        kind: 'update',
+                        id: l.id,
+                        capacity: c.count,
+                        paused: false,
+                        ...(shouldSwitch ? { model: c.best.id } : {}),
+                    });
+                used.add(l.id);
+            } else plan.actions.push({ kind: 'create', model: c.best.id, capacity: c.count });
         }
-        // Preserve experienced lines rather than deleting them. Completed reserves do not consume capacity.
         for (const l of managed) {
-            if (used.has(l.id)) continue;
-            const id = i.models[l.model]?.family;
-            if (!id) continue;
-            plan.actions.push({
-                kind: 'update',
-                id: l.id,
-                capacity: l.capacity,
-                paused: true,
-                priority: l.priority,
-            });
+            if (!used.has(l.id) && (lineEstablishments(l) !== 0 || !l.paused))
+                plan.actions.push({ kind: 'update', id: l.id, capacity: 0, paused: true });
         }
     }
     return plan;
 }
 
-/** Reject stale or altered proposals before touching any live state. */
+/** Recompute the proposal and stage every allocation transaction before committing. */
 export function applyIndustryPlan(w: World, plan: IndustryPlan, only?: number): boolean {
     const n = w.nations[plan.tag],
         i = n?.industry;
@@ -435,27 +388,40 @@ export function applyIndustryPlan(w: World, plan: IndustryPlan, only?: number): 
         w.units.filter((u) => u.tag === n.tag),
         plan.recruit,
     );
-    const current = planIndustry(w, n, demand, plan.monthly, plan.recruit);
-    if (JSON.stringify(current) !== JSON.stringify(plan)) return false;
-    // Stage all actions on a detached nation. Commands remain the authoritative
-    // validation and account for efficiency loss, retool work and IDs.
+    if (
+        JSON.stringify(planIndustry(w, n, demand, plan.monthly, plan.recruit)) !==
+        JSON.stringify(plan)
+    )
+        return false;
     const staged = { ...n, industry: { ...i, lines: structuredClone(i.lines) } };
-    const draft = { ...w, nations: { ...w.nations, [n.tag]: staged } };
-    for (const action of only === undefined ? plan.actions : [plan.actions[only]]) {
+    const draft = {
+        ...w,
+        provinces: w.provinces.filter((p) => p.controller === n.tag),
+        nations: { ...w.nations, [n.tag]: staged },
+    };
+    const actions = only === undefined ? plan.actions : [plan.actions[only]];
+    const release = actions.filter(
+        (a) =>
+            a.kind === 'update' &&
+            a.capacity <
+                i.lines
+                    .filter((l) => l.id === a.id)
+                    .reduce((sum, l) => sum + lineEstablishments(l), 0),
+    );
+    const ordered = [...release, ...actions.filter((a) => !release.includes(a))];
+    for (const action of ordered) {
         if (action.kind === 'create') {
-            if (!queueLine(draft, n.tag, action.model, action.capacity, null, 'meet-demand'))
-                return false;
-            const line = staged.industry.lines.at(-1);
-            if (!line || !updateLine(draft, n.tag, line.id, { priority: action.priority }))
-                return false;
+            if (!queueLine(draft, n.tag, action.model, action.capacity, false)) return false;
         } else {
-            if (action.model && !switchLine(draft, n.tag, action.id, action.model)) return false;
+            const l = staged.industry.lines.find((l) => l.id === action.id);
+            if (!l || l.locked) return false;
+            if (action.model && !switchLine(draft, n.tag, action.id, action.model, false))
+                return false;
             if (
                 !updateLine(draft, n.tag, action.id, {
                     capacity: action.capacity,
-                    goal: 'meet-demand',
                     paused: action.paused,
-                    priority: action.priority,
+                    locked: false,
                 })
             )
                 return false;
@@ -540,7 +506,7 @@ function importEquipment(w: World, n: Nation, d: Demand): void {
                     1000,
                 ),
             );
-            if (count > 0 && procureResearchEquipment(w, n.tag, seller.tag, m.id, count)) return;
+            if (count > 0 && procureEquipment(w, n.tag, seller.tag, m.id, count)) return;
         }
     }
 }
@@ -574,6 +540,34 @@ function invest(w: World, n: Nation, lands: readonly Province[], d: Demand): voi
         );
         if (amount > 0 && submit(p, { kind: 'repair', amount })) return;
     }
+    // A civilian-only minor without spare construction capacity can convert
+    // an existing cohort rather than queueing an impossible armament expansion.
+    const armamentNeed = Object.keys(d.targets).some(
+        (id) => modelsFor(n, id)[0]?.sector === 'armament' && d.targets[id] > (d.stock[id] ?? 0),
+    );
+    const civilianCount = sites.reduce((sum, p) => sum + (p.industry?.installed.civilian ?? 0), 0);
+    const militaryCount = sites.reduce(
+        (sum, p) =>
+            sum +
+            SECTORS.filter((k) => k !== 'civilian' && k !== 'shipbuilding').reduce(
+                (count, k) => count + (p.industry?.installed[k] ?? 0),
+                0,
+            ),
+        0,
+    );
+    if (
+        armamentNeed &&
+        militaryCount === 0 &&
+        civilianCount <= 2 &&
+        !pending('retool', 'armament')
+    ) {
+        const donor = sites.find((p) => freeEstablishmentsAt(n, p, 'civilian') > 0);
+        if (
+            donor &&
+            submit(donor, { kind: 'retool', from: 'civilian', sector: 'armament', amount: 1 })
+        )
+            return;
+    }
     const energy = i.flows.energy;
     if (energy.demand > energy.used * 1.15 && !pending('hydro') && !pending('power')) {
         for (const p of sites) {
@@ -591,7 +585,11 @@ function invest(w: World, n: Nation, lands: readonly Province[], d: Demand): voi
         i.civilianDemand > i.civilianFulfilled * 1.15 &&
         i.effective.civilian <= i.civilianDemand &&
         !pending('expand', 'civilian') &&
-        submit(sites[0], { kind: 'expand', sector: 'civilian', amount: scale })
+        submit(sites[0], {
+            kind: 'expand',
+            sector: 'civilian',
+            amount: Math.max(1, Math.floor(scale)),
+        })
     )
         return;
     const shortage = [...MATERIALS].sort(
@@ -662,50 +660,7 @@ function invest(w: World, n: Nation, lands: readonly Province[], d: Demand): voi
     )[0];
     if (sector) {
         const site = sites.find((p) => sector !== 'shipbuilding' || p.port > 0);
-        if (site) submit(site, { kind: 'expand', sector, amount: scale });
-    }
-}
-
-function researchChoices(w: World, n: Nation, d: Demand): void {
-    const i = n.industry;
-    if (!i || !n.researchSystem) return;
-    const s = researchState(n);
-    const needed = (id: string) => (d.targets[id] ?? 0) > (d.stock[id] ?? 0);
-    for (const id of Object.keys(d.targets).sort()) {
-        if (!needed(id)) continue;
-        const best = modelsFor(n, id)[0];
-        if (!best || i.effective[best.sector] <= 0) continue;
-        if (!MATERIALS.some((k) => i.scarcity[k] > 0.2 && (best.recipe[k] ?? 0) > 0)) continue;
-        for (const seller of partners(w, n).slice(0, 6)) {
-            const alternative = Object.values(seller.industry?.models ?? {}).find(
-                (m) =>
-                    m.family === id &&
-                    !i.models[m.id] &&
-                    allowed(n, m) &&
-                    !m.provenance.startsWith('License from') &&
-                    burden(n, m) < burden(n, best) * 0.7,
-            );
-            if (alternative && licenseResearchModel(w, n.tag, seller.tag, alternative.id)) return;
-        }
-        if (
-            s.projects.some((p) => p.kind === 'design' && p.model.family === id) ||
-            s.offers.some((o) => o.status === 'pending' && o.model.family === id)
-        )
-            continue;
-        for (const substitution of [
-            'mixed_airframe',
-            'electrical_substitution',
-            'material_efficiency',
-        ] as const) {
-            const options = { ...DEFAULT_DESIGN, substitution };
-            const design = previewDesign(n, best.id, options);
-            if (
-                design &&
-                burden(n, design.model) < burden(n, best) * 0.85 &&
-                commissionDesign(w, n.tag, best.id, options) !== null
-            )
-                return;
-        }
+        if (site) submit(site, { kind: 'expand', sector, amount: Math.max(1, Math.floor(scale)) });
     }
 }
 
@@ -733,7 +688,6 @@ export function dailyIndustrialAI(
     if (!player) importEquipment(w, n, d);
     if (monthly) {
         invest(w, n, lands, d);
-        if (!player && n.researchSystem?.automation) researchChoices(w, n, d);
     }
     // Major economies diversify recruitment when replacement stocks and local bases
     // permit it. Hulls are built at the dock, never requested as warehouse stock.

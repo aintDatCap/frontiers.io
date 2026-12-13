@@ -46,21 +46,14 @@ for (const [width, height] of [
                 ['resources', 'industry'],
                 ['resources', 'construction'],
                 ['production', ''],
-                ['production', 'needs'],
                 ['army', 'recruitment'],
-                ['researchPolicy', ''],
-                ['researchPolicy', 'technology'],
-                ['researchPolicy', 'researchProjects'],
-                ['researchPolicy', 'researchDesigns'],
+                ['technology', ''],
                 ['politics', ''],
                 ['politics', 'government'],
                 ['politics', 'decisions'],
                 ['diplomacy', ''],
                 ['diplomacy', 'intelligence'],
                 ['army', ''],
-                ['army', 'theaters'],
-                ['army', 'logistics'],
-                ['army', 'plans'],
                 ['army', 'ledger'],
                 ['overview', 'chronicle'],
             ]) {
@@ -115,13 +108,14 @@ for (const [width, height] of [
         }
         await page.setViewportSize({ width, height });
         await page.locator('#nav [data-value=production]').click();
-        await page.locator('#screen-nav [data-value=needs]').click();
         if (
             !(await right
                 .locator('details.needs-policy')
                 .evaluate((e) => (e as HTMLDetailsElement).open))
         )
             await right.locator('details.needs-policy > summary').click();
+        const assisted = right.locator('[data-action=industryManagement][data-value=assisted]');
+        if (await assisted.isEnabled()) await assisted.click();
         await right.locator('[data-action=industryPreviewPlan]').click();
         await expect(right).toContainText('Proposed orders');
         await capture(width + 'x' + height + '-assisted-preview');

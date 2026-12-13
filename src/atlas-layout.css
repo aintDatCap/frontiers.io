@@ -597,3 +597,115 @@
         gap: 4px;
     }
 }
+
+.map-selection-box {
+    position: absolute;
+    pointer-events: none;
+    z-index: 20;
+    border: 1px solid #f6d783;
+    background: #e7c77a26;
+    box-sizing: border-box;
+}
+.map-selection-box[hidden] {
+    display: none;
+}
+
+/* Production decisions precede summaries; keep essential figures readable. */
+.management-open .strategic-sector-group {
+    margin-block: 3px;
+}
+.management-open .strategic-group-header {
+    padding: 5px 9px;
+    gap: 4px 8px;
+}
+.management-open .strategic-group-header h3 {
+    font-size: 0.95em;
+}
+.management-open .strategic-group-header .illustration {
+    max-height: 26px;
+}
+.management-open .production-toolbar {
+    padding: 6px 9px;
+    margin-block: 4px;
+}
+.management-open .empty-sector .strategic-group-header {
+    background: var(--steel);
+}
+.recruit-impact .atlas-table {
+    table-layout: auto;
+}
+.recruit-impact .atlas-table :is(th, td):not(:first-child) {
+    white-space: nowrap;
+    overflow-wrap: normal;
+}
+.recruit-impact .atlas-table th:last-child {
+    white-space: normal;
+    overflow-wrap: normal;
+}
+@media (min-width: 1101px) and (max-width: 1500px) {
+    .atlas-recruit {
+        grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.65fr);
+    }
+    .recruit-impact-column {
+        grid-column: 2;
+    }
+    .recruit-catalog {
+        grid-row: span 2;
+    }
+}
+@media (max-width: 800px) {
+    .management-open .strategic-group-header {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        font-size: 0.9em;
+    }
+    .management-open .strategic-group-header h3 {
+        grid-column: 1/-1;
+    }
+    .management-open .production-toolbar .two-fields {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* Keep primary operational actions ahead of optional details in the inspector. */
+.contextual-command {
+    margin: 0 0 8px;
+}
+.contextual-command .row-actions {
+    gap: 4px;
+    margin: 4px 0;
+}
+.contextual-command button {
+    min-width: 0;
+    white-space: normal;
+    padding: 5px;
+}
+.command-plan {
+    margin: 5px 0;
+    padding: 6px;
+}
+.command-plan p {
+    margin: 4px 0;
+}
+.command-secondary {
+    margin: 6px 0;
+}
+#left:has(.contextual-command) .panel-header {
+    position: static;
+    padding-block: 4px;
+}
+@media (max-width: 900px) {
+    #left:has(.contextual-command) {
+        width: min(340px, 60%);
+        max-height: 62%;
+    }
+}
+.production-jump {
+    display: none;
+}
+@media (max-width: 900px) {
+    .production-jump {
+        display: block;
+        width: 100%;
+        margin-bottom: 6px;
+    }
+}

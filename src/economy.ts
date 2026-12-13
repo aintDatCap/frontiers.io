@@ -7,7 +7,10 @@ import {
     trainingPersonnel,
     targetPersonnel,
     personnel,
+    setPersonnel,
     reinforcementPriority,
+    canReceiveReplacements,
+    replacementReach,
     manpowerState,
     unavailableLosses,
 } from './manpower';
@@ -27,10 +30,10 @@ import {
     runIndustryProjects,
 } from './industrial-core';
 import {
-    acquireJobEquipment,
     dailyEquipment,
     dailyProductionLines,
     equipCompletedUnit,
+    trainingEquipmentFraction,
 } from './equipment';
 import { dailyResearch } from './research-system';
 import { settleIndustryTrade } from './strategy';
@@ -326,12 +329,26 @@ const practicalKey = (b: BuildItem) =>
 type PracticalNation = Nation & { practical?: Record<string, number> };
 const practical = (n: Nation, b: BuildItem) =>
     Math.min(20, positive((n as PracticalNation).practical?.[practicalKey(b)] ?? 0));
-export function officerRatio(n: Nation, units: readonly Unit[]): number {
+// Initial training calibration: one fifth of the officer establishment can be
+// assigned to schools while formation orders exist; the remainder serves units.
+// A work unit uses the same normalized instructor demand as the formation catalog.
+export function trainingCapacity(n: Nation): number {
+    return Math.min(
+        positive(n.officers) * 0.2,
+        5 + Math.sqrt(Math.max(0, n.industry?.skilled ?? 0) / 100),
+    );
+}
+export function trainingProgressLimit(n: Nation, j: ProductionJob, b: BuildItem): number {
+    if (!b.kind) return j.days;
+    const gear = trainingEquipmentFraction(n, j, b.brigades ?? []);
+    return j.days * (0.5 + 0.5 * gear);
+}
+export function officerRatio(n: Nation, units: readonly Unit[], instructors = 0): number {
     const demand = units.reduce(
         (s, u) => s + (u.tag === n.tag && u.strength > 0 ? Math.max(1, u.brigades.length) * 2 : 0),
         0,
     );
-    return demand ? clamp(positive(n.officers) / demand, 0, 1.4) : 1;
+    return demand ? clamp((positive(n.officers) - instructors) / demand, 0, 1.4) : 1;
 }
 function eligible(p: Province | undefined, tag: string, b: BuildItem): boolean {
     return (
@@ -496,14 +513,15 @@ function complete(w: World, n: Nation, b: BuildItem, p: Province, j: ProductionJ
             brigades: [...(b.brigades ?? [])],
             strength: j.reserve ? 60 : 100,
             ...(j.reserve ? { reserve: true } : {}),
-            organization: 30,
+            organization: Math.min(30, (30 * j.progress) / j.days),
             supply: 0,
             fuel: 0,
             order: [],
             progress: 0,
             parent: null,
-            experience: 0,
+            experience: 20 * clamp(j.progress / j.days, 0, 1),
         };
+        setPersonnel(u, j.reservedPersonnel ?? 0);
         equipCompletedUnit(u, j);
         w.units.push(u);
         if (j.deploymentHQ !== undefined && !assignHQ(w, u.id, j.deploymentHQ))
@@ -512,6 +530,121 @@ function complete(w: World, n: Nation, b: BuildItem, p: Province, j: ProductionJ
     const knowledge = ((n as PracticalNation).practical ??= {});
     knowledge[practicalKey(b)] = Math.min(20, practical(n, b) + 1);
     note(w, n.tag + ': completed ' + b.name);
+}
+function availableDeploymentHQ(
+    tag: string,
+    id: number | undefined,
+    byId: ReadonlyMap<number, Unit>,
+): boolean {
+    const seen = new Set<number>();
+    let current = id ?? null;
+    while (current !== null) {
+        const h = byId.get(current);
+        if (!h || h.tag !== tag || h.kind !== 'hq' || h.strength <= 0 || seen.has(current))
+            return false;
+        seen.add(current);
+        current = h.parent;
+    }
+    return true;
+}
+
+/** Pure fallback proposal; never changes the job or its reserved personnel/gear. */
+export function trainingRelocationPreview(w: World, tag: string, id: number) {
+    const n = w.nations[tag];
+    const j = n?.production.find((x) => x.id === id);
+    const b = j && BUILD_ITEMS.find((x) => x.id === j.item);
+    if (!n || !j || !b?.kind)
+        return { reason: 'Unknown formation order.', fallback: null, clearHQ: false };
+    const old = w.provinces.find((p) => p.id === j.province);
+    const safe = eligible(old, tag, b);
+    const clearHQ = !availableDeploymentHQ(
+        tag,
+        j.deploymentHQ,
+        new Map(w.units.map((u) => [u.id, u])),
+    );
+    if (b.kind === 'naval' && (!safe || !navalJobEligible(w, n, j.province, b.brigades ?? [])))
+        return {
+            reason: 'Shipyard unavailable. Hull work cannot be relocated; wait for recovery or cancel.',
+            fallback: null,
+            clearHQ: false,
+        };
+    if (safe && !clearHQ) return { reason: null, fallback: null, clearHQ: false };
+    const next = safe
+        ? old
+        : w.provinces
+              .filter((p) => eligible(p, tag, b))
+              .sort(
+                  (a, b) =>
+                      (old
+                          ? Math.hypot(a.x - old.x, a.y - old.y) -
+                            Math.hypot(b.x - old.x, b.y - old.y)
+                          : 0) ||
+                      b.infrastructure - a.infrastructure ||
+                      a.id - b.id,
+              )[0];
+    return {
+        reason: !safe ? 'Training site unavailable.' : 'Designated headquarters unavailable.',
+        fallback: next?.id ?? null,
+        clearHQ,
+    };
+}
+
+/** Explicit player/AI acceptance of a freshly revalidated fallback. */
+export function relocateTraining(w: World, tag: string, id: number, province: number): boolean {
+    const preview = trainingRelocationPreview(w, tag, id);
+    if (!preview.reason || preview.fallback === null || preview.fallback !== province) return false;
+    const j = w.nations[tag].production.find((x) => x.id === id);
+    if (!j) return false;
+    j.province = province;
+    if (preview.clearHQ) delete j.deploymentHQ;
+    note(
+        w,
+        tag +
+            ': training fallback accepted at ' +
+            (w.provinces.find((p) => p.id === province)?.name ?? province),
+    );
+    return true;
+}
+
+/** Pure eligibility check; the command rechecks it immediately before transfer. */
+export function earlyDeploymentRestriction(w: World, tag: string, id: number): string | null {
+    const n = w.nations[tag],
+        j = n?.production.find((x) => x.id === id);
+    const b = j && BUILD_ITEMS.find((x) => x.id === j.item);
+    if (!n || !j || !b || b.kind !== 'land') return 'Only land formations can deploy early.';
+    if (
+        !Number.isFinite(j.days) ||
+        j.days <= 0 ||
+        !Number.isFinite(j.progress) ||
+        j.progress > j.days
+    )
+        return 'Invalid training progress.';
+    if (
+        !eligible(
+            w.provinces.find((p) => p.id === j.province),
+            tag,
+            b,
+        )
+    )
+        return 'Deployment site is unavailable.';
+    if (!availableDeploymentHQ(tag, j.deploymentHQ, new Map(w.units.map((u) => [u.id, u]))))
+        return 'Designated headquarters unavailable; accept a fallback first.';
+    if (j.reservedPersonnel !== buildPersonnel(b, j.reserve))
+        return 'Required personnel are not reserved.';
+    if (j.progress < j.days * 0.6) return 'At least 60% training is required.';
+    if (trainingEquipmentFraction(n, j, b.brigades ?? []) < 0.6)
+        return 'At least 60% of each required equipment family is needed.';
+    return null;
+}
+export function deployFormationEarly(w: World, tag: string, id: number): boolean {
+    if (earlyDeploymentRestriction(w, tag, id)) return false;
+    const n = w.nations[tag],
+        j = n.production.find((x) => x.id === id)!;
+    const b = BUILD_ITEMS.find((x) => x.id === j.item)!;
+    const p = w.provinces.find((x) => x.id === j.province)!;
+    complete(w, n, b, p, j);
+    n.production = n.production.filter((x) => x.id !== id);
+    return true;
 }
 export function dailyEconomy(w: World): void {
     if (Object.values(w.nations).every((n) => industry(n).lastDay === Math.floor(w.hour / 24)))
@@ -575,11 +708,114 @@ export function dailyEconomy(w: World): void {
         runEnergyAndFuel(n, power.get(n.tag)!, supplyDemand);
         runCivilianEconomy(n, supplyDemand, gov);
         dailyRecruitment(w, n, owned, units, (p) => occupation.get(p.id)!.manpower);
-        dailyEquipment(w, n, units);
         runIndustryProjects(w, n, provinces);
         dailyProductionLines(w, n, units);
-        n.production = [...n.production]
-            .sort((a, b) => (b.priority ?? 50) - (a.priority ?? 50) || a.id - b.id)
+        // Player orders remain at their chosen site until a fallback is accepted.
+        // AI uses the exact same preview and command, never an independent teleport.
+        if (n.tag !== w.player && n.ai) {
+            for (const j of n.production) {
+                const b = BUILD_ITEMS.find((x) => x.id === j.item);
+                if (!b?.kind || b.kind === 'naval') continue;
+                if (
+                    eligible(provinces.get(j.province), n.tag, b) &&
+                    availableDeploymentHQ(n.tag, j.deploymentHQ, byId)
+                )
+                    continue;
+                const proposal = trainingRelocationPreview(w, n.tag, j.id);
+                if (proposal.fallback !== null) relocateTraining(w, n.tag, j.id, proposal.fallback);
+            }
+        }
+        // Replacement and training equipment compete in one physical settlement.
+        // Reserve personnel before admitting a valid non-naval job to the pool.
+        const reach = replacementReach(w, n);
+        const trainees = n.production.flatMap((job) => {
+            const b = BUILD_ITEMS.find((x) => x.id === job.item);
+            if (
+                !b?.kind ||
+                b.kind === 'naval' ||
+                !eligible(provinces.get(job.province), n.tag, b) ||
+                !reach.has(job.province) ||
+                !Number.isFinite(job.cost) ||
+                job.cost <= 0 ||
+                !Number.isFinite(job.days) ||
+                job.days <= 0 ||
+                !reservePersonnel(n, job, buildPersonnel(b, job.reserve))
+            )
+                return [];
+            return [{ job, brigades: b.brigades ?? [] }];
+        });
+        dailyEquipment(w, n, units, trainees, reach);
+        const capacity = trainingCapacity(n);
+        let instructorWork = capacity;
+        const day = Math.floor(w.hour / 24);
+        const jobWeight = (j: ProductionJob) => (j.priority ?? 50) / 50;
+        const canTrain = (j: ProductionJob, b: BuildItem) =>
+            reach.has(j.province) &&
+            eligible(provinces.get(j.province), n.tag, b) &&
+            j.reservedPersonnel === buildPersonnel(b, j.reserve) &&
+            Number.isFinite(j.cost) &&
+            j.cost > 0 &&
+            Number.isFinite(j.days) &&
+            j.days > 0;
+        // Hull construction is independent of instructors but must finish before
+        // equipment-dependent training. All jobs see today's actual equipment.
+        const jobs = [...n.production].sort((a, b) => a.id - b.id);
+        const offset = jobs.length ? day % jobs.length : 0;
+        const ordered = [...jobs.slice(offset), ...jobs.slice(0, offset)];
+        const navalReady = new Set<number>();
+        for (const j of ordered) {
+            const b = BUILD_ITEMS.find((x) => x.id === j.item);
+            if (b?.kind === 'naval' && canTrain(j, b) && advanceNavalJob(w, n, j, b.brigades ?? []))
+                navalReady.add(j.id);
+        }
+        const training = new Set(
+            ordered
+                .filter((j) => {
+                    const b = BUILD_ITEMS.find((x) => x.id === j.item);
+                    return b?.kind && canTrain(j, b) && j.progress < trainingProgressLimit(n, j, b);
+                })
+                .map((j) => j.id),
+        );
+        let remainingTrainingWeight = ordered
+            .filter((j) => training.has(j.id))
+            .reduce((sum, j) => sum + jobWeight(j), 0);
+        const weight = (u: Unit) => 1 + reinforcementPriority(u, byId);
+        const candidates = units
+            .filter((u) => canReceiveReplacements(u, provinces.get(u.province), reach))
+            .map((u) => ({
+                u,
+                cap: Math.min(
+                    Math.max(0, targetPersonnel(n, u) - personnel(u)),
+                    Math.ceil((establishment(u.brigades) * 0.02 * u.supply) / 100),
+                ),
+            }))
+            .filter((r) => r.cap > 0)
+            .sort((a, b) => a.u.id - b.u.id);
+        const replacementWeight = candidates.reduce((sum, r) => sum + weight(r.u), 0);
+        const share = replacementWeight / Math.max(1, replacementWeight + remainingTrainingWeight);
+        const replacementDemand = Math.min(
+            Math.floor(n.resources.manpower),
+            candidates.reduce((sum, r) => sum + r.cap, 0),
+        );
+        const baseReplacements = Math.floor(Math.sqrt(Math.max(0, n.industry?.skilled ?? 0)));
+        const reservedPeople = Math.max(
+            0,
+            Math.min(
+                replacementDemand,
+                Math.floor(capacity * share * 100) + baseReplacements,
+                Math.floor((n.resources.supplies * share) / 0.005),
+                Math.floor((n.resources.money * share) / 0.002),
+            ),
+        );
+        // Preserve the replacement share of the same instructors and resources.
+        const reservedWork = Math.max(0, (reservedPeople - baseReplacements) / 100);
+        // Construction must not spend the funds reserved for personnel or
+        // advance before the promised training share.
+        const formationJobs = ordered.filter((j) => BUILD_ITEMS.find((b) => b.id === j.item)?.kind);
+        const constructionJobs = ordered.filter(
+            (j) => !BUILD_ITEMS.find((b) => b.id === j.item)?.kind,
+        );
+        n.production = [...formationJobs, ...constructionJobs]
             .filter((j) => {
                 const b = BUILD_ITEMS.find((x) => x.id === j.item),
                     p = provinces.get(j.province);
@@ -597,63 +833,127 @@ export function dailyEconomy(w: World): void {
                 const equipped =
                     !b.kind ||
                     (b.kind === 'naval'
-                        ? advanceNavalJob(w, n, j, b.brigades ?? [])
-                        : acquireJobEquipment(w, n, j, b.brigades ?? []));
+                        ? navalReady.has(j.id)
+                        : trainingEquipmentFraction(n, j, b.brigades ?? []) >= 1);
                 j.progress = clamp(positive(j.progress), 0, j.days);
-                if (j.progress < j.days) {
+                if (b.kind) {
+                    if (!canTrain(j, b)) return true;
+                    const remaining = Math.max(0, trainingProgressLimit(n, j, b) - j.progress);
+                    const facility = Math.max(0, Math.min(1, p.infrastructure / 100));
+                    const availableTrainingWork = Math.min(
+                        Math.max(0, instructorWork - reservedWork),
+                        Math.max(0, n.resources.supplies - reservedPeople * 0.005) / 0.25,
+                        Math.max(0, n.resources.money - reservedPeople * 0.002) / 0.12,
+                    );
+                    const quota =
+                        training.has(j.id) && remainingTrainingWeight > 0
+                            ? (availableTrainingWork * jobWeight(j)) / remainingTrainingWeight
+                            : 0;
+                    if (training.has(j.id))
+                        remainingTrainingWeight = Math.max(
+                            0,
+                            remainingTrainingWeight - jobWeight(j),
+                        );
+                    const specialized = j.progress >= j.days * 0.5 - 1e-8;
+                    const fueled =
+                        specialized &&
+                        (b.kind === 'air' ||
+                            b.kind === 'naval' ||
+                            (b.brigades ?? []).some((x) =>
+                                ['armor', 'motorized', 'mechanized'].includes(x),
+                            ));
+                    const stageLimit = specialized
+                        ? remaining
+                        : Math.max(0, Math.min(remaining, j.days * 0.5 - j.progress));
+                    const spent = allocateWork(
+                        n,
+                        null,
+                        Math.min(quota, j.cost * facility, stageLimit * j.cost),
+                        { supplies: 0.25, money: 0.12, ...(fueled ? { fuel: 0.08 } : {}) },
+                        'formation training',
+                    );
+                    instructorWork = Math.max(0, instructorWork - spent);
+                    j.progress = Math.min(j.days, j.progress + spent / j.cost);
+                } else if (j.progress < j.days) {
                     const spent = allocateWork(
                         n,
                         'civilian',
                         Math.min(
-                            j.cost *
-                                (b.building
-                                    ? industry(n).civilianPolicy.investment
-                                    : industry(n).civilianPolicy.training),
+                            j.cost,
                             (j.days - j.progress) * j.cost,
+                            Math.max(0, n.resources.money - reservedPeople * 0.002) / 0.5,
                         ),
-                        b.building
-                            ? { metal: 0.5, coal: 0.08, energy: 0.55, money: 0.5 }
-                            : { supplies: 0.25, money: 0.12, energy: 0.1 },
-                        b.building ? 'construction' : 'training',
+                        { metal: 0.5, coal: 0.08, energy: 0.55, money: 0.5 },
+                        'construction',
                     );
                     j.progress = Math.min(j.days, j.progress + spent / j.cost);
                 }
                 if (!equipped || j.progress + 1e-8 < j.days) return true;
+                if (b.kind && !availableDeploymentHQ(n.tag, j.deploymentHQ, byId)) return true;
                 complete(w, n, b, p, j);
                 return false;
-            });
-        const ratio = officerRatio(n, units);
-        let reinforce = (industry(n).effective.civilian * Math.max(0, n.reinforcementBudget)) / 100;
-        for (const u of [...units].sort(
-            (a, b) =>
-                reinforcementPriority(b, byId) - reinforcementPriority(a, byId) || a.id - b.id,
-        )) {
-            if (u.strength <= 0) continue;
-            const missing = Math.max(0, targetPersonnel(n, u) - personnel(u));
-            const amount = Math.min(
-                missing,
-                n.resources.manpower,
-                Math.floor(reinforce * 100),
-                Math.ceil(establishment(u.brigades) * 0.02),
+            })
+            .sort((a, b) => a.id - b.id);
+        let reinforce = Math.max(
+            0,
+            Math.min(
+                replacementDemand,
+                Math.floor(instructorWork * 100) + baseReplacements,
+                Math.floor(n.resources.supplies / 0.005 + 1e-8),
+                Math.floor(n.resources.money / 0.002 + 1e-8),
+            ),
+        );
+        const budget = reinforce;
+        // Satisfy capped small requests first, then divide the remaining integer
+        // budget by priority. Rotate rounding ties over the full candidate list.
+        let remainingWeight = replacementWeight;
+        const grant = (u: Unit, amount: number) => {
+            if (amount <= 0) return;
+            const work = allocateWork(
+                n,
+                null,
+                amount,
+                { supplies: 0.005, money: 0.002 },
+                'personnel reinforcement',
             );
-            if (amount > 0 && u.supply > 0) {
-                const work = allocateWork(
-                    n,
-                    null,
-                    amount,
-                    { supplies: 0.005, money: 0.002 },
-                    'personnel reinforcement',
-                );
-                const restored = reinforcePersonnel(
-                    n,
-                    u,
-                    (Math.floor(work) * 100) / establishment(u.brigades),
-                );
-                reinforce = Math.max(0, reinforce - (restored * establishment(u.brigades)) / 10000);
-            }
-            if (u.kind === 'land' || u.kind === 'hq')
-                u.organization = Math.min(u.organization, 30 + 70 * Math.min(1, ratio));
+            const before = personnel(u);
+            reinforcePersonnel(n, u, (Math.floor(work + 1e-8) * 100) / establishment(u.brigades));
+            reinforce -= personnel(u) - before;
+        };
+        const sorted = [...candidates].sort(
+            (a, b) => a.cap / weight(a.u) - b.cap / weight(b.u) || a.u.id - b.u.id,
+        );
+        const satisfied = new Set<number>();
+        for (const r of sorted) {
+            if (remainingWeight <= 0 || r.cap * remainingWeight > reinforce * weight(r.u)) break;
+            grant(r.u, r.cap);
+            remainingWeight -= weight(r.u);
+            satisfied.add(r.u.id);
         }
+        const pending = candidates.filter((r) => !satisfied.has(r.u.id));
+        let slot = remainingWeight > 0 ? day % remainingWeight : 0;
+        let rotate = 0;
+        while (rotate + 1 < pending.length && slot >= weight(pending[rotate].u)) {
+            slot -= weight(pending[rotate].u);
+            rotate++;
+        }
+        for (const r of [...pending.slice(rotate), ...pending.slice(0, rotate)]) {
+            const amount = Math.min(
+                r.cap,
+                reinforce,
+                Math.ceil((reinforce * weight(r.u)) / remainingWeight),
+            );
+            grant(r.u, amount);
+            remainingWeight -= weight(r.u);
+        }
+        const replacementInstructorWork = Math.max(
+            0,
+            (budget - reinforce - baseReplacements) / 100,
+        );
+        const ratio = officerRatio(n, units, capacity - instructorWork + replacementInstructorWork);
+        for (const u of units)
+            if (u.strength > 0 && (u.kind === 'land' || u.kind === 'hq'))
+                u.organization = Math.min(u.organization, 30 + 70 * Math.min(1, ratio));
         const l =
             positive(n.leadership) *
             (1 + 0.05 * level(n, 'education')) *
