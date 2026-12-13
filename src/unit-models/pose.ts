@@ -1,3 +1,4 @@
+import { cavalryBlenderPartPose } from './cavalry-blender-pose';
 import { Matrix4, Vector3, Quaternion } from 'three';
 import { figurePartPose } from './figure-animation';
 import { navalPartPose, navalOpacity } from './naval-animation';
@@ -251,6 +252,7 @@ export function partPose(
 ) {
     const state = enabled ? sample : loopSample(0, 'idle');
     const special =
+        cavalryBlenderPartPose(part, state, enabled) ??
         figurePartPose(part, phase, pose, enabled, id, state.combatWeight, state) ??
         navalPartPose(
             part,
@@ -311,6 +313,7 @@ export function combatCues(
     sample = loopSample(phase, 'combat'),
 ): CombatCue[] {
     const { id, bounds, combatAnchors } = asset.entry;
+    if (asset.entry.key.startsWith('cavalry-blender-')) return [];
     if (sample.combatWeight < 0.85 || id === 'carrier' || id === 'submarine') return [];
     const p = wrap(shotCycle(sample.combatPhase, id));
     const smokeT = (p - 0.05) / 0.42;

@@ -1,0 +1,67 @@
+{
+    "browser": "Chrome, SwiftShader, 1440x900 viewport",
+    "frames": 90,
+    "warmup": 15,
+    "results": [
+        {
+            "key": "cavalry-lod1",
+            "count": 16,
+            "calls": 1,
+            "triangles": 23680,
+            "bufferBytes": 51520,
+            "partMatrixBytes": 13312,
+            "medianCpuMs": 0.2999999988824129,
+            "p95CpuMs": 0.5
+        },
+        {
+            "key": "cavalry-blender-lod1",
+            "count": 16,
+            "calls": 1,
+            "triangles": 37760,
+            "bufferBytes": 161528,
+            "partMatrixBytes": 17408,
+            "medianCpuMs": 0.30000000074505806,
+            "p95CpuMs": 0.7000000011175871
+        },
+        {
+            "key": "cavalry-lod1",
+            "count": 8,
+            "calls": 1,
+            "triangles": 11840,
+            "bufferBytes": 51520,
+            "partMatrixBytes": 6656,
+            "medianCpuMs": 0.10000000149011612,
+            "p95CpuMs": 0.2999999988824129
+        },
+        {
+            "key": "cavalry-lod2",
+            "count": 16,
+            "calls": 1,
+            "triangles": 57408,
+            "bufferBytes": 124168,
+            "partMatrixBytes": 13312,
+            "medianCpuMs": 0.2000000011175871,
+            "p95CpuMs": 0.40000000037252903
+        },
+        {
+            "key": "cavalry-blender-lod2",
+            "count": 16,
+            "calls": 1,
+            "triangles": 60224,
+            "bufferBytes": 235680,
+            "partMatrixBytes": 17408,
+            "medianCpuMs": 0.30000000074505806,
+            "p95CpuMs": 0.5
+        },
+        {
+            "key": "cavalry-lod2",
+            "count": 8,
+            "calls": 1,
+            "triangles": 28704,
+            "bufferBytes": 124168,
+            "partMatrixBytes": 6656,
+            "medianCpuMs": 0.09999999962747097,
+            "p95CpuMs": 0.2999999988824129
+        }
+    ]
+}

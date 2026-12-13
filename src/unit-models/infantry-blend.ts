@@ -11,6 +11,16 @@ export function blendTargets(asset: ModelAsset, i: number): [number, number] {
         if (index < 0) throw Error('Missing prototype blend target ' + n);
         return index;
     };
+    if (name.startsWith('cavb_')) {
+        if (name === 'cavb_rider') return [find('cavb_body'), i];
+        if (name === 'cavb_arm' || name === 'cavb_reins') return [find('cavb_rider'), i];
+        const joint = /^(cavb_(?:front|rear)_[lr])_(upper|lower|foot)$/.exec(name);
+        if (!joint) return [i, i];
+        const prefix = joint[1];
+        if (joint[2] === 'upper') return [find(prefix + '_lower'), find('cavb_body')];
+        if (joint[2] === 'lower') return [find(prefix + '_upper'), find(prefix + '_foot')];
+        return [find(prefix + '_lower'), i];
+    }
     if (!name.endsWith('_blender')) return [i, i];
     if (/upper[LR]_blender$/.test(name))
         return [

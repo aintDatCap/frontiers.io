@@ -1,0 +1,90 @@
+{
+    "version": 1,
+    "entries": [
+        {
+            "key": "cavalry-blender-lod1",
+            "id": "cavalry",
+            "category": "land",
+            "lod": 1,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 2360,
+            "meshes": 17,
+            "materials": 1,
+            "bytes": 145056,
+            "bounds": {
+                "min": [-0.30300000309944153, 0, -0.7061231136322021],
+                "max": [0.30300000309944153, 1.5180000066757202, 0.8679031133651733],
+                "size": [0.6060000061988831, 1.5180000066757202, 1.5740262269973755]
+            },
+            "movingParts": [
+                "cavb_arm",
+                "cavb_body",
+                "cavb_front_l_foot",
+                "cavb_front_l_lower",
+                "cavb_front_l_upper",
+                "cavb_front_r_foot",
+                "cavb_front_r_lower",
+                "cavb_front_r_upper",
+                "cavb_rear_l_foot",
+                "cavb_rear_l_lower",
+                "cavb_rear_l_upper",
+                "cavb_rear_r_foot",
+                "cavb_rear_r_lower",
+                "cavb_rear_r_upper",
+                "cavb_reins",
+                "cavb_rider",
+                "cavb_tail"
+            ],
+            "combatAnchors": [],
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/cavalry-blender-lod1.glb"
+        },
+        {
+            "key": "cavalry-blender-lod2",
+            "id": "cavalry",
+            "category": "land",
+            "lod": 2,
+            "preset": "generic",
+            "palette": "generic",
+            "triangles": 3764,
+            "meshes": 17,
+            "materials": 1,
+            "bytes": 205112,
+            "bounds": {
+                "min": [-0.30300000309944153, 0, -0.7091667056083679],
+                "max": [0.30300000309944153, 1.5180000066757202, 0.8685464859008789],
+                "size": [0.6060000061988831, 1.5180000066757202, 1.5777131915092468]
+            },
+            "movingParts": [
+                "cavb_arm",
+                "cavb_body",
+                "cavb_front_l_foot",
+                "cavb_front_l_lower",
+                "cavb_front_l_upper",
+                "cavb_front_r_foot",
+                "cavb_front_r_lower",
+                "cavb_front_r_upper",
+                "cavb_rear_l_foot",
+                "cavb_rear_l_lower",
+                "cavb_rear_l_upper",
+                "cavb_rear_r_foot",
+                "cavb_rear_r_lower",
+                "cavb_rear_r_upper",
+                "cavb_reins",
+                "cavb_rider",
+                "cavb_tail"
+            ],
+            "combatAnchors": [],
+            "pivot": [0, 0, 0],
+            "seed": 1,
+            "version": 1,
+            "path": "/models/units/cavalry-blender-lod2.glb"
+        }
+    ],
+    "palettes": {
+        "generic": 16777215
+    }
+}

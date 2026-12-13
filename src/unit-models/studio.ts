@@ -58,7 +58,7 @@ scene.add(floor);
 async function studioManifest() {
     const original = await fetchManifest();
     const prototypes = await Promise.all(
-        ['infantry', 'light-tank'].map(async (name) => {
+        ['infantry', 'light-tank', 'cavalry'].map(async (name) => {
             try {
                 const response = await fetch(
                     (import.meta.env.BASE_URL ?? '/') +
@@ -337,7 +337,7 @@ function modelOptions() {
 function presetOptions() {
     const old = select('preset').value;
     const source = select('infantry-source');
-    source.disabled = !['infantry', 'light_armor'].includes(select('model').value);
+    source.disabled = !['infantry', 'light_armor', 'cavalry'].includes(select('model').value);
     if (source.disabled) source.value = 'procedural';
     select('preset').replaceChildren(
         ...(select('model').value === 'medium_armor' ? tankPresets : ['generic']).map(
@@ -352,7 +352,13 @@ async function refresh(reset = false) {
         id = select('model').value as Archetype,
         preset = select('preset').value as TankPreset;
     const prototype =
-        id === 'infantry' ? 'infantry' : id === 'light_armor' ? 'light-tank' : undefined;
+        id === 'infantry'
+            ? 'infantry'
+            : id === 'light_armor'
+              ? 'light-tank'
+              : id === 'cavalry'
+                ? 'cavalry'
+                : undefined;
     const source = prototype ? select('infantry-source').value : 'procedural';
     const ab = source === 'ab' && lod() !== 0;
     const paired = compare || ab;
@@ -549,7 +555,7 @@ async function captureReview(
             ['rear', fullViews ? new T.Vector3(0, 0, -5) : new T.Vector3(-3, 2.1, -4)],
             ...(fullViews ? [['threeQuarter', new T.Vector3(3, 2.15, 4)] as const] : []),
             ['side', new T.Vector3(4, 0, 0)],
-            ...(fullViews && asset.entry.id === 'light_armor'
+            ...(fullViews && ['light_armor', 'cavalry'].includes(asset.entry.id)
                 ? [['oppositeSide', new T.Vector3(-4, 0, 0)] as const]
                 : []),
             ['top', new T.Vector3(0, 5, 0.0001)],
@@ -590,7 +596,7 @@ async function captureAnimation(
     key: string,
     animation: Pose,
     phases: number[],
-    view: 'side' | 'front' | 'threeQuarter' | 'map' | 'oppositeSide',
+    view: 'side' | 'front' | 'threeQuarter' | 'map' | 'oppositeSide' | 'top',
     transition?: { from: Pose; to: Pose },
 ) {
     if (sheetBusy) throw Error('A capture is already in progress');
@@ -632,11 +638,13 @@ async function captureAnimation(
                 ? new T.Vector3(4, 0.6, 1.15)
                 : view === 'oppositeSide'
                   ? new T.Vector3(-4, 0.6, 1.15)
-                  : view === 'map'
-                    ? new T.Vector3(0, 5, 2.887)
-                    : view === 'front'
-                      ? new T.Vector3(0, 0.6, 5)
-                      : new T.Vector3(3, 2.15, 4);
+                  : view === 'top'
+                    ? new T.Vector3(0, 5, 0.0001)
+                    : view === 'map'
+                      ? new T.Vector3(0, 5, 2.887)
+                      : view === 'front'
+                        ? new T.Vector3(0, 0.6, 5)
+                        : new T.Vector3(3, 2.15, 4);
         camera.position.copy(center).add(offset);
         camera.lookAt(center);
         camera.zoom =
