@@ -17,7 +17,8 @@ QA = ROOT / "test-results/blender-infantry"
 async def main():
     QA.mkdir(parents=True, exist_ok=True)
     code = "\n".join(
-        (ART / p).read_text() for p in ("surface.py", "polish.py", "sculpt.py")
+        (ART / p).read_text()
+        for p in ("surface.py", "jacket.py", "face.py", "polish.py", "sculpt.py")
     )
     for stage, name in (
         ("blockout", "blockout"),

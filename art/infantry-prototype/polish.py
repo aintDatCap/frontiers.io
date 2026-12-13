@@ -122,31 +122,38 @@ def polish(parts, detail):
         )
 
     body = reset(PREFIX + "body")
-    # Coat hem extends around upper thighs; shoulder silhouette drawn to meet sleeve.
+    # Coat hem extends around upper thighs; cut open the actual sleeve sockets.
+    coat_n = 16
+    coat_rows = [
+        (0.487, 0, -0.005, 0.128, 0.088),
+        (0.505, 0, -0.005, 0.143, 0.102),
+        (0.541, 0, -0.002, 0.137, 0.102),
+        (0.573, 0, 0.003, 0.121, 0.092),
+        (0.610, 0, 0.005, 0.119, 0.086),
+        (0.653, 0, 0.011, 0.130, 0.096),
+        (0.702, 0, 0.020, 0.144, 0.101),
+        (0.741, 0, 0.025, 0.151, 0.093),
+        (0.766, 0, 0.025, 0.137, 0.081),
+        (0.785, 0, 0.025, 0.108, 0.068),
+        (0.809, 0, 0.027, 0.051, 0.049),
+        (0.826, 0, 0.029, 0.042, 0.040),
+    ]
+    if not detail:
+        coat_rows = coat_rows[:6] + [(0.721, 0, 0.023, 0.149, 0.098)] + coat_rows[9:]
     vertical(
         body,
-        [
-            (0.487, 0, -0.005, 0.128, 0.088),
-            (0.505, 0, -0.005, 0.143, 0.102),
-            (0.541, 0, -0.002, 0.137, 0.102),
-            (0.573, 0, 0.003, 0.121, 0.092),
-            (0.610, 0, 0.005, 0.119, 0.086),
-            (0.653, 0, 0.011, 0.130, 0.096),
-            (0.702, 0, 0.020, 0.144, 0.101),
-            (0.741, 0, 0.025, 0.151, 0.093),
-            (0.766, 0, 0.025, 0.137, 0.081),
-            (0.785, 0, 0.025, 0.108, 0.068),
-            (0.809, 0, 0.027, 0.051, 0.049),
-            (0.826, 0, 0.029, 0.042, 0.040),
-        ],
+        coat_rows,
         "cloth",
-        16,
+        coat_n,
         lambda j, t, a, b: (
             a * (1 + 0.022 * cos(4 * t + j)),
             b * (1 + 0.045 * cos(5 * t + j)),
             0.003 * sin(3 * t + j),
         ),
+        preserve_n=True,
     )
+    armholes = cut_armholes(body, coat_n, 5, 9 if detail else 7)
+    coat_faces = list(body.faces)
     # Short, narrower neck, with the collar integrated into the coat shell.
     vertical(
         body,
@@ -155,44 +162,7 @@ def polish(parts, detail):
         8,
     )
 
-    # Broad, painted features use the same head vertices, not separate eye,
-    # brow, nose, mouth or chin-strap objects. Keep the eye band below the brim.
-    def face(j, t, a, b):
-        forward = max(0, sin(t))
-        nose = [0, 0, 0.003, 0.020, 0.012, 0.003, 0, 0][j] * forward**7
-        # Slight brow and cheek planes with a broad, integrated nose.
-        return (a + 0.0015 * sin(t * 2 + j * 0.4), b + nose, 0.0015 * sin(t + j * 0.7))
-
-    def face_paint(j, t):
-        front = sin(t)
-        side = abs(cos(t))
-        if front > 0.62 and 0.25 < side < 0.82 and j == 4:
-            return "eye", 0.88
-        if front > 0.65 and 0.25 < side < 0.82 and j == 5:
-            return "skinShadow", 0.44
-        if front > 0.87 and side < 0.40 and j == 2:
-            return "skinShadow", 0.48
-        if front > 0.60 and 0.30 < side < 0.90 and j == 3:
-            return "skinShadow", 0.20
-        return "skin", 0
-
-    vertical(
-        body,
-        [
-            (0.828, 0.002, 0.042, 0.030, 0.035),
-            (0.843, 0.003, 0.043, 0.045, 0.045),
-            (0.870, 0.002, 0.037, 0.057, 0.055),
-            (0.897, 0, 0.034, 0.061, 0.056),
-            (0.917, -0.001, 0.030, 0.063, 0.056),
-            (0.933, -0.002, 0.027, 0.063, 0.056),
-            (0.956, -0.001, 0.022, 0.059, 0.054),
-            (0.989, 0, 0.020, 0.023, 0.024),
-        ],
-        "skin",
-        16 if detail else 8,
-        face,
-        paint=face_paint,
-    )
+    sculpt_face(body, detail)
 
     # Low shell, deliberately shaped skirt with rolled lip and shallow brow.
     def brim(j, t, a, b):
@@ -233,14 +203,16 @@ def polish(parts, detail):
     vertical(
         body,
         [
-            (0.550, 0, 0, 0.133, 0.101),
-            (0.554, 0, 0, 0.136, 0.105),
-            (0.574, 0, 0.003, 0.129, 0.100),
-            (0.578, 0, 0.003, 0.125, 0.097),
+            (0.550, 0, 0, 0.141, 0.109),
+            (0.554, 0, 0, 0.144, 0.111),
+            (0.574, 0, 0.003, 0.132, 0.102),
+            (0.578, 0, 0.003, 0.130, 0.100),
         ],
         "leather",
-        14,
+        coat_n,
+        preserve_n=True,
     )
+    pack_start = len(body.faces)
     # Compact rectangular canvas pack with rounded corners, layered flap and seam.
     vertical(
         body,
@@ -269,22 +241,9 @@ def polish(parts, detail):
         16 if detail else 10,
         boxy,
     )
+    harness_faces = coat_faces + body.faces[pack_start:]
+    body.harness_faces = harness_faces
     for s in (-1, 1):
-        # One continuous strap from pack over shoulder down front.
-        body.strip(
-            [
-                (s * 0.067, 0.718, -0.179),
-                (s * 0.067, 0.748, -0.124),
-                (s * 0.078, 0.770, -0.048),
-                (s * 0.088, 0.773, 0.030),
-                (s * 0.089, 0.738, 0.100),
-                (s * 0.085, 0.663, 0.104),
-                (s * 0.080, 0.580, 0.096),
-            ],
-            0.012,
-            0.006,
-            "web",
-        )
         vertical(
             body,
             [
@@ -331,6 +290,7 @@ def polish(parts, detail):
                 "web",
                 -0.006,
             )
+            raised_start = len(body.faces)
             body.patch(
                 [
                     (s * 0.024, 0.806, 0.078),
@@ -362,6 +322,7 @@ def polish(parts, detail):
                 "clothLight",
                 0.009,
             )
+            harness_faces.extend(body.faces[raised_start:])
     if detail:
         body.oval((0.003, 0.559, 0.106), (0.020, 0.010, 0.006), "steel", 8)
         body.oval((0.128, 0.552, -0.049), (0.035, 0.050, 0.029), "web", 10)
@@ -381,55 +342,7 @@ def polish(parts, detail):
         sh = Vector((s * 0.125, 0.75, 0.004))
         el = Vector(e)
         sleeve = reset(PREFIX + "upper" + suffix)
-        # One mesh from shoulder to wrist with a continuous elbow cross-section.
-        rings = [
-            (sh + Vector((-s * 0.047, -0.004, 0)), 0.029, 0.032),
-            (sh + Vector((-s * 0.022, -0.010, 0)), 0.044, 0.045),
-        ]
-        rings += [
-            (mix(sh, el, t), w, d)
-            for t, w, d in [
-                (0.15, 0.051, 0.052),
-                (0.38, 0.051, 0.050),
-                (0.70, 0.047, 0.045),
-                (0.88, 0.043, 0.043),
-                (1, 0.043, 0.043),
-            ]
-        ]
-        rings += [
-            (mix(el, h, t), w, d)
-            for t, w, d in [
-                (0.13, 0.043, 0.042),
-                (0.30, 0.041, 0.040),
-                (0.60, 0.036, 0.034),
-                (0.82, 0.030, 0.029),
-                (0.97, 0.026, 0.026),
-            ]
-        ]
-        sleeve.add(
-            rings,
-            "cloth",
-            12 if detail else 8,
-            lambda j, t, a, b: (
-                a * (1 + 0.04 * cos(3 * t + j)),
-                b * (1 + 0.045 * sin(3 * t + j)),
-                0,
-            ),
-            weights=[
-                (0, 1),
-                (0, 0.75),
-                (0, 0.22),
-                (0, 0),
-                (0, 0),
-                (0.22, 0),
-                (0.5, 0),
-                (0.78, 0),
-                (1, 0),
-                (1, 0),
-                (1, 0),
-                (1, 0),
-            ],
-        )
+        attach_sleeve(body, sleeve, armholes[s], sh, el, h)
         cuff = reset(PREFIX + "lower" + suffix)
         segment(
             cuff,
@@ -528,9 +441,7 @@ def polish(parts, detail):
         new = []
         for x, neg_z, y in surface.verts:
             if name == PREFIX + "body":
-                z = -neg_z
-                z -= 0.021 * max(0, min(1, (y - 0.55) / 0.20))
-                neg_z = -z
+                x, neg_z, y = torso_point((x, neg_z, y))
             if name.startswith("leg_"):
                 y = 0.09 + (y - 0.09) * 0.96 if y > 0.09 else y
             else:

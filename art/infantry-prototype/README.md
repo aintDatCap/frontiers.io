@@ -67,26 +67,38 @@ Reproduce current evidence with:
 INFANTRY_CAPTURE_DIR=test-results/infantry-refinement/recheck PLAYWRIGHT_CHANNEL=chrome INFANTRY_BENCHMARK=1 node scripts/capture-blender-infantry.mjs
 ```
 
+## Shoulder and face reconstruction (2026-12-13)
+
+User feedback after the preceding approval: shoulders still appeared detached from the torso and the face was only shading. Reconstructed both open armholes in Blender with matched, oppositely wound sleeve boundaries, shared normals and identical effective torso weights. The torso and sleeves retain separate nodes for the runtime transform layout, not overlapping closed shells. Lofted shoulder sections use transported frames and local relaxation; both LODs preserve the actual seam through export. Eyes, irises, eyebrows and lips now have shallow closed relief geometry embedded in the face, with an integrated nose. No chin strap was added. The backpack harness uses closed ribbons projected onto the actual garment and pack by Blender BVH queries. The prior proportions and animation solver remain unchanged.
+
+Review evidence: baseline `ae8f876`, independent reviewer `agent-b0f96e42`. Candidate 5 required shoulder and harness refinements. Candidate 7 closed topology and face but required harness clearance. Candidate 8 independently closed the shoulder visual gate, topology, face, no chin strap, LOD1 harness, evidence format and Studio-only isolation; requested LOD2 raised pocket clearance. Candidate 9 includes raised pocket/collar surfaces in the final harness projection and denser LOD2 sampling. Independent final verdict: PASS on candidate 9 for the Studio experiment only. R1–R7 closed by cumulative reviews and targeted regression; R8 accepted for the experiment, not production. The reviewer verified both current GLB hashes, reran all six focused tests, inspected the four previously failing LOD2 views and found all 129 LOD1 capture images byte-identical to candidate 8. Minor local faceting around pockets remains cosmetic. The six focused tests passed on candidate 9. Static captures for both LODs and all poses completed, and phase/transition files were generated; the final automated capture run was interrupted during benchmarking by a browser navigation. Evidence in `test-results/infantry-shoulder-face/candidate-8/` and `candidate-9/`. Earlier candidate evidence is kept locally, not committed.
+
+Reproduce with:
+
+```sh
+INFANTRY_CAPTURE_DIR=test-results/infantry-shoulder-face/recheck INFANTRY_CLOSEUP_PHASES=1 PLAYWRIGHT_CHANNEL=chrome INFANTRY_BENCHMARK=1 node scripts/capture-blender-infantry.mjs
+```
+
 ## Geometry and performance
 
-| LOD | Original asset (2 soldiers) | Previous prototype | Refined prototype | Target per soldier |       New GLB |
+| LOD | Original asset (2 soldiers) | Previous prototype | Current prototype | Target per soldier |       New GLB |
 | --- | --------------------------: | -----------------: | ----------------: | -----------------: | ------------: |
-| 1   |                       1,360 |              1,960 |             1,940 |                400 |  77,816 bytes |
-| 2   |                       4,608 |              4,512 |             4,302 |              1,500 | 151,620 bytes |
+| 1   |                       1,360 |              1,940 |             2,972 |                400 | 108,424 bytes |
+| 2   |                       4,608 |              4,302 |             5,496 |              1,500 | 184,320 bytes |
 
-12 parts and one material at each LOD. Compared with the immediately preceding prototype, triangle counts decreased by 1.0% and 4.65%, respectively. Both remain above original target per soldier; the experiment retains deformation loops and silhouette detail. The operative version is particularly over budget. At equal formation count, the tactical asset is cheaper than the original procedural pair, but at equal soldier count it remains substantially more expensive.
+12 parts and one material at each LOD. Compared with the immediately preceding prototype, triangle counts increased by 53.2% and 27.8%. Both exceed the original production budget; this is a Studio-only artistic and deformation experiment, not a production replacement.
 
-Actual AnimatedBatch path in an isolated Studio review scene, Chrome headless SwiftShader, 90 moving frames, 15 warmup, no terrain/simulation. One draw call for every case; CPU time includes pose/matrix upload submission and renderer call, not synchronized GPU time. See benchmark.json for full measurements.
+Actual AnimatedBatch path in an isolated Studio review scene, Chrome headless SwiftShader, 90 moving frames, 15 warmup, no terrain/simulation. One draw call for every case; CPU time includes pose/matrix upload submission and renderer call, not synchronized GPU time. The recorded benchmark.json describes candidate 8, not the last LOD2 strap adjustment; the candidate 9 run was interrupted by browser navigation.
 
 | LOD | Original 16 instances | Blender 16 instances | Original 8 instances (16 soldiers) | Median CPU ms old 16 / new 16 / old 8 |
-| --- | --------------------: | -------------------: | ---------------------------------: | ------------------------------------- |
-| 1   |      21,760 triangles |               31,040 |                             10,880 | 0.7 / 0.4 / 0.4                       |
-| 2   |      73,728 triangles |               68,832 |                             36,864 | 0.6 / 0.3 / 0.3                       |
+| --- | --------------------: | -------------------: | ---------------------------------: | ------------------------------------: |
+| 1   |      21,760 triangles |               47,552 |                             10,880 |                       0.8 / 0.4 / 0.4 |
+| 2   |      73,728 triangles |               82,816 |                             36,864 |                       0.7 / 0.3 / 0.4 |
 
 Extra weight attributes and additional texture fetches increase GPU work; CPU submission time does not establish GPU performance. Prototype remains Studio-only; production map manifest unchanged.
 
 ## Acceptance and limitations
 
-Both GLBs exported by Blender MCP workflow and loaded through existing pipeline. Joint target mappings, weight ranges and sums, metadata, grip alignment, finite transforms and transitions tested. Browser test checks actual blend shader compile errors and instanced path for one draw call. Continuous shells resolve obvious knee/elbow separation in reviewed poses, but linear blending can still crease at deep bends and shoulders remain overlapping geometry. Face and folds remain stylized. No live-map foot-slide or hardware GPU test, or human artistic signoff.
+Both GLBs exported by Blender MCP workflow and loaded through existing pipeline. Joint target mappings, weight ranges and sums, metadata, grip alignment, finite transforms and transitions tested. Browser test checks actual blend shader compile errors and instanced path for one draw call. Continuous shells resolve obvious knee/elbow separation in reviewed poses, and shoulder boundaries now match exactly in the exported meshes and sampled runtime poses. Linear blending can still crease at deep bends. Face and folds remain stylized. No live-map foot-slide or hardware GPU test, or human artistic signoff.
 
-Tests: 139 unit tests, four targeted browser tests and production build passed. Prototype gait tests additionally verify shortened link lengths, planted ankle height, coincident joints, grips and transitions. No other models or production art assets changed. Repository-wide formatting issues were previously observed and deliberately not touched.
+Tests: 141 unit tests and production build passed on candidate 8; all six focused tests passed on candidate 9. Four browser tests passed on candidate 7; candidate 8 rerun timed out waiting for screenshot download in the Studio test, during concurrent unrelated workspace edits. Prototype gait tests additionally verify shortened link lengths, planted ankle height, coincident joints, grips and transitions. New jacket tests check complete matched armhole boundaries, opposing winding, normals, effective weights and coincidence through sampled runtime poses. No other models or production art assets changed. Repository-wide formatting issues were previously observed and deliberately not touched.

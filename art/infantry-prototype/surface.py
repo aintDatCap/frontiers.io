@@ -53,9 +53,17 @@ class Surface:
         self.weights = []
 
     def add(
-        self, rings, color, n=10, sculpt=None, weights=None, fixed_axis=None, paint=None
+        self,
+        rings,
+        color,
+        n=10,
+        sculpt=None,
+        weights=None,
+        fixed_axis=None,
+        paint=None,
+        preserve_n=False,
     ):
-        if QUALITY == "lod1":
+        if QUALITY == "lod1" and not preserve_n:
             n = min(n, 12 if paint else 8 if color in ("helmet", "skin") else 6)
             if len(rings) > 3 and weights is None and sculpt is None:
                 if isinstance(color, list):
@@ -165,6 +173,22 @@ class Surface:
         bm = bmesh.new()
         bm.from_mesh(m)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        # Open sleeves have no enclosed volume: recalculation alone may pick
+        # the inward orientation. Compare radial normals on the forearm.
+        if hasattr(self, "outward_ring"):
+            start, n = self.outward_ring
+            bm.verts.ensure_lookup_table()
+            center = sum(
+                (bm.verts[i].co for i in range(start, start + 2 * n)), Vector()
+            ) / (2 * n)
+            bm.normal_update()
+            score = sum(
+                f.normal.dot(f.calc_center_median() - center)
+                for f in bm.faces
+                if all(start <= v.index < start + 2 * n for v in f.verts)
+            )
+            if score < 0:
+                bmesh.ops.reverse_faces(bm, faces=list(bm.faces))
         bm.to_mesh(m)
         bm.free()
         for p in m.polygons:
@@ -175,7 +199,9 @@ class Surface:
         return ob
 
 
-def vertical(surface, rows, color, n=10, sculpt=None, weights=None, paint=None):
+def vertical(
+    surface, rows, color, n=10, sculpt=None, weights=None, paint=None, preserve_n=False
+):
     surface.add(
         [((x, y, z), rx, rz) for y, x, z, rx, rz in rows],
         color,
@@ -184,6 +210,7 @@ def vertical(surface, rows, color, n=10, sculpt=None, weights=None, paint=None):
         weights=weights,
         fixed_axis=(0, 1, 0),
         paint=paint,
+        preserve_n=preserve_n,
     )
 
 

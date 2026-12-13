@@ -59,7 +59,7 @@ try {
                         Buffer.from(data, 'base64'),
                     );
                 const strips = [];
-                for (const view of ['side', 'threeQuarter', 'map']) {
+                for (const view of ['front', 'side', 'threeQuarter', 'map']) {
                     const frames = await page.evaluate(
                         ({ key, pose, view }) =>
                             window.captureMiniatureAnimation(
@@ -78,6 +78,20 @@ try {
                         );
                 }
                 await sheet(strips, source + '-' + lod + '-' + pose + '-sheet');
+                if (source === 'new' && process.env.INFANTRY_CLOSEUP_PHASES === '1') {
+                    for (const [i, phase] of phases.entries()) {
+                        const close = await page.evaluate(
+                            ({ key, pose, phase }) =>
+                                window.captureMiniatureReview(key, pose, phase, true),
+                            { key, pose, phase },
+                        );
+                        for (const view of ['front', 'side', 'threeQuarter'])
+                            await writeFile(
+                                root + '/close-' + lod + '-' + pose + '-' + view + '-' + i + '.png',
+                                Buffer.from(close[view], 'base64'),
+                            );
+                    }
+                }
             }
             if (source === 'new') {
                 const strips = [];

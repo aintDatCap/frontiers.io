@@ -10,18 +10,18 @@
             "triangles": 21760,
             "bufferBytes": 53280,
             "partMatrixBytes": 24576,
-            "medianCpuMs": 0.7000000011175871,
-            "p95CpuMs": 1
+            "medianCpuMs": 0.8000000007450581,
+            "p95CpuMs": 1.400000000372529
         },
         {
             "key": "infantry-blender-lod1",
             "count": 16,
             "calls": 1,
-            "triangles": 31040,
-            "bufferBytes": 81840,
+            "triangles": 47552,
+            "bufferBytes": 119752,
             "partMatrixBytes": 12288,
-            "medianCpuMs": 0.3999999985098839,
-            "p95CpuMs": 0.7000000011175871
+            "medianCpuMs": 0.40000000037252903,
+            "p95CpuMs": 1
         },
         {
             "key": "infantry-lod1",
@@ -30,8 +30,8 @@
             "triangles": 10880,
             "bufferBytes": 53280,
             "partMatrixBytes": 12288,
-            "medianCpuMs": 0.40000000037252903,
-            "p95CpuMs": 0.599999999627471
+            "medianCpuMs": 0.3999999985098839,
+            "p95CpuMs": 0.6000000014901161
         },
         {
             "key": "infantry-lod2",
@@ -40,18 +40,18 @@
             "triangles": 73728,
             "bufferBytes": 161728,
             "partMatrixBytes": 24576,
-            "medianCpuMs": 0.6000000014901161,
-            "p95CpuMs": 1
+            "medianCpuMs": 0.7000000011175871,
+            "p95CpuMs": 1.300000000745058
         },
         {
             "key": "infantry-blender-lod2",
             "count": 16,
             "calls": 1,
-            "triangles": 68832,
-            "bufferBytes": 175936,
+            "triangles": 82816,
+            "bufferBytes": 206036,
             "partMatrixBytes": 12288,
             "medianCpuMs": 0.30000000074505806,
-            "p95CpuMs": 0.6999999992549419
+            "p95CpuMs": 0.5
         },
         {
             "key": "infantry-lod2",
@@ -60,8 +60,8 @@
             "triangles": 36864,
             "bufferBytes": 161728,
             "partMatrixBytes": 12288,
-            "medianCpuMs": 0.30000000074505806,
-            "p95CpuMs": 0.7000000011175871
+            "medianCpuMs": 0.40000000037252903,
+            "p95CpuMs": 0.6999999992549419
         }
     ]
 }

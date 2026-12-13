@@ -40,10 +40,10 @@ for lod in (1, 2):
         obj.data.calc_loop_triangles()
         obj.name = obj["runtime_part"]
         if lod == 2:
-            # Decimation is reserved for detail-heavy islands, not joints or
-            # helmet/limb profiles in the hand-authored operative mesh.
+            # Never decimate either side of the jacket boundary independently.
+            # Only the rigid prop retains its existing reduction.
             kind = obj.name.split("_")[-2].removesuffix("L").removesuffix("R")
-            target = {"body": 1990, "prop": 360}.get(kind)
+            target = {"prop": 360}.get(kind)
             if target and target < len(obj.data.loop_triangles):
                 mod = obj.modifiers.new("Tactical reduction", "DECIMATE")
                 mod.ratio = target / len(obj.data.loop_triangles)

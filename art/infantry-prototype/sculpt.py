@@ -31,6 +31,10 @@ def create(stage):
         return parts[n]
 
     polish(parts, detail)
-    for n, p in parts.items():
-        p.mesh(n + "_blender", coll, mat)
+    relax_jacket(parts)
+    body = parts[PREFIX + "body"]
+    for side in (-1, 1):
+        fit_harness(body, body.harness_faces, side, detail)
+    objects = {n: p.mesh(n + "_blender", coll, mat) for n, p in parts.items()}
+    smooth_jacket_seams(parts, objects)
     return scene, coll
