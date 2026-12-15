@@ -10,6 +10,7 @@ Independent browser grand strategy inspired by HOI3, set in 1936–1948. TypeScr
 
 - TypeScript: `typescript-best-practices`, `typescript-advanced-types`.
 - Pixi: `pixijs` (read applicable references), `pixijs-3d`, `pixijs-sound` when applicable.
+- The project uses vanilla Three.js, not React Three Fiber. Ignore React-specific cross-links in vendored skills unless the stack changes; do not install unrelated skills to satisfy them.
 - 3D/terrain: `threejs-fundamentals`, `threejs-geometry`, `threejs-interaction`, `threejs-materials`, `threejs-lighting`, `threejs-performance`, `threejs-textures`, `3d-modeling` and other Three.js skills as needed.
 - UI/UX and game design: `game-ui-ux`, `ui-ux-pro-max`, `game-design-theory`.
 
@@ -25,7 +26,7 @@ Generated visual QA evidence (screenshots, GIFs, videos, contact sheets) belongs
 
 ## Mandatory development workflow and completion gates
 
-Read and follow [DEVELOPMENT_WORKFLOW.md](docs/DEVELOPMENT_WORKFLOW.md) for every task. Reserve independent reviewer capacity before implementation and spawn read-only reviewer subagents before completion: Visual Reviewer for visual work (independent real screenshots and direct inspection), Code Reviewer for code (mandatory deep-refactoring skill in read-only review mode plus applicable skills), separate reviewers for hybrid work, and documentation reviewer for docs-only changes. No trivial implementation exemption. Iterate fixes and independent reassessment until all required reviewers PASS on the final integrated candidate. Failed or unavailable gates must be reported, not bypassed.
+Read and follow [DEVELOPMENT_WORKFLOW.md](docs/DEVELOPMENT_WORKFLOW.md) for every task. Use the shared ChatGPT `independent-review` skill for the review cycle and `deep-refactoring` for read-only code review; the workflow documents authorized source access and the repository-specific gates. Reserve independent reviewer capacity before implementation and spawn read-only reviewer subagents before completion: Visual Reviewer for visual work (independent real screenshots and direct inspection), Code Reviewer for code (mandatory deep-refactoring skill in read-only review mode plus applicable skills), separate reviewers for hybrid work, and documentation reviewer for docs-only changes. No trivial implementation exemption. Iterate fixes and independent reassessment until all required reviewers PASS on the final integrated candidate. Failed or unavailable gates must be reported, not bypassed.
 
 Every completed repository-changing task must end with a verified local Git commit of only owned changes after review and verification; report its hash. Preserve concurrent work and the existing index; never push without explicit authorization. Parent owns delivery and integration even when delegating implementation.
 
