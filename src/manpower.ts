@@ -199,13 +199,28 @@ export function initializeManpower(w: World, importedTags: ReadonlySet<string> =
         for (const u of w.units) if (u.parent !== null && omitted.has(u.parent)) u.parent = null;
     }
 }
-export function reservePersonnel(n: Nation, job: ProductionJob, amount: number): boolean {
-    if (!Number.isSafeInteger(amount) || amount < 0) return false;
-    if (job.reservedPersonnel !== undefined) return job.reservedPersonnel === amount;
-    if (n.resources.manpower < amount) return false;
-    n.resources.manpower -= amount;
-    job.reservedPersonnel = amount;
+const validReservationAmount = (amount: number) => Number.isSafeInteger(amount) && amount >= 0;
+
+/** Reserve a homogeneous batch of distinct fresh orders before publishing any of them. */
+export function reserveNewPersonnel(
+    n: Nation,
+    jobs: readonly ProductionJob[],
+    amount: number,
+): boolean {
+    if (!validReservationAmount(amount)) return false;
+    let available = n.resources.manpower;
+    for (const job of jobs) {
+        if (job.reservedPersonnel !== undefined || available < amount) return false;
+        available -= amount;
+    }
+    n.resources.manpower = available;
+    for (const job of jobs) job.reservedPersonnel = amount;
     return true;
+}
+export function reservePersonnel(n: Nation, job: ProductionJob, amount: number): boolean {
+    if (!validReservationAmount(amount)) return false;
+    if (job.reservedPersonnel !== undefined) return job.reservedPersonnel === amount;
+    return reserveNewPersonnel(n, [job], amount);
 }
 export function cancelProduction(n: Nation, id: number): boolean {
     const job = n.production.find((j) => j.id === id);

@@ -8,12 +8,13 @@ import { dailyEconomy } from './economy';
 import { queueLine } from './equipment';
 import { queueResearchGoal } from './research-system';
 import {
-    productionLines,
+    productionPanel,
+    economicAlerts,
     researchPanel,
     handleIndustryAction,
     handleResearchAction,
 } from './industry-ui';
-import { enhanceIndustryPanel } from './industry-workflows';
+import { bindIndustryPanel } from './industry-workflows';
 import { formatCompact } from './ui-format';
 import { primaryNav, secondaryNav, viewTitle } from './ui-shell';
 
@@ -122,7 +123,7 @@ if (!pending) {
 let selectedTech = 'armor:3';
 let comparedModel = '';
 function production() {
-    return productionLines(country, sample);
+    return productionPanel(country, sample);
 }
 function research() {
     return researchPanel(sample, country, 'technology', selectedTech, comparedModel);
@@ -170,13 +171,13 @@ function preview() {
             <nav class="nav" aria-label="Main command areas">${primaryNav(view)}</nav>
             <main class="workspace management-open"><section class="right sidebar" aria-label="Management">
                 <div class="panel-header management-header"><div class="management-title"><div><div class="eyebrow">SYNTHETIC FIXTURE / ${fixture.label}</div><h2>${view === 'overview' ? 'HUD & command briefing' : viewTitle(view)}</h2></div></div><nav class="screen-nav" aria-label="Area navigation">${secondaryNav(view)}</nav></div>
-                <div class="panel-body">${view === 'production' ? production() : view === 'technology' ? research() : view === 'army' ? army() : hud()}</div>
+                <div class="panel-body">${view === 'production' ? production() : view === 'technology' ? research() : view === 'army' ? army() : economicAlerts(country) + hud()}</div>
             </section></main>
             <footer class="statusbar"><div id="status" role="status">Synthetic preview · no campaign or save data · ${fixture.label}</div></footer>
         </div>
         `;
     const body = root!.querySelector<HTMLElement>('.panel-body');
-    if (body) enhanceIndustryPanel(body, view, sample);
+    if (body) bindIndustryPanel(body, view, sample);
     const targets = new Map(views.map((v) => [v, v]));
     root!.querySelectorAll<HTMLButtonElement>('[data-action="tab"]').forEach((control) => {
         if (!targets.has(control.dataset.value ?? '')) {

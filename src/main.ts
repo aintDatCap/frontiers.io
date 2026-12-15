@@ -40,7 +40,7 @@ import { installInterfaceTooltips } from './ui-tooltip';
 import {
     resourceLedger,
     industryPanel,
-    productionLines,
+    productionPanel,
     equipmentLedger,
     provinceIndustry,
     handleIndustryAction,
@@ -50,7 +50,7 @@ import {
     setResearchPartner,
 } from './industry-ui';
 import {
-    enhanceIndustryPanel,
+    bindIndustryPanel,
     resetIndustryWorkflows,
     syncIndustryAllocationInputs,
 } from './industry-workflows';
@@ -1314,15 +1314,14 @@ function renderRight() {
                 button('Cancel', 'cancelCountry', '', 'wide');
             break;
         case 'production':
-            html =
-                '<div class="row-actions">' +
-                button('Recruit formations', 'tab', 'recruitment') +
-                button('Convert establishments', 'tab', 'industry') +
-                '</div>' +
-                productionLines(a, w) +
-                '<details id="production-stockpile"><summary>Stockpile and maintenance</summary>' +
-                equipmentLedger(w, a) +
-                '</details>';
+            html = productionPanel(a, w, {
+                navigation:
+                    '<div class="row-actions">' +
+                    button('Recruit formations', 'tab', 'recruitment') +
+                    button('Convert establishments', 'tab', 'industry') +
+                    '</div>',
+                stockpile: true,
+            });
             break;
         case 'recruitment':
             if (recruitDraft.province === null)
@@ -1620,7 +1619,7 @@ function renderRight() {
         if (openMaterials.includes(detail.dataset.material)) detail.open = true;
     }
     const body = byId('right').querySelector<HTMLElement>('.panel-body');
-    if (body) enhanceIndustryPanel(body, panel, w);
+    if (body) bindIndustryPanel(body, panel, w);
     const remembered = disclosureByView.get(panel);
     if (remembered)
         [...byId('right').querySelectorAll<HTMLDetailsElement>('details')].forEach((e, i) => {

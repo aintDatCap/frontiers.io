@@ -375,3 +375,57 @@ test('isolated real formation and training job cannot draw national stock until 
     assert.ok((j.equipment?.rifle_1936 ?? 0) > 0);
     assert.equal((u.equipment.rifle_1936 ?? 0) + (j.equipment?.rifle_1936 ?? 0), 1000);
 });
+
+test('large recruitment batch retains sequential IDs, job shape, HQ and queue identity', () => {
+    const w = fixture(),
+        n = w.nations.GER;
+    n.resources.manpower = 1_000_000;
+    assert.ok(queueProduction(w, n.tag, 'infantry', 0));
+    n.production[0].id = 42;
+    const queue = n.production;
+    const hq = w.units.find((u) => u.tag === n.tag && u.kind === 'hq')!;
+    assert.ok(queueFormationBatch(w, n.tag, 'infantry', 0, false, 100, 75, hq.id));
+    assert.equal(n.production, queue);
+    assert.deepEqual(
+        queue.map((j) => j.id),
+        Array.from({ length: 101 }, (_, i) => 42 + i),
+    );
+    assert.equal(n.resources.manpower, 91_000);
+    const first = queue[1];
+    assert.deepEqual(first, {
+        id: 43,
+        priority: 75,
+        item: 'infantry',
+        province: 0,
+        progress: 0,
+        cost: 5,
+        days: 60,
+        reservedPersonnel: 9000,
+        deploymentHQ: hq.id,
+    });
+    assert.ok(
+        queue.slice(1).every((j) => j.reservedPersonnel === 9000 && j.deploymentHQ === hq.id),
+    );
+    assert.deepEqual(load(save(w)), w);
+    assert.ok(cancelProduction(n, 142));
+    assert.ok(queueProduction(w, n.tag, 'infantry', 0));
+    assert.equal(n.production.at(-1)?.id, 142);
+    assert.equal(n.resources.manpower, 91_000);
+});
+
+test('batch queue cap does not alter single production and a rejected batch publishes nothing', () => {
+    const w = fixture(),
+        n = w.nations.GER;
+    n.resources.manpower = 1_000_000;
+    assert.ok(queueProduction(w, n.tag, 'infantry', 0));
+    const job = n.production[0];
+    n.production = Array.from({ length: 10000 }, (_, i) => ({ ...job, id: i + 1 }));
+    const queue = n.production,
+        before = save(w);
+    assert.equal(queueFormationBatch(w, n.tag, 'infantry', 0, false, 1), false);
+    assert.equal(n.production, queue);
+    assert.equal(save(w), before);
+    assert.ok(queueProduction(w, n.tag, 'infantry', 0));
+    assert.equal(queue.length, 10001);
+    assert.equal(queue.at(-1)?.id, 10001);
+});

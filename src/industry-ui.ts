@@ -1,4 +1,5 @@
 import { industrialProjectWork } from './industrial-projects';
+import { industryWorkflowView, productionLineComparator } from './industry-workflows';
 import {
     availableEstablishments,
     lineEstablishments,
@@ -36,6 +37,7 @@ import {
     RESERVE_POLICIES,
     INDUSTRIAL_MANAGEMENT,
     type IndustryProject,
+    type ProductionLine,
     type Input,
 } from './industry-types';
 import type { Nation, Province, World } from './types';
@@ -43,6 +45,7 @@ import {
     queueIndustryProject,
     cancelIndustryProject,
     resourceOutlook,
+    reserveDays,
     RESERVE_DAYS,
 } from './industrial-core';
 import {
@@ -150,8 +153,10 @@ const stat = (label: string, value: string, warning = false) =>
     '</small><b>' +
     settledText(value) +
     '</b></span>';
-const disclosure = (label: string, content: string, cls = '') =>
-    '<details class="industry-disclosure ' +
+const disclosure = (label: string, content: string, cls = '', open = false) =>
+    '<details' +
+    (open ? ' open' : '') +
+    ' class="industry-disclosure ' +
     cls +
     '"><summary>' +
     esc(label) +
@@ -162,6 +167,59 @@ const signed = (amount: number) => (amount > 0 ? '+' : '') + num(amount);
 
 const unavailable =
     '<p class="muted">Industrial accounts are not initialized for this campaign.</p>';
+
+const beforeSettlement = 'Not available before first settlement';
+const displayInput = (key: Input) =>
+    key === 'metal' ? 'Ferrous metals' : key === 'rares' ? 'Strategic alloys' : key;
+type IndustrialDemand = ReturnType<typeof industrialDemand>;
+
+export function economicAlerts(nation: Nation): string {
+    const s = nation.industry;
+    if (!s) return '';
+    const items: [string, string][] = [];
+    if (s.lastDay >= 0) {
+        for (const key of inputs) {
+            const f = s.flows[key];
+            const missing = Math.max(0, f.demand - f.used);
+            const days = reserveDays(nation, key);
+            if (f.demand > 0 && missing / f.demand >= 0.1)
+                items.push([
+                    displayInput(key) + ': ' + num(missing) + ' units/day unmet',
+                    'resources',
+                ]);
+            else if (days !== null && days <= 7 && f.used > 0)
+                items.push([
+                    displayInput(key) + ': ' + num(days) + ' days of stock left',
+                    'resources',
+                ]);
+        }
+        if (s.civilianDemand > 0 && s.civilianFulfilled < s.civilianDemand * 0.9)
+            items.push(['Civilian essentials below 90% of demand', 'industry']);
+        const blocked = s.lines.filter((l) => !l.paused && lineConstraint(l.bottleneck)).length;
+        if (blocked) items.push([blocked + ' constrained production lines', 'production']);
+    }
+    const alerts = (entries: [string, string][]) =>
+        entries.map(([label, tab]) => btn(label + ' →', 'tab', tab)).join('');
+    return (
+        '<section class="industry-card economy-alerts" aria-label="Economic alerts"><h3>Economic alerts</h3>' +
+        (s.lastDay < 0
+            ? '<p class="muted">Awaiting first daily settlement; resource and output risks are not yet measured.</p>'
+            : !items.length
+              ? '<p class="muted">No severe economic alerts at last settlement.</p>'
+              : '') +
+        alerts(items.slice(0, 2)) +
+        (items.length > 2
+            ? '<details' +
+              (industryWorkflowView().alertsOpen ? ' open' : '') +
+              '><summary>' +
+              (items.length - 2) +
+              ' more alerts</summary>' +
+              alerts(items.slice(2)) +
+              '</details>'
+            : '') +
+        '</section>'
+    );
+}
 
 const tradeProposals = new WeakMap<World, TradeProposal[]>();
 export function resourceLedger(w: World, nation: Nation): string {
@@ -236,6 +294,7 @@ export function resourceLedger(w: World, nation: Nation): string {
               '</div>'
             : '');
     return (
+        economicAlerts(nation) +
         section('Material and energy ledger') +
         '<div class="strategic-overview resource-risk-overview">' +
         stat('Current shortages', settled ? String(risks.length) : unsettled, risks.length > 0) +
@@ -362,6 +421,10 @@ export function industryPanel(w: World, nation: Nation, province: Province | und
             : undefined;
     const settled = state.lastDay >= 0;
     return (
+        '<div class="industry-card"><h3>Civilian commitments</h3>' +
+        row('Establishments committed to essentials', String(state.civilianCommitted)) +
+        row('Remaining general civilian work', num(state.freeWork.civilian)) +
+        '<p class="muted">Essentials are reserved first; military supplies and investment compete for remaining work.</p></div>' +
         section('Industrial capacity · work/day') +
         settlementNotice(settled) +
         '<p class="muted">Meters use the larger of installed and effective capacity. Effective capacity above installed reflects productivity bonuses. Used and idle reflect the last settlement.</p>' +
@@ -445,10 +508,21 @@ export function industryPanel(w: World, nation: Nation, province: Province | und
             .join('') +
         section('Construction and investment') +
         state.projects
-            .map(
-                (p) =>
-                    `<div class="industry-card"><b class="illustrated-heading">${industryIcon(p.kind)} ${esc(p.kind)} · ${esc(w.provinces.find((v) => v.id === p.province)?.name ?? p.province)}</b>${row('Progress', num(p.progress) + ' / ' + num(p.work) + ' work')}${row('Amount', num(p.amount))}${btn('Locate site', 'locateProvince', p.province)}${btn('Cancel project', 'industryCancelProject', p.id)}</div>`,
-            )
+            .map((p) => {
+                const province = w.provinces.find((v) => v.id === p.province);
+                const controlled =
+                    province?.owner === nation.tag && province.controller === nation.tag;
+                // The construction recipe charges 0.55 metal per unit of executed work.
+                const work = (state.flows.metal.byUse['industrial project ' + p.id] ?? 0) / 0.55;
+                const eta = !controlled
+                    ? 'Site not controlled'
+                    : !settled
+                      ? beforeSettlement
+                      : work > 0
+                        ? num(Math.max(0, p.work - p.progress) / work) + ' days at last rate'
+                        : 'No work recorded last day';
+                return `<div class="industry-card" data-project-id="${p.id}"><b class="illustrated-heading">${industryIcon(p.kind)} ${esc(p.kind)} · ${esc(province?.name ?? p.province)}</b>${row('Progress', num(p.progress) + ' / ' + num(p.work) + ' work')}${row('Amount', num(p.amount))}${btn('Locate site', 'locateProvince', p.province)}${btn('Cancel project', 'industryCancelProject', p.id)}${row('Last completed work', settled ? num(work) + ' work/day' : beforeSettlement)}${row('Completion forecast', eta)}</div>`;
+            })
             .join('') +
         (!state.projects.length ? '<p class="muted">No industrial projects.</p>' : '') +
         (site
@@ -457,9 +531,110 @@ export function industryPanel(w: World, nation: Nation, province: Province | und
     );
 }
 
-export function productionLines(nation: Nation, world?: World): string {
+function productionForecast(
+    nation: Nation,
+    line: ProductionLine,
+    demand: IndustrialDemand,
+    open: boolean,
+): string {
+    const state = nation.industry!;
+    const m = state.models[line.model];
+    const settled = state.lastDay >= 0;
+    const needed = Math.max(0, (demand.targets[m.family] ?? 0) - (demand.stock[m.family] ?? 0));
+    const active =
+        !line.paused &&
+        lineEstablishments(line) > 0 &&
+        line.retool <= 0 &&
+        Object.entries(m.requires ?? {}).every(([id, level]) => (nation.tech[id] ?? 0) >= level) &&
+        (m.sector !== 'shipbuilding' || Object.values(state.docks).some((d) => d.effective > 0));
+    const requested = active ? (state.lineWork[line.id]?.effective ?? 0) : 0;
+    const actualWork = state.lineWork[line.id]?.used ?? 0;
+    const forecast = !settled ? null : active ? (actualWork * line.efficiency) / m.work : 0;
+    const forecastUnavailable = settled ? 'No individual work rate available' : beforeSettlement;
+    return (
+        '<details class="industry-forecast"' +
+        (open ? ' open' : '') +
+        '><summary>Demand, actual rate and forecast</summary>' +
+        row('Last settled output', settled ? num(line.output) + ' items/day' : beforeSettlement) +
+        row(
+            'Forecast output at last rate',
+            forecast === null ? forecastUnavailable : num(forecast) + ' items/day',
+        ) +
+        row(
+            'Next day estimated completions',
+            forecast === null
+                ? forecastUnavailable
+                : num(active ? Math.floor(forecast + line.carry + 1e-9) : 0) + ' items',
+        ) +
+        row('Last executed work', settled ? num(actualWork) + ' work/day' : beforeSettlement) +
+        row(
+            'National family shortage',
+            Number.isFinite(needed) ? num(needed) + ' items' : 'Continuous',
+        ) +
+        row(
+            'Shortage coverage estimate',
+            needed === 0
+                ? 'No current shortage'
+                : forecast === null
+                  ? forecastUnavailable
+                  : Number.isFinite(needed) && forecast > 0
+                    ? num(needed / forecast) + ' days (no new demand)'
+                    : 'No finite estimate',
+        ) +
+        row(
+            'Formation and recruitment shortage after stock',
+            num(
+                Math.max(
+                    0,
+                    (demand.replacements[m.family] ?? 0) +
+                        (demand.training[m.family] ?? 0) -
+                        (demand.stock[m.family] ?? 0),
+                ),
+            ) +
+                ' ' +
+                m.family +
+                ' items',
+        ) +
+        row('Requested capacity', num(requested) + ' work/day') +
+        inputs
+            .map((key) => {
+                const rate = m.recipe[key] ?? 0;
+                return rate <= 0
+                    ? ''
+                    : row(displayInput(key) + ' requested', num(requested * rate) + ' units/day') +
+                          row(
+                              displayInput(key) + ' used (all lines of model)',
+                              settled
+                                  ? num(state.flows[key].byUse['Equipment ' + m.id] ?? 0) +
+                                        ' units/day'
+                                  : beforeSettlement,
+                          );
+            })
+            .join('') +
+        '<p class="muted">Executed work is recorded per line. Model-use rows aggregate all lines of that model and are not additive. Carry and shortages can change the next settlement.</p></details>'
+    );
+}
+
+export function productionPanel(
+    nation: Nation,
+    world: World,
+    composition: { navigation?: string; stockpile?: boolean } = {},
+): string {
     const state = nation.industry;
-    if (!state) return unavailable;
+    const navigation = composition.navigation ?? '';
+    const stockpile = (demand?: IndustrialDemand) =>
+        composition.stockpile
+            ? '<details id="production-stockpile"><summary>Stockpile and maintenance</summary>' +
+              equipmentLedger(world, nation, demand) +
+              '</details>'
+            : '';
+    if (!state) return navigation + unavailable + stockpile();
+    const demand = industrialDemand(
+        nation,
+        world.units.filter((u) => u.tag === nation.tag),
+        false,
+    );
+    const view = industryWorkflowView();
     const models = Object.values(state.models)
         .filter(
             (m) =>
@@ -475,186 +650,271 @@ export function productionLines(nation: Nation, world?: World): string {
             .map((m) => opt(m.id, m.name + ' · ' + m.sector, m.id === selected))
             .join('');
     const free = (sector: (typeof SECTORS)[number]) =>
-        world ? availableEstablishments(world, nation, sector) : 0;
+        availableEstablishments(world, nation, sector);
     const settled = state.lastDay >= 0;
+    const groups = SECTORS.map((sector) => ({
+        sector,
+        lines: state.lines.filter((l) => state.models[l.model]?.sector === sector),
+        installed: controlledEstablishments(world, nation.tag, sector),
+    }))
+        .filter(({ lines, installed }) => lines.length || installed)
+        .sort((a, b) => Number(!!b.lines.length) - Number(!!a.lines.length));
+    const total = groups.reduce((sum, group) => sum + group.lines.length, 0);
+    const shown = groups.reduce(
+        (sum, group) =>
+            sum +
+            (!view.sectorFilter || group.sector === view.sectorFilter ? group.lines.length : 0),
+        0,
+    );
+    const order = productionLineComparator(state, view.sort, settled);
+    const createFree = models[0] ? free(models[0].sector) : 0;
     const settings =
         '<div class="industry-card production-create">' +
         field('Equipment model', '<select id="industry-line-model">' + options() + '</select>') +
-        field('Establishments', quantity('industry-line-capacity', 1, 1, 1)) +
-        btn('Queue production line', 'industryQueueLine', '', !models.length) +
-        '</div>';
+        field('Establishments', quantity('industry-line-capacity', 1, 1, 1, createFree)) +
+        btn('Queue production line', 'industryQueueLine', '', createFree < 1) +
+        '<p class="muted production-create-availability">' +
+        createFree +
+        ' uncommitted establishments in this specialization</p></div>';
     return (
+        (total
+            ? '<button type="button" class="production-jump">Jump to production lines</button>'
+            : '') +
+        navigation +
         section('Equipment production lines') +
         '<p class="muted">Each assigned establishment is exclusive. Paused lines retain their assignments; unlock a line to delegate it.</p>' +
-        SECTORS.map((sector) => {
-            const lines = state.lines.filter((l) => state.models[l.model]?.sector === sector);
-            const installed = world
-                ? controlledEstablishments(world, nation.tag, sector)
-                : state.installed[sector];
-            if (!lines.length && !installed) return '';
-            return (
-                '<section class="strategic-sector-group" data-sector="' +
-                sector +
-                '"><header class="strategic-group-header"><h3>' +
-                industryIcon(sector) +
-                ' ' +
-                humanize(sector) +
-                '</h3>' +
-                stat('Installed', String(installed)) +
-                stat('Uncommitted', String(free(sector))) +
-                stat(
-                    'Assigned to lines',
-                    String(lines.reduce((sum, l) => sum + lineEstablishments(l), 0)),
-                ) +
-                stat('Effective work/day', settled ? num(state.effective[sector]) : unsettled) +
-                '</header>' +
-                lines
-                    .map((l) => {
-                        const m = state.models[l.model],
-                            count = lineEstablishments(l),
-                            available = free(sector),
-                            work = state.lineWork[l.id];
-                        const status =
-                            l.retool > 0
-                                ? l.paused
-                                    ? 'Paused · Retooling pending'
-                                    : 'Retooling'
-                                : l.paused
-                                  ? 'Paused'
-                                  : !count
-                                    ? 'No establishments assigned'
-                                    : settled
-                                      ? l.bottleneck || 'Operating'
-                                      : 'Awaiting first input settlement';
-                        const sources = lines.filter(
-                            (x) => x.id !== l.id && lineEstablishments(x) > 0,
-                        );
-                        const transfer = sources.length
-                            ? field(
-                                  'Transfer from line',
-                                  '<select id="transfer-source-' +
-                                      l.id +
-                                      '">' +
-                                      sources
-                                          .map((x) =>
-                                              opt(
-                                                  String(x.id),
-                                                  state.models[x.model].name +
-                                                      ' (' +
-                                                      lineEstablishments(x) +
-                                                      ' assigned)',
-                                              ),
-                                          )
-                                          .join('') +
-                                      '</select>',
-                              ) +
-                              field(
-                                  'Transfer establishments',
-                                  quantity('transfer-count-' + l.id, 1, 1, 1),
-                              ) +
-                              btn('Transfer assignments', 'industryTransferLine', l.id)
-                            : '';
-                        const constrained = settled && !l.paused && lineConstraint(l.bottleneck);
-                        return (
-                            '<article class="industry-card strategic-production-row ' +
-                            (constrained ? 'industry-bottleneck-row' : '') +
-                            '" data-line-id="' +
-                            l.id +
-                            '"><div class="strategic-line-overview"><div class="strategic-line-identity"><b class="illustrated-heading">' +
-                            equipmentIcon(m.family) +
-                            ' ' +
-                            esc(m.name) +
-                            '</b><small>' +
-                            settledText(status) +
-                            ' · ' +
-                            (l.locked ? 'Manual' : 'Delegated') +
-                            '</small></div>' +
-                            '<div class="strategic-line-capacity">' +
-                            stat('Establishments', String(count)) +
-                            '<div class="strategic-line-actions">' +
-                            btn('−5', 'industryCapacityDown5', l.id, !count) +
-                            btn(
-                                '−1',
-                                'industryCapacityDown',
-                                l.id,
-                                !count,
-                                '',
-                                'Shift-click: remove up to five',
-                            ) +
-                            btn(
-                                '+1',
-                                'industryCapacityUp',
-                                l.id,
-                                !available,
-                                '',
-                                'Shift-click: assign up to five',
-                            ) +
-                            btn('+5', 'industryCapacityUp5', l.id, !available) +
-                            btn('All free', 'industryCapacityAll', l.id, !available) +
-                            '</div></div>' +
-                            stat('Items/day · last', settled ? num(l.output) : unsettled) +
-                            stat(
-                                'Estimated/day',
-                                settled
-                                    ? num(((work?.used ?? 0) * l.efficiency) / m.work)
-                                    : l.paused || !count || l.retool > 0
-                                      ? '0 · inactive'
-                                      : num((count * l.efficiency) / m.work) + ' · nominal',
-                            ) +
-                            stat('Efficiency', num(l.efficiency * 100) + '%') +
-                            btn(l.paused ? 'Resume' : 'Pause', 'industryPauseLine', l.id) +
-                            btn(l.locked ? 'Delegate' : 'Lock', 'industryLockLine', l.id) +
-                            '</div>' +
-                            '<details class="industry-disclosure production-line-settings"><summary>Details and line settings</summary><div class="industry-disclosure-body">' +
-                            row('Last executed work', settled ? num(work?.used ?? 0) : unsettled) +
-                            row('Produced', num(l.produced)) +
-                            row('Retool remaining', num(l.retool)) +
-                            row('Experience', num(l.experience * 100) + '%') +
-                            field(
-                                'Establishments',
-                                quantity('line-capacity-' + l.id, count, 0, 1, count + available),
-                            ) +
-                            field(
-                                'Adjust assignment (0–' + (count + available) + ')',
-                                '<input type="range" data-allocation-input="line-capacity-' +
-                                    l.id +
-                                    '" min="0" max="' +
-                                    (count + available) +
-                                    '" step="1" value="' +
-                                    count +
-                                    '">',
-                            ) +
-                            btn('Apply assignment', 'industryUpdateLine', l.id) +
-                            transfer +
-                            field(
-                                'Switch model',
-                                '<select id="line-switch-' +
-                                    l.id +
-                                    '">' +
-                                    options(l.model, sector) +
-                                    '</select>',
-                            ) +
-                            btn('Switch model', 'industrySwitchLine', l.id) +
-                            btn('Cancel line', 'industryCancelLine', l.id) +
-                            '<p class="muted">Additional establishments dilute efficiency; model changes require retooling. Cancelling scraps unfinished work.</p></div></details>' +
-                            '</article>'
-                        );
-                    })
-                    .join('') +
-                '</section>'
-            );
-        }).join('') +
-        disclosure('Queue production line', settings, 'production-policy') +
-        (world ? needsPanel(world, nation) : '')
+        '<div class="industry-card production-toolbar"><div class="two-fields">' +
+        field(
+            'Filter sector',
+            '<select id="industry-line-filter">' +
+                opt('', 'All sectors', !view.sectorFilter) +
+                SECTORS.map((sector) =>
+                    opt(sector, humanize(sector), view.sectorFilter === sector),
+                ).join('') +
+                '</select>',
+        ) +
+        field(
+            'Sort within sector',
+            '<select id="industry-line-sort">' +
+                opt('id', 'Creation order', view.sort === 'id') +
+                opt('output', 'Last settled output/day', view.sort === 'output') +
+                opt('model', 'Model', view.sort === 'model') +
+                '</select>',
+        ) +
+        '</div><p class="muted" role="status">' +
+        shown +
+        ' of ' +
+        total +
+        ' production lines</p><p class="muted">' +
+        (settled
+            ? 'Actual: last daily settlement. Forecast: conditional on current orders and the last measured rate.'
+            : 'No daily settlement yet. Assigned work and requests are plans, not actual output.') +
+        '</p></div><div class="industry-lines production-sector-groups" style="grid-template-columns: minmax(0, 1fr);">' +
+        groups
+            .map(({ sector, lines, installed }) => {
+                const hidden = !!view.sectorFilter && sector !== view.sectorFilter;
+                return (
+                    '<section class="strategic-sector-group' +
+                    (!lines.length ? ' empty-sector' : '') +
+                    '" data-sector="' +
+                    sector +
+                    '"' +
+                    (hidden ? ' hidden' : '') +
+                    '><header class="strategic-group-header"><h3>' +
+                    industryIcon(sector) +
+                    ' ' +
+                    humanize(sector) +
+                    '</h3>' +
+                    stat('Installed', String(installed)) +
+                    stat('Uncommitted', String(free(sector))) +
+                    stat(
+                        'Assigned to lines',
+                        String(lines.reduce((sum, l) => sum + lineEstablishments(l), 0)),
+                    ) +
+                    stat('Effective work/day', settled ? num(state.effective[sector]) : unsettled) +
+                    '</header>' +
+                    [...lines]
+                        .sort(order)
+                        .map((l) => {
+                            const m = state.models[l.model],
+                                count = lineEstablishments(l),
+                                available = free(sector),
+                                work = state.lineWork[l.id];
+                            const status =
+                                l.retool > 0
+                                    ? l.paused
+                                        ? 'Paused · Retooling pending'
+                                        : 'Retooling'
+                                    : l.paused
+                                      ? 'Paused'
+                                      : !count
+                                        ? 'No establishments assigned'
+                                        : settled
+                                          ? l.bottleneck || 'Operating'
+                                          : 'Awaiting first input settlement';
+                            const sources = lines.filter(
+                                (x) => x.id !== l.id && lineEstablishments(x) > 0,
+                            );
+                            const transfer = sources.length
+                                ? field(
+                                      'Transfer from line',
+                                      '<select id="transfer-source-' +
+                                          l.id +
+                                          '">' +
+                                          sources
+                                              .map((x) =>
+                                                  opt(
+                                                      String(x.id),
+                                                      state.models[x.model].name +
+                                                          ' (' +
+                                                          lineEstablishments(x) +
+                                                          ' assigned)',
+                                                  ),
+                                              )
+                                              .join('') +
+                                          '</select>',
+                                  ) +
+                                  field(
+                                      'Transfer establishments',
+                                      quantity('transfer-count-' + l.id, 1, 1, 1),
+                                  ) +
+                                  btn('Transfer assignments', 'industryTransferLine', l.id)
+                                : '';
+                            const constrained =
+                                settled && !l.paused && lineConstraint(l.bottleneck);
+                            return (
+                                '<article class="industry-card strategic-production-row ' +
+                                (constrained ? 'industry-bottleneck-row' : '') +
+                                '" data-line-id="' +
+                                l.id +
+                                '" data-sector="' +
+                                sector +
+                                '" data-output="' +
+                                (settled ? String(l.output) : '') +
+                                '"' +
+                                (hidden ? ' hidden' : '') +
+                                '><div class="strategic-line-overview"><div class="strategic-line-identity"><b class="illustrated-heading">' +
+                                equipmentIcon(m.family) +
+                                ' ' +
+                                esc(m.name) +
+                                '</b><small>' +
+                                settledText(status) +
+                                ' · ' +
+                                (l.locked ? 'Manual' : 'Delegated') +
+                                '</small><small class="strategic-line-demand">' +
+                                esc(
+                                    num(demand.stock[m.family] ?? 0) +
+                                        ' family stock · ' +
+                                        num(demand.immediate[m.family] ?? 0) +
+                                        ' immediate shortage',
+                                ) +
+                                '</small></div>' +
+                                '<div class="strategic-line-capacity">' +
+                                stat('Establishments', String(count)) +
+                                '<div class="strategic-line-actions">' +
+                                btn('−5', 'industryCapacityDown5', l.id, !count) +
+                                btn(
+                                    '−1',
+                                    'industryCapacityDown',
+                                    l.id,
+                                    !count,
+                                    '',
+                                    'Shift-click: remove up to five',
+                                ) +
+                                btn(
+                                    '+1',
+                                    'industryCapacityUp',
+                                    l.id,
+                                    !available,
+                                    '',
+                                    'Shift-click: assign up to five',
+                                ) +
+                                btn('+5', 'industryCapacityUp5', l.id, !available) +
+                                btn('All free', 'industryCapacityAll', l.id, !available) +
+                                '</div></div>' +
+                                stat('Items/day · last', settled ? num(l.output) : unsettled) +
+                                stat(
+                                    'Estimated/day',
+                                    settled
+                                        ? num(((work?.used ?? 0) * l.efficiency) / m.work)
+                                        : l.paused || !count || l.retool > 0
+                                          ? '0 · inactive'
+                                          : num((count * l.efficiency) / m.work) + ' · nominal',
+                                ) +
+                                stat('Efficiency', num(l.efficiency * 100) + '%') +
+                                btn(l.paused ? 'Resume' : 'Pause', 'industryPauseLine', l.id) +
+                                btn(l.locked ? 'Delegate' : 'Lock', 'industryLockLine', l.id) +
+                                '</div>' +
+                                '<details class="industry-disclosure production-line-settings"' +
+                                (view.openLineSettings.has(l.id) ? ' open' : '') +
+                                '><summary>Details and line settings</summary><div class="industry-disclosure-body">' +
+                                row(
+                                    'Last executed work',
+                                    settled ? num(work?.used ?? 0) : unsettled,
+                                ) +
+                                row('Produced', num(l.produced)) +
+                                row('Retool remaining', num(l.retool)) +
+                                row('Experience', num(l.experience * 100) + '%') +
+                                field(
+                                    'Establishments',
+                                    quantity(
+                                        'line-capacity-' + l.id,
+                                        count,
+                                        0,
+                                        1,
+                                        count + available,
+                                    ),
+                                ) +
+                                field(
+                                    'Adjust assignment (0–' + (count + available) + ')',
+                                    '<input type="range" data-allocation-input="line-capacity-' +
+                                        l.id +
+                                        '" min="0" max="' +
+                                        (count + available) +
+                                        '" step="1" value="' +
+                                        count +
+                                        '">',
+                                ) +
+                                btn('Apply assignment', 'industryUpdateLine', l.id) +
+                                transfer +
+                                field(
+                                    'Switch model',
+                                    '<select id="line-switch-' +
+                                        l.id +
+                                        '">' +
+                                        options(l.model, sector) +
+                                        '</select>',
+                                ) +
+                                btn('Switch model', 'industrySwitchLine', l.id) +
+                                btn('Cancel line', 'industryCancelLine', l.id) +
+                                '<p class="muted">Additional establishments dilute efficiency; model changes require retooling. Cancelling scraps unfinished work.</p></div></details>' +
+                                productionForecast(
+                                    nation,
+                                    l,
+                                    demand,
+                                    view.openForecasts.has(l.id),
+                                ) +
+                                '</article>'
+                            );
+                        })
+                        .join('') +
+                    '</section>'
+                );
+            })
+            .join('') +
+        '</div>' +
+        disclosure(
+            'Queue production line',
+            settings,
+            'production-policy',
+            view.productionPolicyOpen,
+        ) +
+        needsPanel(world, nation, demand) +
+        stockpile(demand)
     );
 }
 const industryProposals = new WeakMap<World, IndustryPlan>();
-export function needsPanel(w: World, nation: Nation): string {
-    const d = industrialDemand(
-        nation,
-        w.units.filter((u) => u.tag === nation.tag),
-        false,
-    );
+function needsPanel(w: World, nation: Nation, d: IndustrialDemand): string {
     const management = nation.industry?.management;
     const settled = (nation.industry?.lastDay ?? -1) >= 0;
     const proposal = industryProposals.get(w);
@@ -800,7 +1060,7 @@ export function needsPanel(w: World, nation: Nation): string {
     );
 }
 
-export function equipmentLedger(w: World, nation: Nation): string {
+export function equipmentLedger(w: World, nation: Nation, demand?: IndustrialDemand): string {
     const state = nation.industry;
     if (!state) return unavailable;
     const deployed: Record<string, number> = {};
@@ -814,7 +1074,7 @@ export function equipmentLedger(w: World, nation: Nation): string {
             deployed[model] = (deployed[model] ?? 0) + count;
         }
     }
-    const demand = industrialDemand(
+    demand ??= industrialDemand(
         nation,
         w.units.filter((u) => u.tag === nation.tag),
     );

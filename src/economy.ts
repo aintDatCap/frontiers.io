@@ -1,6 +1,7 @@
 import { establishment } from './personnel-establishment';
 import {
     reservePersonnel,
+    reserveNewPersonnel,
     reinforcePersonnel,
     dailyRecruitment,
     deployedPersonnel,
@@ -391,6 +392,17 @@ export function buildRestrictionAt(
     const n = w.nations[tag];
     const b = BUILD_ITEMS.find((x) => x.id === item);
     if (!n || !b) return 'Unknown formation or project.';
+    return resolvedBuildRestriction(w, n, b, tag, p, reserve);
+}
+
+function resolvedBuildRestriction(
+    w: World,
+    n: Nation,
+    b: BuildItem,
+    tag: string,
+    p: Province | undefined,
+    reserve: boolean,
+): string | null {
     if (reserve && (b.kind !== 'land' || n.laws.mobilization === 'mobilized'))
         return 'Reserve orders require an unmobilized land formation.';
     if (!eligible(p, tag, b)) {
@@ -413,6 +425,62 @@ export function buildDuration(n: Nation, b: BuildItem): number {
         );
     return Math.max(1, Math.ceil(b.days * discount));
 }
+function enqueueProduction(
+    w: World,
+    tag: string,
+    n: Nation,
+    b: BuildItem,
+    order: {
+        province: number;
+        reserve: boolean;
+        priority: number;
+        count: number;
+        deploymentHQ?: number | null;
+    },
+): boolean {
+    const { province, reserve, priority, count, deploymentHQ = null } = order;
+    if (
+        ![25, 50, 75].includes(priority) ||
+        resolvedBuildRestriction(
+            w,
+            n,
+            b,
+            tag,
+            w.provinces.find((p) => p.id === province),
+            reserve,
+        )
+    )
+        return false;
+    if (b.building === 'ic' && n.industry)
+        return queueIndustryProject(w, tag, {
+            kind: 'expand',
+            province,
+            sector: 'civilian',
+            amount: 1,
+        });
+    let max = n.production.reduce((max, j) => Math.max(max, j.id), 0);
+    const jobs: ProductionJob[] = [],
+        days = buildDuration(n, b);
+    for (let k = 0; k < count; k++) {
+        const id = 1 + max;
+        max = Math.max(max, id);
+        jobs.push({
+            id,
+            priority,
+            item: b.id,
+            province,
+            progress: 0,
+            cost: b.cost,
+            days,
+            ...(reserve ? { reserve: true } : {}),
+        });
+    }
+    if (!reserveNewPersonnel(n, jobs, buildPersonnel(b, reserve))) return false;
+    if (deploymentHQ !== null) for (const j of jobs) j.deploymentHQ = deploymentHQ;
+    n.production.push(...jobs);
+    return true;
+}
+
 export function queueProduction(
     w: World,
     tag: string,
@@ -423,34 +491,7 @@ export function queueProduction(
 ): boolean {
     const n = w.nations[tag],
         b = BUILD_ITEMS.find((x) => x.id === item);
-    if (
-        !n ||
-        !b ||
-        ![25, 50, 75].includes(priority) ||
-        buildRestriction(w, tag, item, province, reserve)
-    )
-        return false;
-    if (b.building === 'ic' && n.industry)
-        return queueIndustryProject(w, tag, {
-            kind: 'expand',
-            province,
-            sector: 'civilian',
-            amount: 1,
-        });
-    const id = 1 + n.production.reduce((max, j) => Math.max(max, j.id), 0);
-    const job = {
-        id,
-        priority,
-        item,
-        province,
-        progress: 0,
-        cost: b.cost,
-        days: buildDuration(n, b),
-        ...(reserve ? { reserve: true } : {}),
-    };
-    if (!reservePersonnel(n, job, buildPersonnel(b, reserve))) return false;
-    n.production.push(job);
-    return true;
+    return !!n && !!b && enqueueProduction(w, tag, n, b, { province, reserve, priority, count: 1 });
 }
 /** Atomic batch: personnel is reserved once per actual queued formation. */
 export function queueFormationBatch(
@@ -481,17 +522,7 @@ export function queueFormationBatch(
                 )))
     )
         return false;
-    const before = n.production.length,
-        people = n.resources.manpower;
-    for (let k = 0; k < count; k++)
-        if (!queueProduction(w, tag, item, province, reserve, priority)) {
-            n.production.splice(before);
-            n.resources.manpower = people;
-            return false;
-        }
-    if (deploymentHQ !== null)
-        for (const j of n.production.slice(before)) j.deploymentHQ = deploymentHQ;
-    return true;
+    return enqueueProduction(w, tag, n, b, { province, reserve, priority, count, deploymentHQ });
 }
 function complete(w: World, n: Nation, b: BuildItem, p: Province, j: ProductionJob): void {
     if (b.building === 'ic') {
