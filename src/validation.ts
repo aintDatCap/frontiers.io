@@ -1,4 +1,5 @@
 import { industrialProjectWork } from './industrial-projects';
+import { eligibleCohort, establishmentCommitments } from './industry-establishments';
 import { validPlanAuthority } from './plans';
 import { belongsToGroup } from './theaters';
 import {
@@ -255,32 +256,20 @@ export function checkWorld(x: unknown): World {
         const used = new Map<string, number>();
         const reserve = (id: number, sector: (typeof SECTORS)[number], count: number) => {
             const p = sites.get(id);
-            if (
-                !p?.industry ||
-                p.controller !== n.tag ||
-                p.terrain === 'sea' ||
-                (sector === 'shipbuilding' && p.port <= 0)
-            )
-                return false;
+            if (!p || !eligibleCohort(p, n.tag, sector)) return false;
             const key = id + ':' + sector;
             const total = (used.get(key) ?? 0) + count;
             used.set(key, total);
-            return total <= p.industry.installed[sector];
+            return total <= p.industry!.installed[sector];
         };
-        for (const l of n.industry!.lines)
-            for (const [id, count] of Object.entries(l.assignments))
-                if (!reserve(Number(id), n.industry!.models[l.model].sector, count))
-                    return fail('overcommitted industrial establishments');
-        for (const j of n.industry!.projects)
-            if (
-                j.kind === 'retool' &&
-                (!j.from ||
-                    !j.sector ||
-                    j.from === 'shipbuilding' ||
-                    j.sector === 'shipbuilding' ||
-                    !reserve(j.province, j.from, j.amount))
-            )
-                return fail('invalid conversion commitment');
+        // Shape checks above have already validated each model and conversion.
+        for (const c of establishmentCommitments(n.industry!))
+            if (!reserve(c.province, c.sector, c.count))
+                return fail(
+                    c.kind === 'line'
+                        ? 'overcommitted industrial establishments'
+                        : 'invalid conversion commitment',
+                );
     }
     for (const u of w.units) {
         if (

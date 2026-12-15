@@ -5,7 +5,7 @@ import { dailyEconomy, queueProduction } from '../src/economy.ts';
 import { queueResearchGoal, setResearchPolicy } from '../src/research-system.ts';
 import { INPUTS, allocateWork } from '../src/industrial-core';
 import { phaseRequirements } from '../src/research-system';
-import { issueOrder, hourlyMilitary, dailySupply } from '../src/military.ts';
+import { issueOrder, hourlyMilitary, dailySupply, previewMove } from '../src/military.ts';
 import { declareWar, peace, dailyPolitics } from '../src/diplomacy.ts';
 import { atWar, setLeadershipBudget, type Province } from '../src/types.ts';
 
@@ -281,4 +281,27 @@ test('save rejects orphan command authority and malformed plan geometry', () => 
     delete formation.command;
     formation.order = [4];
     assert.throws(() => load(JSON.stringify(move)), /Invalid save: formation/);
+});
+
+test('movement preserves sparse numeric ties, missing neighbors and air transit rules', () => {
+    const w = world();
+    const u = w.units.find((u) => u.tag === 'GER' && u.kind === 'land' && u.province === 0)!;
+    w.provinces = w.provinces.map((p) => ({
+        ...p,
+        id: p.id === 1 || p.id === 2 ? p.id * 10 : p.id,
+        neighbors: p.neighbors.map((id) => (id === 1 || id === 2 ? id * 10 : id)),
+    }));
+    const origin = w.provinces.find((p) => p.id === 0)!;
+    origin.neighbors.push(999);
+    const original = [...origin.neighbors];
+    assert.deepEqual(previewMove(w, 'GER', u.id, 4), [10, 4]);
+    assert.deepEqual(previewMove(w, 'GER', u.id, 0), []);
+    assert.deepEqual(origin.neighbors, original);
+
+    u.kind = 'air';
+    assert.deepEqual(previewMove(w, 'GER', u.id, 0), []);
+    assert.equal(previewMove(w, 'GER', u.id, 4), undefined);
+    w.provinces.find((p) => p.id === 4)!.airbase = 1;
+    assert.deepEqual(previewMove(w, 'GER', u.id, 4), [3, 4]);
+    assert.deepEqual(previewMove(w, 'GER', u.id, 4, true), [10, 4]);
 });

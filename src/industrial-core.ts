@@ -1,6 +1,8 @@
 import { MATERIALS, SECTORS, STOCKS } from './industry-types';
 import {
     ESTABLISHMENT_WORK,
+    establishmentCommitments,
+    type EstablishmentCommitment,
     industrialServiceSectors,
     normalizeEstablishments,
     reconcileEstablishments,
@@ -469,9 +471,9 @@ export function beginIndustryDay(
     reconcileEstablishments(w);
     const power = new Map<string, PowerPool>(),
         populations = new Map<string, number>(),
-        downtime = new Map<string, Sectors>(),
+        conversions = new Map<string, Partial<Record<Sector, EstablishmentCommitment[]>>>(),
         civilianRates = new Map<string, number>(),
-        commitments = new Map<number, { id: number; sector: Sector; count: number }[]>();
+        commitments = new Map<number, EstablishmentCommitment[]>();
     for (const n of Object.values(w.nations)) {
         const state = industry(n);
         n.resources.energy = 0;
@@ -490,21 +492,17 @@ export function beginIndustryDay(
         state.civilianDemand = 0;
         state.civilianFulfilled = 0;
         power.set(n.tag, emptyPower());
-        for (const l of state.lines) {
-            const sector = state.models[l.model]?.sector;
-            if (!sector) continue;
-            for (const [id, count] of Object.entries(l.assignments)) {
-                const list = commitments.get(Number(id)) ?? [];
-                list.push({ id: l.id, sector, count });
-                commitments.set(Number(id), list);
+        for (const c of establishmentCommitments(state)) {
+            if (c.kind === 'line') {
+                const list = commitments.get(c.province) ?? [];
+                list.push(c);
+                commitments.set(c.province, list);
+            } else {
+                const key = n.tag + ':' + c.province;
+                const site = conversions.get(key) ?? {};
+                (site[c.sector] ??= []).push(c);
+                conversions.set(key, site);
             }
-        }
-        for (const j of state.projects) {
-            if (j.kind !== 'retool' || !j.from) continue;
-            const key = n.tag + ':' + j.province;
-            const p = downtime.get(key) ?? sectors();
-            p[j.from] += j.amount;
-            downtime.set(key, p);
         }
     }
     for (const p of w.provinces) {
@@ -561,19 +559,19 @@ export function beginIndustryDay(
             occ = ctx.occupation(p),
             siteCondition = (0.2 + 0.8 * clamp(p.infrastructure / 100)) * (1 - s.damage);
         const scale = siteCondition * (factor.get(n.tag) ?? 0) * clamp(occ.industry, 2);
-        const reserved = p.owner === n.tag ? downtime.get(n.tag + ':' + p.id) : undefined;
+        const reserved = p.owner === n.tag ? conversions.get(n.tag + ':' + p.id) : undefined;
         for (const key of SECTORS) {
             if (key === 'shipbuilding' && p.port <= 0) continue;
-            const count = Math.max(0, s.installed[key] - (reserved?.[key] ?? 0));
-            if (reserved?.[key]) {
-                for (const j of state.projects) {
-                    if (j.kind === 'retool' && j.province === p.id && j.from === key)
-                        state.lineWork[j.id] = {
-                            effective: j.amount * ESTABLISHMENT_WORK * scale,
-                            used: 0,
-                            docks: {},
-                        };
-                }
+            const projects = reserved?.[key];
+            const converting = projects?.reduce((sum, c) => sum + c.count, 0) ?? 0;
+            const count = Math.max(0, s.installed[key] - converting);
+            if (converting && projects) {
+                for (const c of projects)
+                    state.lineWork[c.id] = {
+                        effective: c.count * ESTABLISHMENT_WORK * scale,
+                        used: 0,
+                        docks: {},
+                    };
             }
             const capacity = count * ESTABLISHMENT_WORK * scale;
             const effective = key === 'shipbuilding' ? Math.min(capacity, p.port * 2) : capacity;

@@ -1,4 +1,5 @@
 import { convoyDeliveredCapacity, landSupplyPaths } from './logistics-network';
+import { orderedRoute } from './route-search';
 import {
     applyPersonnelDamage,
     commandRoot,
@@ -409,20 +410,9 @@ export function previewMove(
     const legal = (p: Province, final: boolean) =>
         allowed(w, u, p, final) && (!friendlyOnly || friendly(w, u.tag, p.controller));
     if (!legal(ps.get(target)!, true)) return;
-    const prev = new Map<number, number>([[u.province, u.province]]),
-        q = [u.province];
-    for (let i = 0; i < q.length && !prev.has(target); i++) {
-        for (const n of [...ps.get(q[i])!.neighbors].sort((a, b) => a - b)) {
-            const p = ps.get(n);
-            if (!p || prev.has(n) || !legal(p, n === target)) continue;
-            prev.set(n, q[i]);
-            q.push(n);
-        }
-    }
-    if (!prev.has(target)) return;
-    const route: number[] = [];
-    for (let n = target; n !== u.province; n = prev.get(n)!) route.push(n);
-    return route.reverse();
+    return orderedRoute(ps, [u.province], new Set([target]), (p) =>
+        legal(p, p.id === target),
+    )?.slice(1);
 }
 export interface MovePreview {
     orders: { unitId: number; route: number[] }[];

@@ -10,6 +10,7 @@ import {
     mobilize,
     setSpyMission,
     tradeOffer,
+    cancelTrade,
     settleIndustryTrade,
 } from '../src/strategy';
 import { assignHQ, ensureOperations, hourlyOperations, orderMission } from '../src/operations';
@@ -326,4 +327,30 @@ test('tick invokes both systems at midnight and save/load preserves their state 
     tick(w, 2);
     tick(restored, 2);
     assert.deepEqual(restored, w);
+});
+
+test('sea trade breaks ties by sea ID then exporting port and invalidates cached routes', () => {
+    const w = fixture();
+    const p = (id: number) => w.provinces.find((q) => q.id === id)!;
+    p(1).neighbors = [2, 5, 4];
+    p(3).neighbors = [2, 5, 4];
+    p(4).neighbors = [6, 3, 1];
+    p(5).neighbors = [6, 3, 1];
+    p(6).neighbors = [5, 4];
+    const s = ensureStrategy(w);
+    const offer = () => tradeOffer(w, 'AAA', 'BBB', 'coal', 2, 2);
+    const cancel = () => cancelTrade(w, 'AAA', 'BBB', 'coal');
+    assert.equal(offer(), true);
+    assert.deepEqual(s.trades[0].route, [1, 4, 6]);
+    s.trades[0].route![0] = 999;
+    assert.equal(cancel(), true);
+    assert.equal(offer(), true);
+    assert.deepEqual(s.trades[0].route, [1, 4, 6]);
+    assert.equal(cancel(), true);
+    p(4).neighbors = [3, 1, 5];
+    p(5).neighbors.push(4);
+    p(6).neighbors = [5];
+    assert.equal(offer(), true);
+    assert.deepEqual(s.trades[0].route, [1, 5, 6]);
+    assert.deepEqual(p(1).neighbors, [2, 5, 4]);
 });

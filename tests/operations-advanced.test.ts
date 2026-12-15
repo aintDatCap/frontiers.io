@@ -229,3 +229,63 @@ test('bulk mission preview reserves carriers only on commit; manual halt release
     assert.equal(missionOf(a), undefined);
     assert.ok(orderMission(w, b.id, 2, 'amphibious_landing'));
 });
+
+test('mission routes retain zero-ID sea ties, crossing requirements and inclusive endpoints', () => {
+    const w = fixture();
+    const sea = { ...province(w, 3), id: 0, neighbors: [2, 1, 5] };
+    w.provinces.push(sea);
+    province(w, 1).neighbors = [2, 3, 0, 999];
+    province(w, 2).neighbors = [1, 3, 0];
+    province(w, 5).neighbors = [3, 0];
+    const navy = unit(w, 'naval', ['destroyer']);
+    const patrol = previewMissions(w, 'AAA', [navy.id], 5, 'naval_patrol').orders[0];
+    assert.deepEqual(patrol.operation.route, [1, 0, 5]);
+    assert.deepEqual(patrol.movement, [0, 5]);
+    navy.province = 0;
+    const stationary = previewMissions(w, 'AAA', [navy.id], 0, 'naval_patrol').orders[0];
+    assert.deepEqual(stationary.operation.route, [0]);
+    assert.deepEqual(stationary.movement, []);
+
+    const land = unit(w, 'land', ['marine']);
+    unit(w, 'naval', ['transport_ship']);
+    const landing = previewMissions(w, 'AAA', [land.id], 2, 'amphibious_landing').orders[0];
+    assert.deepEqual(landing.operation.route, [1, 0, 2]);
+    assert.deepEqual(landing.movement, []);
+    province(w, 1).neighbors = [2];
+    assert.deepEqual(previewMissions(w, 'AAA', [land.id], 2, 'amphibious_landing').rejected, [
+        land.id,
+    ]);
+
+    // Even a sea origin cannot use a direct edge to the land target.
+    sea.controller = 'AAA';
+    sea.port = 1;
+    sea.neighbors = [2];
+    land.province = 0;
+    unit(w, 'naval', ['transport_ship'], 'AAA', 0);
+    assert.deepEqual(previewMissions(w, 'AAA', [land.id], 2, 'amphibious_landing').rejected, [
+        land.id,
+    ]);
+    sea.neighbors = [2, 3];
+    assert.deepEqual(
+        previewMissions(w, 'AAA', [land.id], 2, 'amphibious_landing').orders[0].operation.route,
+        [0, 3, 2],
+    );
+});
+
+test('strategic redeployment chooses the lower friendly land ID and allows stationary preview', () => {
+    const w = fixture();
+    const origin = province(w, 1);
+    origin.neighbors = [40, 10, 999, 3];
+    for (const id of [40, 10]) w.provinces.push({ ...origin, id, neighbors: [1, 6] });
+    const destination = province(w, 6);
+    destination.controller = 'AAA';
+    destination.neighbors = [40, 10, 3];
+    const land = unit(w, 'land', ['infantry']);
+    const route = previewMissions(w, 'AAA', [land.id], 6, 'strategic_redeployment').orders[0];
+    assert.deepEqual(route.movement, [10, 6]);
+    assert.deepEqual(
+        previewMissions(w, 'AAA', [land.id], 1, 'strategic_redeployment').orders[0].movement,
+        [],
+    );
+    assert.deepEqual(origin.neighbors, [40, 10, 999, 3]);
+});

@@ -1,4 +1,5 @@
 import { reinforcePersonnel, targetPersonnel, personnel, setPersonnel } from './manpower';
+import { orderedRoute } from './route-search';
 import { leadershipShare } from './types';
 import { atWar, note, type World, type Resource, type Nation, type Province } from './types';
 import { MATERIALS, INDUSTRIAL_MANAGEMENT, type Input, type TradePolicy } from './industry-types';
@@ -302,43 +303,13 @@ export function reserveEquipmentShipment(
     usage.hulls[seller] = (usage.hulls[seller] ?? 0) + required;
     return true;
 }
-function routeSearch(
-    ctx: RouteContext,
-    starts: number[],
-    goals: Set<number>,
-    allowed: (p: Province) => boolean,
-): number[] | undefined {
-    if (!starts.length || !goals.size) return undefined;
-    const queue = [...starts].sort((a, b) => a - b);
-    const previous = new Map(queue.map((id) => [id, id]));
-    for (let i = 0; i < queue.length; i++) {
-        const id = queue[i];
-        if (goals.has(id)) {
-            const path = [id];
-            let parent = previous.get(id);
-            while (parent !== undefined && parent !== path[0]) {
-                path.unshift(parent);
-                parent = previous.get(parent);
-            }
-            return path;
-        }
-        for (const neighbor of ctx.cache.orderedNeighbors.get(id) ?? []) {
-            const p = ctx.map.get(neighbor);
-            if (!p || previous.has(neighbor) || !allowed(p)) continue;
-            previous.set(neighbor, id);
-            queue.push(neighbor);
-        }
-    }
-    return undefined;
-}
-
 function tradeRoute(w: World, a: Nation, b: Nation, ctx: RouteContext): TradeRoute | undefined {
     const map = ctx.map;
     const origins = ctx.cache.landByController.get(a.tag) ?? [];
     const destinations = ctx.cache.landByController.get(b.tag) ?? [];
     const access = new Map<string, boolean>();
-    const path = routeSearch(
-        ctx,
+    const path = orderedRoute(
+        ctx.map,
         origins.map((p) => p.id),
         new Set(destinations.map((p) => p.id)),
         (p) => {
@@ -358,6 +329,7 @@ function tradeRoute(w: World, a: Nation, b: Nation, ctx: RouteContext): TradeRou
             access.set(p.controller, allowed);
             return allowed;
         },
+        ctx.cache.orderedNeighbors,
     );
     if (path) return { mode: 'land', path };
 
@@ -369,11 +341,12 @@ function tradeRoute(w: World, a: Nation, b: Nation, ctx: RouteContext): TradeRou
     for (const p of ports.sort((a, b) => a.id - b.id))
         for (const id of p.neighbors)
             if (map.get(id)?.terrain === 'sea' && !seaStarts.has(id)) seaStarts.set(id, p.id);
-    const sea = routeSearch(
-        ctx,
+    const sea = orderedRoute(
+        ctx.map,
         [...seaStarts.keys()],
         goals,
         (p) => p.terrain === 'sea' || goals.has(p.id),
+        ctx.cache.orderedNeighbors,
     );
     const origin = sea && seaStarts.get(sea[0]);
     return sea && origin !== undefined ? { mode: 'sea', path: [origin, ...sea] } : undefined;
@@ -867,11 +840,12 @@ function seaRoute(ctx: RouteContext, origin: number, dest: number): number[] | u
         const starts = (ctx.map.get(origin)?.neighbors ?? []).filter(
             (id) => ctx.map.get(id)?.terrain === 'sea',
         );
-        const sea = routeSearch(
-            ctx,
+        const sea = orderedRoute(
+            ctx.map,
             starts,
             new Set([dest]),
             (p) => p.terrain === 'sea' || p.id === dest,
+            ctx.cache.orderedNeighbors,
         );
         if (ctx.cache.routes.size >= 4096) ctx.cache.routes.clear();
         ctx.cache.routes.set(key, sea ? { mode: 'sea', path: [origin, ...sea] } : undefined);

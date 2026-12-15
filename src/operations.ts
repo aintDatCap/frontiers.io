@@ -1,4 +1,5 @@
 import { releaseSiteCommitments } from './industry-establishments';
+import { orderedRoute } from './route-search';
 import { damageProvinceIndustry } from './industrial-core';
 import {
     applyPersonnelDamage,
@@ -129,26 +130,12 @@ const eligibleCarrier = (w: World, u: Unit, v: Unit, p: Province, m: Mission) =>
 // may start at a friendly port or at sea; landing routes must cross water.
 function waterRoute(w: World, origin: number, target: number): number[] | undefined {
     const ps = new Map(w.provinces.map((p) => [p.id, p]));
-    const queue = [origin],
-        prev = new Map<number, number>([[origin, origin]]);
-    for (let i = 0; i < queue.length; i++) {
-        const id = queue[i];
-        if (id === target) {
-            const path = [id];
-            while (path[0] !== origin) path.unshift(prev.get(path[0])!);
-            return path;
-        }
-        for (const n of [...(ps.get(id)?.neighbors ?? [])].sort((a, b) => a - b)) {
-            if (
-                prev.has(n) ||
-                !ps.has(n) ||
-                (ps.get(n)!.terrain !== 'sea' && (n !== target || id === origin))
-            )
-                continue;
-            prev.set(n, id);
-            queue.push(n);
-        }
-    }
+    return orderedRoute(
+        ps,
+        [origin],
+        new Set([target]),
+        (p, from) => p.terrain === 'sea' || (p.id === target && from !== origin),
+    );
 }
 // Naval radius is a simplified distance from a usable friendly port;
 // a sea deployment must still be within reach of its logistical network.
@@ -285,21 +272,15 @@ function previewMission(
             return;
         movement = route.slice(1);
     }
-    if (m.id === 'strategic_redeployment') {
-        const prev = new Map<number, number>([[u.province, u.province]]),
-            queue = [u.province];
-        for (let i = 0; i < queue.length && !prev.has(target); i++)
-            for (const id of [
-                ...(w.provinces.find((q) => q.id === queue[i])?.neighbors ?? []),
-            ].sort((a, b) => a - b)) {
-                const q = w.provinces.find((x) => x.id === id);
-                if (q && !prev.has(id) && q.terrain !== 'sea' && friendly(w, u, q)) {
-                    prev.set(id, queue[i]);
-                    queue.push(id);
-                }
-            }
-        if (!prev.has(target)) return;
-        for (let id = target; id !== u.province; id = prev.get(id)!) movement.unshift(id);
+    if (m.id === 'strategic_redeployment' && target !== u.province) {
+        const path = orderedRoute(
+            new Map(w.provinces.map((q) => [q.id, q])),
+            [u.province],
+            new Set([target]),
+            (q) => q.terrain !== 'sea' && friendly(w, u, q),
+        );
+        if (!path) return;
+        movement = path.slice(1);
     }
     return {
         movement,

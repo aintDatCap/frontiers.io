@@ -1,4 +1,10 @@
-import { SECTORS, type ProductionLine, type Sector, type Sectors } from './industry-types';
+import {
+    SECTORS,
+    type IndustryState,
+    type ProductionLine,
+    type Sector,
+    type Sectors,
+} from './industry-types';
 import type { Nation, Province, World } from './types';
 import { phaseRequirements, researchCatalog, researchGoalPath } from './research-system';
 
@@ -103,22 +109,79 @@ export function eligibleCohort(p: Province, tag: string, sector: Sector): boolea
     );
 }
 
+type CommitmentFields = { id: number; province: number; sector: Sector; count: number };
+export type EstablishmentCommitment = CommitmentFields &
+    ({ kind: 'line'; rawKey: string } | { kind: 'retool' });
+
+/** Ordered, disposable view of the v6 commitments; the line/project arrays still own all facts.
+ * Availability reads canonical assignment keys, whereas save validation and settlement
+ * enumerate even noncanonical numeric aliases accepted by the existing v6 format.
+ */
+export function* establishmentCommitments(
+    state: IndustryState,
+    canonicalProvince?: number,
+): Generator<EstablishmentCommitment> {
+    for (const l of state.lines) {
+        const sector = state.models[l.model]?.sector;
+        if (!sector) continue;
+        const entries: [string, number][] =
+            canonicalProvince === undefined
+                ? Object.entries(l.assignments)
+                : [[String(canonicalProvince), l.assignments[canonicalProvince] ?? 0]];
+        for (const [rawKey, count] of entries)
+            yield { kind: 'line', id: l.id, province: Number(rawKey), rawKey, sector, count };
+    }
+    for (const j of state.projects)
+        if (
+            j.kind === 'retool' &&
+            j.from &&
+            (canonicalProvince === undefined || j.province === canonicalProvince)
+        )
+            yield {
+                kind: 'retool',
+                id: j.id,
+                province: j.province,
+                sector: j.from,
+                count: j.amount,
+            };
+}
+
+function commitmentsByProvince(state: IndustryState): Map<number, EstablishmentCommitment[]> {
+    const sites = new Map<number, EstablishmentCommitment[]>();
+    for (const c of establishmentCommitments(state)) {
+        const entries = sites.get(c.province) ?? [];
+        entries.push(c);
+        sites.set(c.province, entries);
+    }
+    return sites;
+}
+
+function freeCapacity(
+    p: Province,
+    sector: Sector,
+    commitments: Iterable<EstablishmentCommitment>,
+    excluding?: number,
+): number {
+    const rawKey = String(p.id);
+    let count = p.industry!.installed[sector];
+    for (const c of commitments)
+        if (
+            c.sector === sector &&
+            (c.kind === 'retool' || (c.id !== excluding && c.rawKey === rawKey))
+        )
+            count -= c.count;
+    return Math.max(0, count);
+}
+
 export function freeEstablishmentsAt(
     n: Nation,
     p: Province,
     sector: Sector,
     excluding?: number,
 ): number {
-    if (!n.industry || !eligibleCohort(p, n.tag, sector)) return 0;
-    let count = p.industry?.installed[sector] ?? 0;
-    for (const l of n.industry.lines) {
-        if (l.id !== excluding && n.industry.models[l.model]?.sector === sector)
-            count -= l.assignments[p.id] ?? 0;
-    }
-    for (const j of n.industry.projects) {
-        if (j.kind === 'retool' && j.province === p.id && j.from === sector) count -= j.amount;
-    }
-    return Math.max(0, count);
+    return n.industry && eligibleCohort(p, n.tag, sector)
+        ? freeCapacity(p, sector, establishmentCommitments(n.industry, p.id), excluding)
+        : 0;
 }
 
 export function availableEstablishments(
@@ -127,7 +190,13 @@ export function availableEstablishments(
     sector: Sector,
     excluding?: number,
 ): number {
-    return w.provinces.reduce((sum, p) => sum + freeEstablishmentsAt(n, p, sector, excluding), 0);
+    if (!n.industry) return 0;
+    const sites = commitmentsByProvince(n.industry);
+    let free = 0;
+    for (const p of w.provinces)
+        if (eligibleCohort(p, n.tag, sector))
+            free += freeCapacity(p, sector, sites.get(p.id) ?? [], excluding);
+    return free;
 }
 
 /** Current controlled physical inventory, independent of yesterday's work ledger. */
@@ -148,6 +217,7 @@ export function previewLineAssignments(
 ): Record<number, number> | null {
     if (!Number.isSafeInteger(count) || count < 0 || !n.industry) return null;
     const assignments: Record<number, number> = {};
+    const sites = commitmentsByProvince(n.industry);
     let remaining = count;
     const provinces = w.provinces
         .filter((p) => eligibleCohort(p, n.tag, sector))
@@ -156,7 +226,7 @@ export function previewLineAssignments(
         const take = Math.min(
             remaining,
             line?.assignments[p.id] ?? 0,
-            freeEstablishmentsAt(n, p, sector, line?.id),
+            freeCapacity(p, sector, sites.get(p.id) ?? [], line?.id),
         );
         if (take > 0) assignments[p.id] = take;
         remaining -= take;
@@ -165,7 +235,7 @@ export function previewLineAssignments(
         if (remaining <= 0) break;
         const take = Math.min(
             remaining,
-            freeEstablishmentsAt(n, p, sector, line?.id) - (assignments[p.id] ?? 0),
+            freeCapacity(p, sector, sites.get(p.id) ?? [], line?.id) - (assignments[p.id] ?? 0),
         );
         if (take > 0) assignments[p.id] = (assignments[p.id] ?? 0) + take;
         remaining -= Math.max(0, take);
@@ -197,6 +267,13 @@ export function reconcileEstablishments(w: World): void {
             const p = provinces.get(j.province);
             return j.kind !== 'retool' || (!!p && p.controller === n.tag && p.owner === n.tag);
         });
+        const conversions = new Map<number, Partial<Sectors>>();
+        for (const c of establishmentCommitments(state)) {
+            if (c.kind !== 'retool') continue;
+            const counts = conversions.get(c.province) ?? {};
+            counts[c.sector] = (counts[c.sector] ?? 0) + c.count;
+            conversions.set(c.province, counts);
+        }
         const committed = new Map<number, Partial<Sectors>>();
         for (const l of [...state.lines].sort((a, b) => a.id - b.id)) {
             const sector = state.models[l.model]?.sector;
@@ -207,9 +284,7 @@ export function reconcileEstablishments(w: World): void {
                     continue;
                 }
                 const prior = committed.get(p.id) ?? {};
-                const converting = state.projects
-                    .filter((j) => j.kind === 'retool' && j.province === p.id && j.from === sector)
-                    .reduce((sum, j) => sum + j.amount, 0);
+                const converting = conversions.get(p.id)?.[sector] ?? 0;
                 const free = Math.max(
                     0,
                     (p.industry?.installed[sector] ?? 0) - converting - (prior[sector] ?? 0),
