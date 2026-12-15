@@ -1,13 +1,13 @@
-import { releaseSiteCommitments } from './industry-establishments';
+import { releaseSiteCommitments } from '../economy/industry-establishments';
 import { orderedRoute } from './route-search';
-import { damageProvinceIndustry } from './industrial-core';
+import { damageProvinceIndustry } from '../economy/industrial-core';
 import {
     applyPersonnelDamage,
     recordCombatAttribution,
     establishment,
     personnel,
     setPersonnel,
-} from './manpower';
+} from '../personnel/manpower';
 import {
     atWar,
     note,
@@ -19,12 +19,12 @@ import {
     missionOf,
     holdUnitCommand,
     setUnitCommand,
-} from './types';
+} from '../types';
 import { reconcilePlanMembership } from './plans';
-import { hasMilitaryAccess } from './campaign';
+import { hasMilitaryAccess } from '../politics/campaign';
 import { BRIGADES } from './military';
-import { equipmentReadiness, equipmentStats, reconcileUnitEquipment } from './equipment';
-import { enemyConvoyRoutes, raidConvoys } from './strategy';
+import { equipmentReadiness, equipmentStats, reconcileUnitEquipment } from '../economy/equipment';
+import { enemyConvoyRoutes, raidConvoys } from '../politics/strategy';
 
 export const MISSIONS = [
     { id: 'air_superiority', name: 'Air superiority', kind: 'air' },
@@ -59,8 +59,7 @@ export function operationCombatTargets(w: World): ReadonlyMap<number, number> {
     return events?.hour === w.hour ? events.targets : new Map();
 }
 export function ensureOperations(w: World): OperationsState {
-    const extended = w as World & { operations?: OperationsState };
-    return (extended.operations ??= { airControl: {}, navalControl: {} });
+    return (w.operations ??= { airControl: {}, navalControl: {} });
 }
 const friendly = (w: World, u: Unit, p: Province) =>
     p.controller === u.tag || hasMilitaryAccess(w, u.tag, p.controller);
@@ -436,29 +435,30 @@ export function hourlyOperations(w: World): void {
     operationCombat.set(w, { hour: w.hour, targets });
     s.airControl = {};
     s.navalControl = {};
+    const byId = new Map(w.units.map((u) => [u.id, u]));
     let membershipChanged = false;
-    for (const u of w.units)
-        if (
-            u.parent !== null &&
-            !w.units.some(
-                (h) => h.id === u.parent && h.kind === 'hq' && h.tag === u.tag && h.strength > 0,
-            )
-        ) {
+    for (const u of w.units) {
+        if (u.parent === null) continue;
+        const h = byId.get(u.parent);
+        if (!h || h.kind !== 'hq' || h.tag !== u.tag || h.strength <= 0) {
             u.parent = null;
             membershipChanged = true;
         }
+    }
     if (membershipChanged) reconcilePlanMembership(w);
+    const active = activeOperations(w);
+    if (!active.length) return;
     // Snapshot interceptors before processing sorties, so mission order cannot
     // determine whether coverage exists. Fighters intercept over their target.
-    const interceptors = activeOperations(w)
+    const interceptors = active
         .filter((o) => o.mission === 'air_interception' || o.mission === 'air_superiority')
-        .map((o) => ({ o, u: w.units.find((u) => u.id === o.unitId) }))
+        .map((o) => ({ o, u: byId.get(o.unitId) }))
         .filter(({ o, u }) => {
             const p = w.provinces.find((p) => p.id === o.target);
             return !!u && !!p && ready(w, u) && valid(w, u, p, o.mission);
         });
-    for (const op of activeOperations(w).sort((a, b) => a.unitId - b.unitId)) {
-        const u = w.units.find((x) => x.id === op.unitId),
+    for (const op of active.sort((a, b) => a.unitId - b.unitId)) {
+        const u = byId.get(op.unitId),
             p = w.provinces.find((x) => x.id === op.target);
         const done = () => {
             if (u && missionOf(u) === op) holdUnitCommand(u, 'complete');
@@ -491,7 +491,7 @@ export function hourlyOperations(w: World): void {
         }
         let carrier: Unit | undefined;
         if (assault(op.mission)) {
-            carrier = w.units.find((v) => v.id === op.carrier);
+            carrier = op.carrier === undefined ? undefined : byId.get(op.carrier);
             if (!carrier || !eligibleCarrier(w, u, carrier, p, op.mission)) {
                 done();
                 continue;

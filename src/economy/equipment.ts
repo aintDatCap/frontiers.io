@@ -1,3 +1,4 @@
+import { provinceIndex } from '../province-index';
 import type {
     EquipmentModel,
     IndustryState,
@@ -26,9 +27,13 @@ import {
     militaryHull,
     minimumHullPort,
 } from './naval-equipment';
-import { reserveEquipmentShipment } from './strategy';
-import { canReceiveReplacements, replacementReach, reinforcementPriority } from './manpower';
-import { atWar, type Nation, type ProductionJob, type Unit, type World } from './types';
+import { reserveEquipmentShipment } from '../politics/strategy';
+import {
+    canReceiveReplacements,
+    replacementReach,
+    reinforcementPriority,
+} from '../personnel/manpower';
+import { atWar, type Nation, type ProductionJob, type Unit, type World } from '../types';
 
 // All quantities are integer equipment items; work/material costs are normalized game units.
 // Model stats are multipliers relative to the brigade's original balance profile.
@@ -254,15 +259,6 @@ const take = (gear: Gear, id: string, q: number) => {
 const lookup = (id: string, n?: Nation) => n?.industry?.models[id] ?? EQUIPMENT_CATALOG[id];
 const familyOf = (id: string, n?: Nation) => lookup(id, n)?.family ?? id;
 const sorted = (g: Gear) => Object.keys(g).sort();
-const provinceIndexes = new WeakMap<World['provinces'], Map<number, World['provinces'][number]>>();
-function provinceIndex(w: World) {
-    let index = provinceIndexes.get(w.provinces);
-    if (!index || index.size !== w.provinces.length) {
-        index = new Map(w.provinces.map((p) => [p.id, p]));
-        provinceIndexes.set(w.provinces, index);
-    }
-    return index;
-}
 export function equipmentRequirements(brigades: readonly string[]): Gear {
     const out: Gear = {};
     for (const brigade of brigades)

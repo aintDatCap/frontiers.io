@@ -1,11 +1,11 @@
-import { provinceIndustrialCapacity } from '../src/industrial-core';
+import { provinceIndustrialCapacity } from '../src/economy/industrial-core';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newWorld } from '../src/game';
-import { equipmentRequirements } from '../src/equipment';
+import { equipmentRequirements } from '../src/economy/equipment';
 import { atWar, warKey, missionOf, type Province, type Unit, type World } from '../src/types';
-import { haltUnits, issueOrder } from '../src/military';
-import { addConvoy, ensureStrategy, dailyStrategy } from '../src/strategy';
+import { haltUnits, issueOrder } from '../src/command/military';
+import { addConvoy, ensureStrategy, dailyStrategy } from '../src/politics/strategy';
 import {
     ensureOperations,
     hourlyOperations,
@@ -14,7 +14,7 @@ import {
     previewMissions,
     missionDistance,
     operationCombatTargets,
-} from '../src/operations';
+} from '../src/command/operations';
 
 function fixture(): World {
     const p = (

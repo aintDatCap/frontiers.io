@@ -1,3 +1,4 @@
+import { provinceIndex } from '../province-index';
 import type { EquipmentModel, Recipe } from './industry-types';
 import {
     allocateDockWork,
@@ -6,7 +7,7 @@ import {
     industry,
 } from './industrial-core';
 import { equipmentRequirements } from './equipment';
-import type { Nation, ProductionJob, Province, World } from './types';
+import type { Nation, ProductionJob, World } from '../types';
 
 /** A military hull is commissioned at a specific shipyard, not manufactured for stock. */
 export const militaryHull = (m: EquipmentModel): boolean =>
@@ -19,15 +20,6 @@ export const minimumHullPort = (family: string): number =>
 export function dockRemaining(n: Nation, province: number): number {
     return dockAvailableCapacity(n, province);
 }
-const provinceIndexes = new WeakMap<Province[], Map<number, Province>>();
-function provinceAt(w: World, id: number): Province | undefined {
-    let index = provinceIndexes.get(w.provinces);
-    if (!index || index.size !== w.provinces.length) {
-        index = new Map(w.provinces.map((p) => [p.id, p]));
-        provinceIndexes.set(w.provinces, index);
-    }
-    return index.get(id);
-}
 
 export function navalJobEligible(
     w: World,
@@ -35,7 +27,7 @@ export function navalJobEligible(
     province: number,
     brigades: readonly string[],
 ): boolean {
-    const p = provinceAt(w, province);
+    const p = provinceIndex(w).get(province);
     if (!p || p.controller !== n.tag || p.terrain === 'sea' || !n.industry || !brigades.length)
         return false;
     const requirements = equipmentRequirements(brigades);
@@ -87,7 +79,7 @@ export function advanceNavalJob(
     if (!navalJobEligible(w, n, j.province, brigades)) return false;
     if (j.hullProvince !== undefined && j.hullProvince !== j.province) return false;
     const s = industry(n);
-    const p = provinceAt(w, j.province);
+    const p = provinceIndex(w).get(j.province);
     if (!p) return false;
     const requirements = equipmentRequirements(brigades);
     const gear = j.equipment ?? {};
@@ -180,7 +172,7 @@ export function allocateNavalRefit(
     m: EquipmentModel,
     amount: number,
 ): boolean {
-    const p = provinceAt(w, province);
+    const p = provinceIndex(w).get(province);
     if (
         !p ||
         p.controller !== n.tag ||
@@ -216,7 +208,7 @@ export function allocateNavalRepair(
     for (const id of Object.keys(industry(n).docks ?? {})
         .map(Number)
         .sort((a, b) => a - b)) {
-        const p = provinceAt(w, id);
+        const p = provinceIndex(w).get(id);
         if (
             !p ||
             p.controller !== n.tag ||

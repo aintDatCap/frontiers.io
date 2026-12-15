@@ -1,4 +1,4 @@
-import { navIcon } from './ui-assets';
+import { navIcon } from '../ui-assets';
 
 const areas = [
     {

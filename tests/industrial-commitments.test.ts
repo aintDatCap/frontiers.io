@@ -6,9 +6,9 @@ import {
     freeEstablishmentsAt,
     previewLineAssignments,
     reconcileEstablishments,
-} from '../src/industry-establishments';
-import { beginIndustryDay } from '../src/industrial-core';
-import { queueIndustryProject } from '../src/industrial-projects';
+} from '../src/economy/industry-establishments';
+import { beginIndustryDay } from '../src/economy/industrial-core';
+import { queueIndustryProject } from '../src/economy/industrial-projects';
 import type { MapProvince } from '../src/types';
 
 const province = (id: number, tag: string, neighbors: number[]): MapProvince => ({

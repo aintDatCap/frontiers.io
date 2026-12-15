@@ -1,4 +1,4 @@
-import { note, type World, type Nation, type Province } from './types';
+import { note, type World, type Nation, type Province } from '../types';
 
 // Original political simulation, not historical party rosters or game formulas.
 export const IDEOLOGIES = ['democratic', 'socialist', 'authoritarian'] as const;
@@ -192,8 +192,7 @@ function initialGovernment(n: Nation, day: number): NationalGovernment {
     };
 }
 export function ensureGovernment(w: World): GovernmentState {
-    const host = w as World & { government?: GovernmentState };
-    const s = (host.government ??= {
+    const s = (w.government ??= {
         version: 1,
         lastDay: dayOf(w) - 1,
         nations: {},

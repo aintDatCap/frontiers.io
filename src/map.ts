@@ -1,11 +1,11 @@
-import { provinceIndustrialCapacity } from './industrial-core';
+import { provinceIndustrialCapacity } from './economy/industrial-core';
 import { cycleSeconds } from './unit-models/pose';
 import { transitionDuration } from './unit-models/animation-state';
 import { Application, Container, Graphics, Sprite, Texture, Text } from 'pixi.js';
 import type { World, Province, Unit } from './types';
 import type { MapRaster } from './game';
-import { ensureStrategy } from './strategy';
-import { visibleProvinceIds } from './plans';
+import { ensureStrategy } from './politics/strategy';
+import { visibleProvinceIds } from './command/plans';
 import { MAP_WIDTH as W, MAP_HEIGHT as H, mapX, mapY, rasterColumn } from './map-raster';
 import { TerrainScene, cameraTilt, projectSurfaceY } from './terrain-scene';
 import { ATLAS_SEA_COLOR, atlasPoliticalColor } from './terrain-material';
@@ -21,8 +21,8 @@ import {
     visibleFormation,
 } from './unit-models/registry';
 import type { Miniature } from './unit-model-layer';
-import { battleDetails } from './military';
-import { operationCombatTargets } from './operations';
+import { battleDetails } from './command/military';
+import { operationCombatTargets } from './command/operations';
 import { missionOf } from './types';
 
 function storedModelPreference(key: string, fallback: boolean) {
@@ -126,7 +126,7 @@ export class WarMap {
     selected = -1;
     unit = -1;
     selectedUnits = new Set<number>();
-    draftPlan: import('./plans').PlanIntent | null = null;
+    draftPlan: import('./command/plans').PlanIntent | null = null;
     private selectionBox?: HTMLDivElement;
     private showSelectionBox(x: number, y: number, dx: number, dy: number) {
         if (!this.selectionBox) return;

@@ -1,4 +1,4 @@
-import { formationPreview, newRecruitDraft, recruitSite } from '../src/recruitment-ui';
+import { formationPreview, newRecruitDraft, recruitSite } from '../src/ui/recruitment-ui';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newWorld, save, load } from '../src/game';
@@ -11,9 +11,9 @@ import {
     deployFormationEarly,
     trainingRelocationPreview,
     relocateTraining,
-} from '../src/economy';
-import { changeBrigades } from '../src/operations';
-import { dailyStrategy, mobilize } from '../src/strategy';
+} from '../src/economy/economy';
+import { changeBrigades } from '../src/command/operations';
+import { dailyStrategy, mobilize } from '../src/politics/strategy';
 import {
     formatManpower,
     personnel,
@@ -28,7 +28,7 @@ import {
     disbandUnit,
     populationTotals,
     deployedPersonnel,
-} from '../src/manpower';
+} from '../src/personnel/manpower';
 import type { Province, World } from '../src/types';
 function fixture(): World {
     const p = (id: number, tag: string): Province => ({

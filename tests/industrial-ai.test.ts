@@ -1,24 +1,24 @@
+import { queueIndustryProject } from '../src/economy/industrial-projects';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dailyAI, dailyPolitics } from '../src/diplomacy';
-import { initializeEquipment, queueLine, updateLine } from '../src/equipment';
+import { dailyAI, dailyPolitics } from '../src/politics/diplomacy';
+import { initializeEquipment, queueLine, updateLine } from '../src/economy/equipment';
 import {
     initializeIndustry,
     beginIndustryDay,
     industry,
-    queueIndustryProject,
     reserveTarget,
-} from '../src/industrial-core';
+} from '../src/economy/industrial-core';
 import {
     dailyIndustrialAI,
     industrialDemand,
     planIndustry,
     applyIndustryPlan,
-} from '../src/industrial-ai';
-import { ensureStrategy } from '../src/strategy';
-import { licenseResearchModel, researchState } from '../src/research-system';
-import { lineEstablishments } from '../src/industry-establishments';
-import { SECTORS } from '../src/industry-types';
+} from '../src/economy/industrial-ai';
+import { ensureStrategy } from '../src/politics/strategy';
+import { licenseResearchModel, researchState } from '../src/economy/research-system';
+import { lineEstablishments } from '../src/economy/industry-establishments';
+import { SECTORS } from '../src/economy/industry-types';
 import type { Nation, Province, Unit, World } from '../src/types';
 
 function fixture() {

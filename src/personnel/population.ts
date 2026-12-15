@@ -1,4 +1,4 @@
-import type { Province, World } from './types';
+import type { Province, World } from '../types';
 // Rounded synthetic 1936 baselines in millions; not a verified census dataset.
 const POP: Record<string, number> = {
     GER: 67.4,

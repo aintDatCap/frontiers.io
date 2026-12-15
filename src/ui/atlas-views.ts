@@ -1,12 +1,12 @@
-import { resourceOutlook, ECONOMY_LAW_FACTORS } from './industrial-core';
-import { CONSCRIPTION } from './manpower';
-import { STOCKS } from './industry-types';
-import { equipmentDemand } from './industrial-ai';
-import { equipmentReadiness } from './equipment';
+import { resourceOutlook, ECONOMY_LAW_FACTORS } from '../economy/industrial-core';
+import { CONSCRIPTION } from '../personnel/manpower';
+import { STOCKS } from '../economy/industry-types';
+import { equipmentDemand } from '../economy/industrial-ai';
+import { equipmentReadiness } from '../economy/equipment';
 import { formatCompact } from './ui-format';
-import { equipmentIcon, nationFlag } from './ui-assets';
-import type { Nation, World, Unit } from './types';
-import { atWar } from './types';
+import { equipmentIcon, nationFlag } from '../ui-assets';
+import type { Nation, World, Unit } from '../types';
+import { atWar } from '../types';
 const esc = (x: unknown) =>
     String(x ?? '').replace(
         /[&<>"']/g,

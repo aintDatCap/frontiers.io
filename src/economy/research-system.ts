@@ -1,9 +1,9 @@
-import { reserveEquipmentShipment } from './strategy';
+import { reserveEquipmentShipment } from '../politics/strategy';
 import { TECHS } from './economy';
-import { governmentModifiers } from './government';
+import { governmentModifiers } from '../politics/government';
 import { addResource, allocateWork, dockAvailableCapacity, industry } from './industrial-core';
 import { SECTORS, type EquipmentModel, type Recipe, type Sector } from './industry-types';
-import { atWar, leadershipShare, note, type Nation, type World } from './types';
+import { atWar, leadershipShare, note, type Nation, type World } from '../types';
 
 export const RESEARCH_DOMAINS = [
     'land',
@@ -277,11 +277,6 @@ export interface ResearchState {
     spent: number;
     work: number;
     lastDay: number;
-}
-declare module './types' {
-    interface Nation {
-        researchSystem?: ResearchState;
-    }
 }
 export function researchState(n: Nation): ResearchState {
     return (n.researchSystem ??= {

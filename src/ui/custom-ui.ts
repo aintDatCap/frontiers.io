@@ -1,12 +1,12 @@
-import { formatManpower } from './manpower';
+import { formatManpower } from '../personnel/manpower';
 import {
     createCustomSetup,
     validateCustomSetup,
     CUSTOM_TECH_OPTIONS,
     CUSTOM_DEPLOYMENT_OPTIONS,
     type CustomSetup,
-} from './custom';
-import type { World } from './types';
+} from '../custom';
+import type { World } from '../types';
 const esc = (x: unknown) =>
     String(x ?? '').replace(
         /[&<>"']/g,

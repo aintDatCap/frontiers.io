@@ -1,4 +1,4 @@
-import type { Province } from './types';
+import type { Province } from '../types';
 
 /** Inclusive shortest route, with all starts seeded and numeric ID tie-breaking. */
 export function orderedRoute(

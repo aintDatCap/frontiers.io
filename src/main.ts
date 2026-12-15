@@ -1,14 +1,14 @@
-import { researchPartnerAllowed } from './research-system';
+import { researchPartnerAllowed } from './economy/research-system';
 import {
     resourceAlerts,
     nationalBriefing,
     forceHierarchy,
     nationalLaws,
     lawChoices,
-} from './atlas-views';
-import { formatCompact, formatInput } from './ui-format';
-import { researchCatalog } from './research-system';
-import { provinceIndustrialCapacity } from './industrial-core';
+} from './ui/atlas-views';
+import { formatCompact, formatInput } from './ui/ui-format';
+import { researchCatalog } from './economy/research-system';
+import { provinceIndustrialCapacity } from './economy/industrial-core';
 import {
     resourceIcon,
     nationFlag,
@@ -17,7 +17,7 @@ import {
     navIcon,
     controlIcon,
 } from './ui-assets';
-import { primaryNav, secondaryNav, viewTitle, isMapView } from './ui-shell';
+import { primaryNav, secondaryNav, viewTitle, isMapView } from './ui/ui-shell';
 import {
     formatManpower,
     manpowerSummary,
@@ -29,11 +29,11 @@ import {
     disbandUnit,
     CONSCRIPTION,
     reinforcementPriority,
-} from './manpower';
-import { populationAt } from './population';
+} from './personnel/manpower';
+import { populationAt } from './personnel/population';
 import { decodeMapData } from './map-raster';
-import { belongsToGroup } from './theaters';
-import { customPage, customCountryResults } from './custom-ui';
+import { belongsToGroup } from './command/theaters';
+import { customPage, customCountryResults } from './ui/custom-ui';
 import './style.css';
 import './atlas-layout.css';
 import { installInterfaceTooltips } from './ui-tooltip';
@@ -48,12 +48,12 @@ import {
     modelComparison,
     handleResearchAction,
     setResearchPartner,
-} from './industry-ui';
+} from './ui/industry-ui';
 import {
     bindIndustryPanel,
     resetIndustryWorkflows,
     syncIndustryAllocationInputs,
-} from './industry-workflows';
+} from './ui/industry-workflows';
 import { newWorld, tick, availableScenarios, resources, save, load, type MapData } from './game';
 import { WarMap, type MapMode } from './map';
 import {
@@ -66,7 +66,12 @@ import {
     type Province,
     type Unit,
 } from './types';
-import { BUILD_ITEMS, queueProduction, queueFormationBatch, deployFormationEarly } from './economy';
+import {
+    BUILD_ITEMS,
+    queueProduction,
+    queueFormationBatch,
+    deployFormationEarly,
+} from './economy/economy';
 import {
     newRecruitDraft,
     recruitmentPanel,
@@ -74,9 +79,9 @@ import {
     recruitSite,
     formationPreview,
     constructionPanel,
-} from './recruitment-ui';
-import { equipmentReadiness, equipmentRequirements, queueRefit } from './equipment';
-import { issueOrders, previewOrders, haltUnits, BRIGADES, battleDetails } from './military';
+} from './ui/recruitment-ui';
+import { equipmentReadiness, equipmentRequirements, queueRefit } from './economy/equipment';
+import { issueOrders, previewOrders, haltUnits, BRIGADES, battleDetails } from './command/military';
 import {
     ensureStrategy,
     tradeOffer,
@@ -86,7 +91,7 @@ import {
     mobilize,
     setTradeEmbargo,
     cancelTrade,
-} from './strategy';
+} from './politics/strategy';
 import {
     ensureOperations,
     MISSIONS,
@@ -94,9 +99,9 @@ import {
     previewMissions,
     changeBrigades,
     assignHQ,
-} from './operations';
+} from './command/operations';
 import { loadLocalMap } from './local-map';
-import { influence } from './diplomacy';
+import { influence } from './politics/diplomacy';
 import {
     ensureGovernment,
     PARTIES,
@@ -107,7 +112,7 @@ import {
     appointMinister,
     setOccupationPolicy,
     holdElection,
-} from './government';
+} from './politics/government';
 import {
     createCustomSetup,
     validateCustomSetup,
@@ -124,7 +129,7 @@ import {
     DIPLO_ACTIONS,
     takeDecision,
     diplomacyAction,
-} from './campaign';
+} from './politics/campaign';
 import {
     ensurePlans,
     createPlan,
@@ -136,7 +141,7 @@ import {
     type PlanIntent,
     removePlan,
     visibleProvinceIds,
-} from './plans';
+} from './command/plans';
 
 const LEADERSHIP_PRESETS: Record<
     string,

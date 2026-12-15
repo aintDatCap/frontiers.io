@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { newWorld } from '../src/game';
-import { industry, initializeIndustry } from '../src/industrial-core';
+import { industry, initializeIndustry } from '../src/economy/industrial-core';
 import {
     initializeEquipment,
     equipCompletedUnit,
     queueLine,
     dailyProductionLines,
     updateLine,
-} from '../src/equipment';
-import { cancelProduction } from '../src/manpower';
-import { MATERIALS } from '../src/industry-types';
+} from '../src/economy/equipment';
+import { cancelProduction } from '../src/personnel/manpower';
+import { MATERIALS } from '../src/economy/industry-types';
 import {
     advanceNavalJob,
     allocateNavalRefit,
@@ -18,7 +18,7 @@ import {
     militaryHull,
     navalJobEligible,
     type NavalJob,
-} from '../src/naval-equipment';
+} from '../src/economy/naval-equipment';
 import type { Nation, Province, Unit, World } from '../src/types';
 
 function fixture(): World {

@@ -1,3 +1,4 @@
+import { provinceIndex } from '../province-index';
 import { convoyDeliveredCapacity, landSupplyPaths } from './logistics-network';
 import { orderedRoute } from './route-search';
 import {
@@ -5,10 +6,10 @@ import {
     commandRoot,
     recordCombatAttribution,
     type DamageAttribution,
-} from './manpower';
-import { releaseSiteCommitments } from './industry-establishments';
-import { hasMilitaryAccess } from './campaign';
-import { equipmentFamilyReadiness, equipmentReadiness, equipmentStats } from './equipment';
+} from '../personnel/manpower';
+import { releaseSiteCommitments } from '../economy/industry-establishments';
+import { hasMilitaryAccess } from '../politics/campaign';
+import { equipmentFamilyReadiness, equipmentReadiness, equipmentStats } from '../economy/equipment';
 import {
     type World,
     type Unit,
@@ -19,8 +20,8 @@ import {
     clearUnitCommand,
     holdUnitCommand,
     setUnitCommand,
-} from './types';
-import { ensureStrategy, type StrategyState } from './strategy';
+} from '../types';
+import { ensureStrategy, type StrategyState } from '../politics/strategy';
 
 // Original game balance values; not real-world combat estimates.
 export const BRIGADES = [
@@ -374,17 +375,6 @@ const friendly = (w: World, a: string, b: string) =>
     a === b || (!!w.nations[b] && hasMilitaryAccess(w, a, b));
 const land = (u: Unit) => u.kind === 'land' || u.kind === 'hq';
 const domain = (u: Unit) => (land(u) ? 'land' : (u.kind as 'air' | 'naval'));
-// Province objects are stable during a campaign; replacement of the array (load/new
-// world) creates a fresh index. Changes to controllers/infrastructure remain visible.
-const maps = new WeakMap<Province[], Map<number, Province>>();
-const map = (w: World) => {
-    let index = maps.get(w.provinces);
-    if (!index || index.size !== w.provinces.length) {
-        index = new Map(w.provinces.map((p) => [p.id, p]));
-        maps.set(w.provinces, index);
-    }
-    return index;
-};
 function allowed(w: World, u: Unit, p: Province, final: boolean): boolean {
     if (land(u))
         return (
@@ -404,7 +394,7 @@ export function previewMove(
     friendlyOnly = false,
 ): number[] | undefined {
     const u = w.units.find((x) => x.id === unitId && x.tag === tag && x.strength > 0),
-        ps = map(w);
+        ps = provinceIndex(w);
     if (!u || !ps.has(target) || !ps.has(u.province) || carrierReserved(w, unitId)) return;
     if (target === u.province) return [];
     const legal = (p: Province, final: boolean) =>
@@ -440,7 +430,7 @@ export function movementRouteLegal(
     route: readonly number[],
     friendlyOnly = false,
 ): boolean {
-    const ps = map(w);
+    const ps = provinceIndex(w);
     let previous = ps.get(u.province);
     if (!previous) return false;
     const seen = new Set([u.province]);
@@ -476,7 +466,7 @@ export function issueMovementRoute(
     friendlyOnly = false,
 ): boolean {
     const u = w.units.find((x) => x.id === unitId && x.tag === tag && x.strength > 0);
-    const ps = map(w);
+    const ps = provinceIndex(w);
     if (!u || carrierReserved(w, unitId) || !ps.has(u.province)) return false;
     if (
         authority.kind !== 'manual' &&
@@ -549,7 +539,7 @@ const motorized = (u: Unit) =>
 const stop = (u: Unit) => holdUnitCommand(u, 'invalid');
 const level = (w: World, u: Unit, key: string) =>
     Math.min(20, Math.max(0, w.nations[u.tag]?.tech[key] ?? 0));
-function command(u: Unit, ps: Map<number, Province>, units: Map<number, Unit>): number {
+function command(u: Unit, ps: ReadonlyMap<number, Province>, units: Map<number, Unit>): number {
     const seen = new Set([u.id]);
     let parent = u.parent,
         bonus = 1;
@@ -646,7 +636,7 @@ function effectiveness(
     s: Stats,
     p: Province,
     strategy: StrategyState,
-    ps: Map<number, Province>,
+    ps: ReadonlyMap<number, Province>,
     units: Map<number, Unit>,
     attacking: boolean,
 ): number {
@@ -740,7 +730,7 @@ function retreat(
     w: World,
     u: Unit,
     p: Province,
-    ps: Map<number, Province>,
+    ps: ReadonlyMap<number, Province>,
     at: Map<number, Unit[]>,
 ): void {
     const dest = [...p.neighbors]
@@ -788,7 +778,7 @@ function retreat(
     }
 }
 export function hourlyMilitary(w: World): void {
-    const ps = map(w),
+    const ps = provinceIndex(w),
         strategy = ensureStrategy(w);
     const ordered = [...w.units].sort((a, b) => a.id - b.id).filter((u) => u.strength > 0);
     const at = indexUnits(ordered),
@@ -1058,9 +1048,7 @@ export function hourlyMilitary(w: World): void {
 }
 export function dailySupply(w: World): void {
     const byId = new Map(w.units.map((u) => [u.id, u]));
-    const ps = map(w),
-        reach = new Map<string, Set<number>>(),
-        seaReach = new Map<string, Set<number>>();
+    const ps = provinceIndex(w);
     const strategy = ensureStrategy(w);
     const convoys = new Map<string, StrategyState['convoys']>();
     type Convoy = StrategyState['convoys'][number];
@@ -1076,27 +1064,23 @@ export function dailySupply(w: World): void {
     for (const p of w.provinces) p.supply = 0;
     for (const n of Object.values(w.nations)) {
         const path = landSupplyPaths(w, n, ps, convoys.get(n.tag) ?? []);
-        const seen = new Set(path.keys());
         paths.set(n.tag, path);
-        reach.set(n.tag, seen);
-        for (const id of seen) {
+        for (const id of path.keys()) {
             const p = ps.get(id)!;
             p.supply = Math.max(p.supply, clamp(p.infrastructure));
         }
         // Bounded sea transit range from every connected friendly port.
-        const seas = new Set<number>(),
-            queue: { id: number; distance: number }[] = [];
+        const queue: { id: number; distance: number }[] = [];
         const seaPaths = new Map<number, Convoy[]>();
         transit.set(n.tag, seaPaths);
         const maxRange = 12 + Math.min(8, Math.max(0, n.tech.naval ?? 0));
         const addSea = (id: number, distance: number, via: Convoy[]) => {
-            if (!seas.has(id) && ps.get(id)?.terrain === 'sea') {
-                seas.add(id);
+            if (!seaPaths.has(id) && ps.get(id)?.terrain === 'sea') {
                 seaPaths.set(id, via);
                 queue.push({ id, distance });
             }
         };
-        for (const id of seen) {
+        for (const id of path.keys()) {
             const p = ps.get(id)!;
             if (p.port > 0)
                 for (const neighbor of p.neighbors) addSea(neighbor, 1, path.get(id) ?? []);
@@ -1107,7 +1091,6 @@ export function dailySupply(w: World): void {
                 for (const neighbor of ps.get(id)!.neighbors)
                     addSea(neighbor, distance + 1, seaPaths.get(id) ?? []);
         }
-        seaReach.set(n.tag, seas);
     }
     for (const u of [...w.units].sort((a, b) => a.id - b.id)) {
         if (u.strength <= 0) continue;
@@ -1115,7 +1098,7 @@ export function dailySupply(w: World): void {
             p = ps.get(u.province);
         const connected = !!(
             p &&
-            (reach.get(u.tag)?.has(p.id) || (u.kind === 'naval' && seaReach.get(u.tag)?.has(p.id)))
+            (paths.get(u.tag)?.has(p.id) || (u.kind === 'naval' && transit.get(u.tag)?.has(p.id)))
         );
         const demand = Math.max(1, u.brigades.length);
         const via = paths.get(u.tag)?.get(u.province) ?? transit.get(u.tag)?.get(u.province) ?? [];

@@ -1,11 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { newWorld } from '../src/game';
-import { belongsToGroup } from '../src/theaters';
-import { createPlan, preparePlan, executePlan, hourlyPlans } from '../src/plans';
-import { assignHQ } from '../src/operations';
-import { declareWar, peace } from '../src/diplomacy';
-import { hourlyMilitary } from '../src/military';
+import { belongsToGroup } from '../src/command/theaters';
+import { createPlan, preparePlan, executePlan, hourlyPlans } from '../src/command/plans';
+import { assignHQ } from '../src/command/operations';
+import { declareWar, peace } from '../src/politics/diplomacy';
+import { hourlyMilitary } from '../src/command/military';
 import type { Province } from '../src/types';
 const p = (id: number, tag: string, neighbors: number[]): Province => ({
     id,

@@ -1,11 +1,21 @@
-import { reinforcePersonnel, targetPersonnel, personnel, setPersonnel } from './manpower';
-import { orderedRoute } from './route-search';
-import { leadershipShare } from './types';
-import { atWar, note, type World, type Resource, type Nation, type Province } from './types';
-import { MATERIALS, INDUSTRIAL_MANAGEMENT, type Input, type TradePolicy } from './industry-types';
-import { reserveTarget } from './industrial-core';
+import {
+    reinforcePersonnel,
+    targetPersonnel,
+    personnel,
+    setPersonnel,
+} from '../personnel/manpower';
+import { orderedRoute } from '../command/route-search';
+import { leadershipShare } from '../types';
+import { atWar, note, type World, type Resource, type Nation, type Province } from '../types';
+import {
+    MATERIALS,
+    INDUSTRIAL_MANAGEMENT,
+    type Input,
+    type TradePolicy,
+} from '../economy/industry-types';
+import { reserveTarget } from '../economy/industrial-core';
 import { ensureCampaign, hasMilitaryAccess } from './campaign';
-import { missionOf } from './types';
+import { missionOf } from '../types';
 
 // Additive campaign approximations, not a reproduction of TFH formulas.
 export interface TradeDeal {
@@ -67,8 +77,7 @@ export interface StrategyState {
     };
 }
 export function ensureStrategy(w: World): StrategyState {
-    const extended = w as World & { strategy?: StrategyState };
-    return (extended.strategy ??= {
+    return (w.strategy ??= {
         trades: [],
         diplomaticPoints: {},
         convoys: [],

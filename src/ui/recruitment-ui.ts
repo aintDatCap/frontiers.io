@@ -8,12 +8,12 @@ import {
     trainingProgressLimit,
     earlyDeploymentRestriction,
     trainingRelocationPreview,
-} from './economy';
-import { equipmentDemand } from './industrial-ai';
-import { equipmentRequirements, trainingEquipmentFraction } from './equipment';
+} from '../economy/economy';
+import { equipmentDemand } from '../economy/industrial-ai';
+import { equipmentRequirements, trainingEquipmentFraction } from '../economy/equipment';
 import { formatCompact, formatQuantity } from './ui-format';
-import { equipmentIcon } from './ui-assets';
-import type { Nation, World, Province } from './types';
+import { equipmentIcon } from '../ui-assets';
+import type { Nation, World, Province } from '../types';
 
 const esc = (x: unknown) =>
     String(x ?? '').replace(

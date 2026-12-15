@@ -1,5 +1,5 @@
 import type { Unit } from '../types';
-import type { EquipmentModel } from '../industry-types';
+import type { EquipmentModel } from '../economy/industry-types';
 export const catalog = {
     infantry: 'land',
     militia: 'land',

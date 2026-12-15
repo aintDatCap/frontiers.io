@@ -1,4 +1,5 @@
-import { establishment } from './personnel-establishment';
+import { queueIndustryProject, runIndustryProjects } from './industrial-projects';
+import { establishment } from '../personnel/personnel-establishment';
 import {
     reservePersonnel,
     reserveNewPersonnel,
@@ -14,21 +15,19 @@ import {
     replacementReach,
     manpowerState,
     unavailableLosses,
-} from './manpower';
-import { governmentModifiers, occupationModifiers } from './government';
-import type { World, Nation, Unit, Province, ProductionJob } from './types';
-import { leadershipShare, note } from './types';
-import { populationAt } from './population';
+} from '../personnel/manpower';
+import { governmentModifiers, occupationModifiers } from '../politics/government';
+import type { World, Nation, Unit, Province, ProductionJob } from '../types';
+import { leadershipShare, note } from '../types';
+import { populationAt } from '../personnel/population';
 import {
     allocateWork,
     beginIndustryDay,
     createSite,
     finishIndustryDay,
     industry,
-    queueIndustryProject,
     runCivilianEconomy,
     runEnergyAndFuel,
-    runIndustryProjects,
 } from './industrial-core';
 import {
     dailyEquipment,
@@ -37,10 +36,10 @@ import {
     trainingEquipmentFraction,
 } from './equipment';
 import { dailyResearch } from './research-system';
-import { settleIndustryTrade } from './strategy';
+import { settleIndustryTrade } from '../politics/strategy';
 import { advanceNavalJob, navalJobEligible } from './naval-equipment';
-import { ensureCampaign } from './campaign';
-import { assignHQ } from './operations';
+import { ensureCampaign } from '../politics/campaign';
+import { assignHQ } from '../command/operations';
 
 type Tech = {
     id: string;
@@ -327,9 +326,8 @@ const practicalKey = (b: BuildItem) =>
               : 'infantry'
           : (b.kind ?? 'construction');
 // Optional practical experience, initialized by completing a production order.
-type PracticalNation = Nation & { practical?: Record<string, number> };
 const practical = (n: Nation, b: BuildItem) =>
-    Math.min(20, positive((n as PracticalNation).practical?.[practicalKey(b)] ?? 0));
+    Math.min(20, positive(n.practical?.[practicalKey(b)] ?? 0));
 // Initial training calibration: one fifth of the officer establishment can be
 // assigned to schools while formation orders exist; the remainder serves units.
 // A work unit uses the same normalized instructor demand as the formation catalog.
@@ -558,7 +556,7 @@ function complete(w: World, n: Nation, b: BuildItem, p: Province, j: ProductionJ
         if (j.deploymentHQ !== undefined && !assignHQ(w, u.id, j.deploymentHQ))
             note(w, n.tag + ': ' + u.name + ' deployed independently; designated HQ unavailable.');
     }
-    const knowledge = ((n as PracticalNation).practical ??= {});
+    const knowledge = (n.practical ??= {});
     knowledge[practicalKey(b)] = Math.min(20, practical(n, b) + 1);
     note(w, n.tag + ': completed ' + b.name);
 }
@@ -725,7 +723,7 @@ export function dailyEconomy(w: World): void {
     });
     settleIndustryTrade(w);
     for (const n of Object.values(w.nations).sort((a, b) => a.tag.localeCompare(b.tag))) {
-        const knowledge = (n as PracticalNation).practical;
+        const knowledge = n.practical;
         if (knowledge)
             for (const k of Object.keys(knowledge))
                 knowledge[k] = Math.max(0, knowledge[k] * 0.9995);
@@ -758,7 +756,7 @@ export function dailyEconomy(w: World): void {
         }
         // Replacement and training equipment compete in one physical settlement.
         // Reserve personnel before admitting a valid non-naval job to the pool.
-        const reach = replacementReach(w, n);
+        const reach = replacementReach(w, n, provinces);
         const trainees = n.production.flatMap((job) => {
             const b = BUILD_ITEMS.find((x) => x.id === job.item);
             if (

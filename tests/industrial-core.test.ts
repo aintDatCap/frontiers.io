@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newWorld, save, load, tick } from '../src/game';
-import { dailyEconomy } from '../src/economy';
-import { industryPanel } from '../src/industry-ui';
+import { dailyEconomy } from '../src/economy/economy';
+import { industryPanel } from '../src/ui/industry-ui';
 import {
     damageProvinceIndustry,
     provinceIndustrialCapacity,
@@ -16,12 +16,12 @@ import {
     reserveDays,
     reserveTarget,
     resourceOutlook,
-} from '../src/industrial-core';
+} from '../src/economy/industrial-core';
 import {
     queueIndustryProject,
     runIndustryProjects,
     cancelIndustryProject,
-} from '../src/industrial-projects';
+} from '../src/economy/industrial-projects';
 import {
     dailyEquipment,
     dailyProductionLines,
@@ -29,10 +29,10 @@ import {
     runEquipmentOrders,
     queueLine,
     updateLine,
-} from '../src/equipment';
-import { dailyResearch, queueResearchGoal, researchState } from '../src/research-system';
-import { lineEstablishments } from '../src/industry-establishments';
-import { SECTORS, MATERIALS } from '../src/industry-types';
+} from '../src/economy/equipment';
+import { dailyResearch, queueResearchGoal, researchState } from '../src/economy/research-system';
+import { lineEstablishments } from '../src/economy/industry-establishments';
+import { SECTORS, MATERIALS } from '../src/economy/industry-types';
 import type { Province } from '../src/types';
 const p = (id: number, tag: string): Province => ({
     id,

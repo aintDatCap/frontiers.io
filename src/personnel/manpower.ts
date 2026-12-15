@@ -1,11 +1,14 @@
-import { occupationModifiers } from './government';
-import { applyEquipmentDamage, refundJobEquipment, refundUnitEquipment } from './equipment';
-import { activeOperations } from './types';
-import { reconcilePlanMembership } from './plans';
-import type { CampaignState } from './campaign';
-import { landSupplyPaths } from './logistics-network';
-import { ensureStrategy } from './strategy';
-import type { Nation, Province, Unit, World, ProductionJob } from './types';
+import { occupationModifiers } from '../politics/government';
+import {
+    applyEquipmentDamage,
+    refundJobEquipment,
+    refundUnitEquipment,
+} from '../economy/equipment';
+import { activeOperations } from '../types';
+import { reconcilePlanMembership } from '../command/plans';
+import { landSupplyPaths } from '../command/logistics-network';
+import { ensureStrategy } from '../politics/strategy';
+import type { Nation, Province, Unit, World, ProductionJob } from '../types';
 import { seedPopulation, populationAt } from './population';
 
 import { establishment } from './personnel-establishment';
@@ -261,15 +264,12 @@ export function commandRoot(u: Unit, units: ReadonlyMap<number, Unit>): number {
     return root;
 }
 /** Fresh capital/convoy connectivity; buffered unit supply alone is not reachability. */
-export function replacementReach(w: World, n: Nation): ReadonlySet<number> {
-    return new Set(
-        landSupplyPaths(
-            w,
-            n,
-            new Map(w.provinces.map((p) => [p.id, p])),
-            ensureStrategy(w).convoys,
-        ).keys(),
-    );
+export function replacementReach(
+    w: World,
+    n: Nation,
+    provinces: ReadonlyMap<number, Province> = new Map(w.provinces.map((p) => [p.id, p])),
+): ReadonlySet<number> {
+    return new Set(landSupplyPaths(w, n, provinces, ensureStrategy(w).convoys).keys());
 }
 
 export function canReceiveReplacements(
@@ -456,7 +456,7 @@ export function disbandUnit(w: World, id: number): boolean {
     )
         return false;
     if (activeOperations(w).some((o) => o.unitId === id || o.carrier === id)) return false;
-    const campaign = (w as World & { campaign?: CampaignState }).campaign;
+    const campaign = w.campaign;
     if (campaign?.observation) delete campaign.observation.units[id];
     refundUnitEquipment(n, u);
     n.resources.manpower += personnel(u);

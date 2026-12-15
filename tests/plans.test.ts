@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newWorld } from '../src/game.ts';
 import { type Province, type Unit, warKey } from '../src/types.ts';
-import { setSpyMission } from '../src/strategy.ts';
+import { setSpyMission } from '../src/politics/strategy.ts';
 import {
     ensurePlans,
     createPlan,
@@ -14,8 +14,8 @@ import {
     removePlan,
     hourlyPlans,
     visibleProvinceIds,
-} from '../src/plans.ts';
-import { haltUnits, issueOrders, previewOrders } from '../src/military.ts';
+} from '../src/command/plans.ts';
+import { haltUnits, issueOrders, previewOrders } from '../src/command/military.ts';
 
 function province(id: number, owner: string, neighbors: number[]): Province {
     return {

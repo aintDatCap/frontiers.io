@@ -1,8 +1,8 @@
 import { formatQuantity } from './ui-format';
-import { SECTORS, type ProductionLine } from './industry-types';
-import type { Nation, World } from './types';
-import { availableEstablishments, freeEstablishmentsAt } from './industry-establishments';
-import { industrialProjectWork } from './industrial-projects';
+import { SECTORS, type ProductionLine } from '../economy/industry-types';
+import type { Nation, World } from '../types';
+import { availableEstablishments, freeEstablishmentsAt } from '../economy/industry-establishments';
+import { industrialProjectWork } from '../economy/industrial-projects';
 
 const fmt = (n: number) => formatQuantity(n, 2);
 let sectorFilter = '';

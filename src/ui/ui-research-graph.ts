@@ -3,9 +3,9 @@ import {
     researchState,
     researchDomain,
     researchGoalPath,
-} from './research-system';
-import type { Nation } from './types';
-import { equipmentIcon, industryIcon, researchIcon } from './ui-assets';
+} from '../economy/research-system';
+import type { Nation } from '../types';
+import { equipmentIcon, industryIcon, researchIcon } from '../ui-assets';
 
 type Technology = ReturnType<typeof researchCatalog>[number];
 const esc = (x: string) =>

@@ -12,10 +12,15 @@ import {
     tradeOffer,
     cancelTrade,
     settleIndustryTrade,
-} from '../src/strategy';
-import { assignHQ, ensureOperations, hourlyOperations, orderMission } from '../src/operations';
-import { hourlyMilitary } from '../src/military';
-import { equipmentRequirements } from '../src/equipment';
+} from '../src/politics/strategy';
+import {
+    assignHQ,
+    ensureOperations,
+    hourlyOperations,
+    orderMission,
+} from '../src/command/operations';
+import { hourlyMilitary } from '../src/command/military';
+import { equipmentRequirements } from '../src/economy/equipment';
 
 function fixture(): World {
     const province = (

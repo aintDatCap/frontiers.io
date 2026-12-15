@@ -12,7 +12,7 @@ import {
     setOccupationPolicy,
     occupationModifiers,
     PARTIES,
-} from '../src/government';
+} from '../src/politics/government';
 
 function nation(tag: string): Nation {
     return {

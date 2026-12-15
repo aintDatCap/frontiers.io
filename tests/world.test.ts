@@ -1,13 +1,13 @@
-import { provinceIndustrialCapacity } from '../src/industrial-core';
+import { provinceIndustrialCapacity } from '../src/economy/industrial-core';
 import { decodeMapData } from '../src/map-raster';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { newWorld, tick, save, load, scenarios, type MapData } from '../src/game';
 import { checkMap } from '../src/validation';
-import { diplomacyAction, ensureCampaign, takeDecision } from '../src/campaign';
-import { issueOrder } from '../src/military';
-import { runIndustryProjects } from '../src/industrial-projects';
+import { diplomacyAction, ensureCampaign, takeDecision } from '../src/politics/campaign';
+import { issueOrder } from '../src/command/military';
+import { runIndustryProjects } from '../src/economy/industrial-projects';
 import { atWar } from '../src/types';
 const data: MapData = decodeMapData(
     JSON.parse(fs.readFileSync(new URL('../public/map.json', import.meta.url), 'utf8')),

@@ -9,8 +9,8 @@ import {
     populationTotals,
     trainingPersonnel,
     unavailableLosses,
-} from '../src/manpower';
-import { queueResearchGoal } from '../src/research-system';
+} from '../src/personnel/manpower';
+import { queueResearchGoal } from '../src/economy/research-system';
 import { applyCustomSetup, createCustomSetup } from '../src/custom';
 import type { World } from '../src/types';
 

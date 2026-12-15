@@ -1,7 +1,7 @@
-import { provinceIndustrialCapacity } from './industrial-core';
-import { clearResearchGoals } from './research-system';
-import { queueIndustryProject } from './industrial-projects';
-import { cancelProduction } from './manpower';
+import { provinceIndustrialCapacity } from '../economy/industrial-core';
+import { clearResearchGoals } from '../economy/research-system';
+import { queueIndustryProject } from '../economy/industrial-projects';
+import { cancelProduction } from '../personnel/manpower';
 import {
     atWar,
     clearUnitCommand,
@@ -12,9 +12,9 @@ import {
     type Nation,
     type Unit,
     type Province,
-} from './types';
+} from '../types';
 import { declareWar, peace } from './diplomacy';
-import { reconcilePlanOrders } from './plans';
+import { reconcilePlanOrders } from '../command/plans';
 
 type Policy = 'civilian' | 'mobilization' | 'industry' | 'logistics';
 type Pact = 'nonaggression' | 'access' | 'guarantee' | 'lend-lease';
@@ -103,10 +103,9 @@ function stats(s: CampaignState, tag: string) {
     return (s.statistics[tag] ??= blankStats());
 }
 export function ensureCampaign(w: World): CampaignState {
-    const x = w as World & { campaign?: CampaignState };
-    if (x.campaign) return x.campaign;
+    if (w.campaign) return w.campaign;
     const opponents = enemies(w, w.player);
-    x.campaign = {
+    w.campaign = {
         version: 1,
         startedDay: dayOf(w),
         lastDay: -1,
@@ -125,7 +124,7 @@ export function ensureCampaign(w: World): CampaignState {
         opponents,
     };
     recordWarStats(w);
-    return x.campaign;
+    return w.campaign;
 }
 const relation = (a: Nation, b: Nation, delta: number) => {
     a.relations[b.tag] = clamp((a.relations[b.tag] ?? 0) + delta, -100, 100);

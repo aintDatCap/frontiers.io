@@ -5,7 +5,7 @@ import {
     type Sector,
     type Sectors,
 } from './industry-types';
-import type { Nation, Province, World } from './types';
+import type { Nation, Province, World } from '../types';
 import { phaseRequirements, researchCatalog, researchGoalPath } from './research-system';
 
 /** One establishment represents one unit of nominal daily work before modifiers. */

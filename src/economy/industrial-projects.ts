@@ -1,7 +1,7 @@
 import { MATERIALS, SECTORS, type IndustryProject, type Sector } from './industry-types';
 import { allocateConversionWork, allocateWork, createSite, industry } from './industrial-core';
 import { freeEstablishmentsAt, industrialServiceSectors } from './industry-establishments';
-import { note, type Nation, type Province, type World } from './types';
+import { note, type Nation, type Province, type World } from '../types';
 const total = (p: Province) => SECTORS.reduce((s, k) => s + (p.industry?.installed[k] ?? 0), 0);
 const tech = (n: Nation, id: string) => Math.min(20, Math.max(0, n.tech[id] ?? 0));
 export type IndustryProjectRequest = Omit<IndustryProject, 'id' | 'progress' | 'work'>;

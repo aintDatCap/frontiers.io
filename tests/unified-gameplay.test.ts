@@ -1,20 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newWorld, tick, save, load, type MapData } from '../src/game';
-import { queueFormationBatch } from '../src/economy';
-import { queueResearchGoal, setResearchPolicy } from '../src/research-system';
-import { industry, INPUTS } from '../src/industrial-core';
+import { queueFormationBatch } from '../src/economy/economy';
+import { queueResearchGoal, setResearchPolicy } from '../src/economy/research-system';
+import { industry, INPUTS } from '../src/economy/industrial-core';
 import {
     queueLine,
     equipmentRequirements,
     equipmentReadiness,
     applyEquipmentDamage,
-} from '../src/equipment';
-import { availableEstablishments } from '../src/industry-establishments';
-import { createPlan, preparePlan, executePlan, hourlyPlans } from '../src/plans';
-import { declareWar } from '../src/diplomacy';
-import { assignHQ } from '../src/operations';
-import { haltUnits, hourlyMilitary } from '../src/military';
+} from '../src/economy/equipment';
+import { availableEstablishments } from '../src/economy/industry-establishments';
+import { createPlan, preparePlan, executePlan, hourlyPlans } from '../src/command/plans';
+import { declareWar } from '../src/politics/diplomacy';
+import { assignHQ } from '../src/command/operations';
+import { haltUnits, hourlyMilitary } from '../src/command/military';
 
 function scenario(): MapData {
     return {

@@ -1,5 +1,5 @@
-import type { World, Province, Resource, Unit } from './types';
-import { warKey, clearUnitCommand } from './types';
+import type { World, Province, Resource, Unit } from '../types';
+import { warKey, clearUnitCommand } from '../types';
 
 // Synthetic campaign presets: these are game-balance estimates, not a
 // historical database. The fallback raster uses modern outlines and coarse

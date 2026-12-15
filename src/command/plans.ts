@@ -1,3 +1,4 @@
+import { provinceIndex } from '../province-index';
 import {
     type World,
     type Unit,
@@ -8,9 +9,8 @@ import {
     clearUnitCommand,
     setUnitCommand,
     holdUnitCommand,
-} from './types';
-import type { StrategyState } from './strategy';
-import { hasMilitaryAccess } from './campaign';
+} from '../types';
+import { hasMilitaryAccess } from '../politics/campaign';
 import { movementRouteLegal, previewMove } from './military';
 import { belongsToGroup, ownCommandGroup } from './theaters';
 
@@ -37,11 +37,6 @@ export interface PlansState {
     nextPlanId: number;
     plans: OperationalPlan[];
 }
-declare module './types' {
-    interface World {
-        plans?: PlansState;
-    }
-}
 export function ensurePlans(w: World): PlansState {
     return (w.plans ??= { nextPlanId: 1, plans: [] });
 }
@@ -58,15 +53,6 @@ const validColor = (color: PlanColor) =>
     typeof color === 'number'
         ? Number.isInteger(color) && color >= 0 && color <= 0xffffff
         : typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color);
-const provinceIndexes = new WeakMap<World['provinces'], Map<number, World['provinces'][number]>>();
-function provinceIndex(w: World) {
-    let index = provinceIndexes.get(w.provinces);
-    if (!index || index.size !== w.provinces.length) {
-        index = new Map(w.provinces.map((p) => [p.id, p]));
-        provinceIndexes.set(w.provinces, index);
-    }
-    return index;
-}
 function geometryReason(w: World, tag: string, intent: PlanIntent, requireBorder = true): string {
     const ps = provinceIndex(w);
     if (!intent.front.length || new Set(intent.front).size !== intent.front.length)
@@ -560,7 +546,7 @@ export function visibleProvinceIds(w: World, tag: string): Set<number> {
     for (const p of w.provinces) if (friendly.has(p.controller)) visible.add(p.id);
 
     const militaryTargets = new Set(
-        ((w as World & { strategy?: StrategyState }).strategy?.intelligence ?? [])
+        (w.strategy?.intelligence ?? [])
             .filter((m) => m.tag === tag && m.mission === 'military' && m.priority > 0)
             .map((m) => m.target),
     );

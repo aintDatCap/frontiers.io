@@ -1,12 +1,13 @@
+import { provinceIndex } from '../src/province-index';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newWorld, tick, save, load } from '../src/game.ts';
-import { dailyEconomy, queueProduction } from '../src/economy.ts';
-import { queueResearchGoal, setResearchPolicy } from '../src/research-system.ts';
-import { INPUTS, allocateWork } from '../src/industrial-core';
-import { phaseRequirements } from '../src/research-system';
-import { issueOrder, hourlyMilitary, dailySupply, previewMove } from '../src/military.ts';
-import { declareWar, peace, dailyPolitics } from '../src/diplomacy.ts';
+import { dailyEconomy, queueProduction } from '../src/economy/economy.ts';
+import { queueResearchGoal, setResearchPolicy } from '../src/economy/research-system.ts';
+import { INPUTS, allocateWork } from '../src/economy/industrial-core';
+import { phaseRequirements } from '../src/economy/research-system';
+import { issueOrder, hourlyMilitary, dailySupply, previewMove } from '../src/command/military.ts';
+import { declareWar, peace, dailyPolitics } from '../src/politics/diplomacy.ts';
 import { atWar, setLeadershipBudget, type Province } from '../src/types.ts';
 
 function province(id: number, owner: string, neighbors: number[], sea = false): Province {
@@ -304,4 +305,19 @@ test('movement preserves sparse numeric ties, missing neighbors and air transit 
     w.provinces.find((p) => p.id === 4)!.airbase = 1;
     assert.deepEqual(previewMove(w, 'GER', u.id, 4), [3, 4]);
     assert.deepEqual(previewMove(w, 'GER', u.id, 4, true), [10, 4]);
+});
+
+test('province index shares live canonical objects and refreshes on topology replacement', () => {
+    const w = world();
+    const first = provinceIndex(w);
+    assert.equal(provinceIndex(w), first);
+    w.provinces[0].controller = 'POL';
+    assert.equal(first.get(w.provinces[0].id), w.provinces[0]);
+    assert.equal(first.get(w.provinces[0].id)?.controller, 'POL');
+    w.provinces.push(province(77, 'GER', []));
+    assert.equal(provinceIndex(w).get(77), w.provinces.at(-1));
+    w.provinces = w.provinces.map((p) => ({ ...p }));
+    const replacement = provinceIndex(w);
+    assert.notEqual(replacement, first);
+    assert.equal(replacement.get(77), w.provinces.at(-1));
 });

@@ -14,7 +14,7 @@ import {
     applyTradeProposal,
     setTradePolicy,
     dailyTradeAI,
-} from '../src/strategy';
+} from '../src/politics/strategy';
 
 function province(id: number, tag: string, neighbors: number[], port = 0): Province {
     return {

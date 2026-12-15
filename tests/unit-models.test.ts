@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
-import { BRIGADES } from '../src/military';
+import { BRIGADES } from '../src/command/military';
 import { generate, geometryStats } from '../src/unit-models/generate';
 import {
     archetypeFor,

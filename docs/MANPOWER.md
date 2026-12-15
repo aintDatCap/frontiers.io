@@ -4,7 +4,7 @@ Manpower is a count of individual people, not abstract resource points. The HUD 
 
 ## Population and laws
 
-`src/population.ts` defines rounded synthetic 1936 national and colonial population estimates. They are **not a sourced census or historical provincial population database**. Provincial totals are allocated deterministically using terrain, infrastructure and urban/VP weights. The fallback geography is itself approximate. Overseas boundaries use coarse coordinates. Population grows at a simplified annual 0.8%. Imported HOI3 maps are supported via the same approximate allocator when no population/core metadata is present.
+`src/personnel/population.ts` defines rounded synthetic 1936 national and colonial population estimates. They are **not a sourced census or historical provincial population database**. Provincial totals are allocated deterministically using terrain, infrastructure and urban/VP weights. The fallback geography is itself approximate. Overseas boundaries use coarse coordinates. Population grows at a simplified annual 0.8%. Imported HOI3 maps are supported via the same approximate allocator when no population/core metadata is present.
 
 A nation's recruiting ceiling is the sum of controlled core populations, 5% of owned non-core populations and up to 5% of occupied populations (limited by occupation policy), multiplied by its draft law:
 

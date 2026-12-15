@@ -1,21 +1,27 @@
-import { industrialProjectWork } from './industrial-projects';
+import { queueIndustryProject, cancelIndustryProject } from '../economy/industrial-projects';
+import { industrialProjectWork } from '../economy/industrial-projects';
 import { industryWorkflowView, productionLineComparator } from './industry-workflows';
 import {
     availableEstablishments,
     lineEstablishments,
     controlledEstablishments,
     freeEstablishmentsAt,
-} from './industry-establishments';
+} from '../economy/industry-establishments';
 import { formatQuantity, formatInput, formatCompact } from './ui-format';
-import { equipmentIcon, resourceIcon, industryIcon, researchIcon } from './ui-assets';
+import { equipmentIcon, resourceIcon, industryIcon, researchIcon } from '../ui-assets';
 import { technologyGraph } from './ui-research-graph';
-import { previewImports, applyTradeProposal, setTradePolicy, type TradeProposal } from './strategy';
+import {
+    previewImports,
+    applyTradeProposal,
+    setTradePolicy,
+    type TradeProposal,
+} from '../politics/strategy';
 import {
     industrialDemand,
     planIndustry,
     applyIndustryPlan,
     type IndustryPlan,
-} from './industrial-ai';
+} from '../economy/industrial-ai';
 import {
     researchState,
     researchEstimateDays,
@@ -30,7 +36,7 @@ import {
     reorderResearchGoal,
     licenseResearchModel,
     procureResearchEquipment,
-} from './research-system';
+} from '../economy/research-system';
 import {
     MATERIALS,
     SECTORS,
@@ -39,15 +45,9 @@ import {
     type IndustryProject,
     type ProductionLine,
     type Input,
-} from './industry-types';
-import type { Nation, Province, World } from './types';
-import {
-    queueIndustryProject,
-    cancelIndustryProject,
-    resourceOutlook,
-    reserveDays,
-    RESERVE_DAYS,
-} from './industrial-core';
+} from '../economy/industry-types';
+import type { Nation, Province, World } from '../types';
+import { resourceOutlook, reserveDays, RESERVE_DAYS } from '../economy/industrial-core';
 import {
     queueLine,
     updateLine,
@@ -56,7 +56,7 @@ import {
     switchLine,
     queueRecycle,
     cancelEquipmentOrder,
-} from './equipment';
+} from '../economy/equipment';
 
 const esc = (x: unknown) =>
     String(x ?? '').replace(

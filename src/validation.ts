@@ -1,20 +1,20 @@
-import { industrialProjectWork } from './industrial-projects';
-import { eligibleCohort, establishmentCommitments } from './industry-establishments';
-import { validPlanAuthority } from './plans';
-import { belongsToGroup } from './theaters';
+import { industrialProjectWork } from './economy/industrial-projects';
+import { eligibleCohort, establishmentCommitments } from './economy/industry-establishments';
+import { validPlanAuthority } from './command/plans';
+import { belongsToGroup } from './command/theaters';
 import {
     MATERIALS,
     SECTORS,
     STOCKS,
     RESERVE_POLICIES,
     INDUSTRIAL_MANAGEMENT,
-} from './industry-types';
-import { INPUTS } from './industrial-core';
-import { MISSIONS } from './operations';
-import { validateResearch } from './research-system';
-import { EQUIPMENT_CATALOG, equipmentRequirements } from './equipment';
-import { BUILD_ITEMS, buildPersonnel } from './economy';
-import { PARTIES, MINISTER_ROLES, MINISTERS, OCCUPATION_POLICIES } from './government';
+} from './economy/industry-types';
+import { INPUTS } from './economy/industrial-core';
+import { MISSIONS } from './command/operations';
+import { validateResearch } from './economy/research-system';
+import { EQUIPMENT_CATALOG, equipmentRequirements } from './economy/equipment';
+import { BUILD_ITEMS, buildPersonnel } from './economy/economy';
+import { PARTIES, MINISTER_ROLES, MINISTERS, OCCUPATION_POLICIES } from './politics/government';
 import type { World, Province, Unit, Nation } from './types';
 import type { MapData } from './game';
 const obj = (x: unknown): x is Record<string, unknown> =>
@@ -337,7 +337,7 @@ const warKeys = (value: unknown, tags: Set<string>) =>
     });
 
 function validCampaign(w: World, tags: Set<string>, ids: Set<number>): boolean {
-    const c = (w as World & { campaign?: unknown }).campaign;
+    const c: unknown = w.campaign;
     if (
         !obj(c) ||
         c.version !== 1 ||
@@ -444,8 +444,8 @@ function validCampaign(w: World, tags: Set<string>, ids: Set<number>): boolean {
     const day = dayOf(w);
     const initial = day === c.startedDay;
     const expected = initial ? -1 : day;
-    const government = (w as World & { government?: unknown }).government;
-    const strategy = (w as World & { strategy?: unknown }).strategy;
+    const government: unknown = w.government;
+    const strategy: unknown = w.strategy;
     return (
         c.lastDay === expected &&
         c.lastStatsHour === day * 24 &&
@@ -464,7 +464,7 @@ function validCampaign(w: World, tags: Set<string>, ids: Set<number>): boolean {
 }
 
 function validGovernment(w: World, tags: Set<string>, ids: Set<number>): boolean {
-    const g = (w as World & { government?: unknown }).government;
+    const g: unknown = w.government;
     if (
         !obj(g) ||
         g.version !== 1 ||
@@ -523,7 +523,7 @@ function validGovernment(w: World, tags: Set<string>, ids: Set<number>): boolean
 }
 
 function validOperations(w: World, ids: Set<number>): boolean {
-    const o = (w as World & { operations?: unknown }).operations;
+    const o: unknown = w.operations;
     return (
         obj(o) &&
         !Object.hasOwn(o, 'active') &&
@@ -979,7 +979,7 @@ function validIndustry(n: Nation): boolean {
 }
 
 function validTradeState(w: World, tags: Set<string>, ids: Set<number>): boolean {
-    const x = (w as World & { strategy?: unknown }).strategy;
+    const x: unknown = w.strategy;
     if (
         !obj(x) ||
         !Array.isArray(x.trades) ||

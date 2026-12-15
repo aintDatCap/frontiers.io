@@ -1,4 +1,4 @@
-import type { Unit, World } from './types';
+import type { Unit, World } from '../types';
 
 /** Physical HQs represent group ownership. The hierarchy cannot issue orders. */
 export function ownCommandGroup(w: World, tag: string, id: number): Unit | undefined {

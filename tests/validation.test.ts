@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newWorld, tick, save, load } from '../src/game';
-import { queueProduction } from '../src/economy';
-import { queueIndustryProject } from '../src/industrial-projects';
-import { pauseResearchGoal, queueResearchGoal } from '../src/research-system';
+import { queueProduction } from '../src/economy/economy';
+import { queueIndustryProject } from '../src/economy/industrial-projects';
+import { pauseResearchGoal, queueResearchGoal } from '../src/economy/research-system';
 import type { MapProvince } from '../src/types';
 
 function province(id: number, tag: string, neighbors: number[]): MapProvince {

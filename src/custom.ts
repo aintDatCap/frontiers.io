@@ -1,7 +1,7 @@
 import type { World, Resource, Unit } from './types';
-import { BUILD_ITEMS } from './economy';
-import { researchCatalog } from './research-system';
-import { equipmentRequirements, EQUIPMENT_CATALOG } from './equipment';
+import { BUILD_ITEMS } from './economy/economy';
+import { researchCatalog } from './economy/research-system';
+import { equipmentRequirements, EQUIPMENT_CATALOG } from './economy/equipment';
 
 // Original CGM-inspired budgets; independent categories, no point conversion.
 export const CUSTOM_BUDGETS = Object.freeze({ diplomacy: 20, technology: 20, deployment: 30 });

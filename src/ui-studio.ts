@@ -4,19 +4,19 @@ import './ui-studio.css';
 import manifest from './ui-art-manifest.json';
 import { equipmentIcon, industryIcon, nationFlag, researchIcon, resourceIcon } from './ui-assets';
 import { newWorld } from './game';
-import { dailyEconomy } from './economy';
-import { queueLine } from './equipment';
-import { queueResearchGoal } from './research-system';
+import { dailyEconomy } from './economy/economy';
+import { queueLine } from './economy/equipment';
+import { queueResearchGoal } from './economy/research-system';
 import {
     productionPanel,
     economicAlerts,
     researchPanel,
     handleIndustryAction,
     handleResearchAction,
-} from './industry-ui';
-import { bindIndustryPanel } from './industry-workflows';
-import { formatCompact } from './ui-format';
-import { primaryNav, secondaryNav, viewTitle } from './ui-shell';
+} from './ui/industry-ui';
+import { bindIndustryPanel } from './ui/industry-workflows';
+import { formatCompact } from './ui/ui-format';
+import { primaryNav, secondaryNav, viewTitle } from './ui/ui-shell';
 
 const root = document.getElementById('studio');
 if (!root) throw new Error('Missing Studio root');

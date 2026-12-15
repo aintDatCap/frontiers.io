@@ -45,9 +45,9 @@ augmentation based on heading text where replaced. Preserve drafts and scroll
 while updating live metrics. No full panel rerender every tick, no simulation
 work in render methods, no duplicate authoritative data.
 
-Audit baseline symbols in research-system.ts, industrial-ai.ts, industry-types.ts,
-industry-ui.ts, industry-workflows.ts, main.ts, ui-shell.ts, validation.ts,
-strategy.ts, game.ts and saves.ts. Inventory all callers, tests and scenario/custom
+Audit baseline symbols in src/economy/ (research-system, industrial-ai, industry-types),
+src/ui/ (industry-ui, industry-workflows, ui-shell), src/politics/strategy.ts,
+and src/main.ts, validation.ts, game.ts and saves.ts. Inventory all callers, tests and scenario/custom
 initializers. Replace old per-institute/organization/project funding controls,
 discipline weights, manual institute assignments, manual state programs, old
 channel-specific queue actions, arbitrary stock reserve numbers, redundant

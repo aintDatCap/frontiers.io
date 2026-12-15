@@ -4,19 +4,19 @@ import { performance } from 'node:perf_hooks';
 import { createHash } from 'node:crypto';
 import { newWorld, save, load } from '../src/game';
 import { decodeMapData } from '../src/map-raster';
-import { dailyEconomy } from '../src/economy';
-import { dailySupply } from '../src/military';
-import { dailyStrategy, ensureStrategy, setTradeEmbargo } from '../src/strategy';
-import { dailyAI, declareWar, dailyPolitics } from '../src/diplomacy';
-import { dailyGovernment } from '../src/government';
-import { dailyCampaign } from '../src/campaign';
+import { dailyEconomy } from '../src/economy/economy';
+import { dailySupply } from '../src/command/military';
+import { dailyStrategy, ensureStrategy, setTradeEmbargo } from '../src/politics/strategy';
+import { dailyAI, declareWar, dailyPolitics } from '../src/politics/diplomacy';
+import { dailyGovernment } from '../src/politics/government';
+import { dailyCampaign } from '../src/politics/campaign';
 import {
     finishIndustryDay,
     INPUTS,
     damageProvinceIndustry,
     provinceIndustrialCapacity,
-} from '../src/industrial-core';
-import { SECTORS } from '../src/industry-types';
+} from '../src/economy/industrial-core';
+import { SECTORS } from '../src/economy/industry-types';
 
 const days = Number(process.argv[2] ?? 180);
 const stress = process.argv.includes('--stress');

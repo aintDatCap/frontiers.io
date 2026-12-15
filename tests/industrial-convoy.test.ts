@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { newWorld } from '../src/game';
 import type { Province, World } from '../src/types';
 import { warKey } from '../src/types';
-import { ensureCampaign } from '../src/campaign';
+import { ensureCampaign } from '../src/politics/campaign';
 import {
     addConvoy,
     assignedConvoyFleet,
@@ -16,7 +16,7 @@ import {
     raidConvoys,
     settleIndustryTrade,
     tradeOffer,
-} from '../src/strategy';
+} from '../src/politics/strategy';
 
 function province(id: number, tag: string, neighbors: number[], port = 0): Province {
     return {
@@ -195,7 +195,7 @@ test('cached routes invalidate on port, control, access expiry and war changes',
 });
 
 test('overseas troops share finite delivered cargo; no merchant hull means no supply', async () => {
-    const { dailySupply } = await import('../src/military');
+    const { dailySupply } = await import('../src/command/military');
     const w = fixture(true);
     w.provinces[1].owner = w.provinces[1].controller = 'AAA';
     assert.ok(addConvoy(w, 'AAA', 1, 2));

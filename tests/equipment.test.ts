@@ -1,10 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newWorld } from '../src/game';
-import { BUILD_ITEMS, queueProduction } from '../src/economy';
-import { industry, initializeIndustry } from '../src/industrial-core';
-import { BRIGADES } from '../src/military';
-import { applyPersonnelDamage, cancelProduction, disbandUnit, personnel } from '../src/manpower';
+import { BUILD_ITEMS, queueProduction } from '../src/economy/economy';
+import { industry, initializeIndustry } from '../src/economy/industrial-core';
+import { BRIGADES } from '../src/command/military';
+import {
+    applyPersonnelDamage,
+    cancelProduction,
+    disbandUnit,
+    personnel,
+} from '../src/personnel/manpower';
 import {
     BRIGADE_EQUIPMENT,
     dailyEquipment,
@@ -21,10 +26,10 @@ import {
     switchLine,
     updateLine,
     transferLineEstablishments,
-} from '../src/equipment';
+} from '../src/economy/equipment';
 import type { Nation, ProductionJob, Province, Unit, World } from '../src/types';
-import { MATERIALS, SECTORS } from '../src/industry-types';
-import { lineEstablishments } from '../src/industry-establishments';
+import { MATERIALS, SECTORS } from '../src/economy/industry-types';
+import { lineEstablishments } from '../src/economy/industry-establishments';
 
 function fixture(): World {
     const province = (id: number, tag: string): Province => ({

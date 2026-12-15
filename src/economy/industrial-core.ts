@@ -22,7 +22,7 @@ import type {
     Stock,
     ReservePolicy,
 } from './industry-types';
-import type { Nation, Province, World } from './types';
+import type { Nation, Province, World } from '../types';
 
 export const INPUTS = [...MATERIALS, 'energy', 'fuel', 'supplies', 'money'] as const;
 export const RESERVE_DAYS: Record<ReservePolicy, number> = {
@@ -822,9 +822,4 @@ export function resourceOutlook(n: Nation, key: Input) {
 export function reserveDays(n: Nation, key: Input): number | null {
     return resourceOutlook(n, key).depletion;
 }
-export {
-    queueIndustryProject,
-    cancelIndustryProject,
-    runIndustryProjects,
-} from './industrial-projects';
 export { createSite };

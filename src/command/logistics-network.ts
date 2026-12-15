@@ -1,6 +1,6 @@
-import { hasMilitaryAccess } from './campaign';
-import type { Convoy } from './strategy';
-import type { Nation, Province, World } from './types';
+import { hasMilitaryAccess } from '../politics/campaign';
+import type { Convoy } from '../politics/strategy';
+import type { Nation, Province, World } from '../types';
 
 export const convoyDeliveredCapacity = (c: Convoy) =>
     Math.max(0, Math.min(c.delivered, (c.fleet ?? 0) * 2));

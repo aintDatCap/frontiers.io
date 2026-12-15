@@ -1,6 +1,11 @@
-import type { IndustrySite, IndustryState, Material } from './industry-types';
-import type { ManpowerState } from './manpower';
-import type { Operation } from './operations';
+import type { IndustrySite, IndustryState, Material } from './economy/industry-types';
+import type { ManpowerState } from './personnel/manpower';
+import type { Operation, OperationsState } from './command/operations';
+import type { CampaignState } from './politics/campaign';
+import type { GovernmentState } from './politics/government';
+import type { PlansState } from './command/plans';
+import type { ResearchState } from './economy/research-system';
+import type { StrategyState } from './politics/strategy';
 export type Resource = Material | 'energy' | 'fuel' | 'supplies' | 'money' | 'manpower';
 export type Terrain =
     'plains' | 'forest' | 'mountain' | 'urban' | 'desert' | 'jungle' | 'marsh' | 'sea';
@@ -65,6 +70,8 @@ export interface Nation {
     ai: boolean;
     manpower?: ManpowerState;
     industry?: IndustryState;
+    researchSystem?: ResearchState;
+    practical?: Record<string, number>;
 }
 export type CommandAuthority =
     { kind: 'manual' } | { kind: 'ai' } | { kind: 'plan'; planId: number };
@@ -110,6 +117,11 @@ export interface World {
     nextUnitId: number;
     scenario: string;
     mapSource?: string;
+    campaign?: CampaignState;
+    government?: GovernmentState;
+    operations?: OperationsState;
+    plans?: PlansState;
+    strategy?: StrategyState;
 }
 /** The sole write boundary for a new task and its physical movement queue. */
 export function setUnitCommand(

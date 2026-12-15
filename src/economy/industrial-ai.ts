@@ -1,3 +1,4 @@
+import { queueIndustryProject, cancelIndustryProject } from './industrial-projects';
 import { BUILD_ITEMS, buildPersonnel, queueProduction } from './economy';
 import {
     equipmentRequirements,
@@ -12,13 +13,7 @@ import {
     industrialServiceSectors,
     lineEstablishments,
 } from './industry-establishments';
-import {
-    cancelIndustryProject,
-    queueIndustryProject,
-    reserveTarget,
-    RESERVE_DAYS,
-    lineEffectiveWork,
-} from './industrial-core';
+import { reserveTarget, RESERVE_DAYS, lineEffectiveWork } from './industrial-core';
 import { militaryHull } from './naval-equipment';
 import {
     MATERIALS,
@@ -27,8 +22,8 @@ import {
     type IndustryProject,
     type Sector,
 } from './industry-types';
-import { personnel, targetPersonnel } from './manpower';
-import { atWar, type Nation, type Province, type Unit, type World } from './types';
+import { personnel, targetPersonnel } from '../personnel/manpower';
+import { atWar, type Nation, type Province, type Unit, type World } from '../types';
 
 type Gear = Record<string, number>;
 type ProjectRequest = Omit<IndustryProject, 'id' | 'progress' | 'work'>;
@@ -484,12 +479,12 @@ function importEquipment(w: World, n: Nation, d: Demand): void {
     for (const seller of partners(w, n)) {
         const source = seller.industry;
         if (!source) continue;
+        const sellerDemand = equipmentDemand(
+            seller,
+            w.units.filter((u) => u.tag === seller.tag),
+        );
         for (const m of modelsFor(n, target.id)) {
             const stock = source.inventory[m.id] ?? 0;
-            const sellerDemand = equipmentDemand(
-                seller,
-                w.units.filter((u) => u.tag === seller.tag),
-            );
             const protectedStock = Math.min(
                 stock,
                 Math.max(

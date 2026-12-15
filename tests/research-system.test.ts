@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { industry, initializeIndustry } from '../src/industrial-core';
-import { initializeEquipment } from '../src/equipment';
-import type { EquipmentModel } from '../src/industry-types';
+import { industry, initializeIndustry } from '../src/economy/industrial-core';
+import { initializeEquipment } from '../src/economy/equipment';
+import type { EquipmentModel } from '../src/economy/industry-types';
 import {
     cancelResearchGoal,
     clearResearchGoals,
@@ -18,7 +18,7 @@ import {
     researchCatalog,
     setResearchPolicy,
     validateResearch,
-} from '../src/research-system';
+} from '../src/economy/research-system';
 import type { Nation, World } from '../src/types';
 
 function nation(tag: string): Nation {

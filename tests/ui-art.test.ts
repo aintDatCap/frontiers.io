@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { EQUIPMENT_CATALOG, BRIGADE_EQUIPMENT } from '../src/equipment';
-import { BUILD_ITEMS } from '../src/economy';
-import { MATERIALS, SECTORS } from '../src/industry-types';
-import { RESEARCH_DOMAINS } from '../src/research-system';
+import { EQUIPMENT_CATALOG, BRIGADE_EQUIPMENT } from '../src/economy/equipment';
+import { BUILD_ITEMS } from '../src/economy/economy';
+import { MATERIALS, SECTORS } from '../src/economy/industry-types';
+import { RESEARCH_DOMAINS } from '../src/economy/research-system';
 import { resourceIcon, equipmentIcon, industryIcon, researchIcon, navIcon } from '../src/ui-assets';
 import manifest from '../src/ui-art-manifest.json';
 

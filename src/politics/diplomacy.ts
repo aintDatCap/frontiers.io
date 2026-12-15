@@ -1,12 +1,12 @@
-import { releaseSiteCommitments } from './industry-establishments';
-import { clearResearchGoals } from './research-system';
-import { applyPersonnelDamage, cancelProduction } from './manpower';
-import { leadershipShare, missionOf } from './types';
-import { issueMovementRoute, reconcileMovementOrders } from './military';
-import { reconcileOperations } from './operations';
-import { reconcilePlanOrders } from './plans';
-import type { World, Nation, Province, Unit } from './types';
-import { dailyIndustrialAI } from './industrial-ai';
+import { releaseSiteCommitments } from '../economy/industry-establishments';
+import { clearResearchGoals } from '../economy/research-system';
+import { applyPersonnelDamage, cancelProduction } from '../personnel/manpower';
+import { leadershipShare, missionOf } from '../types';
+import { issueMovementRoute, reconcileMovementOrders } from '../command/military';
+import { reconcileOperations } from '../command/operations';
+import { reconcilePlanOrders } from '../command/plans';
+import type { World, Nation, Province, Unit } from '../types';
+import { dailyIndustrialAI } from '../economy/industrial-ai';
 
 const key = (a: string, b: string) => [a, b].sort().join(':');
 const clamp = (x: number, min = 0, max = 100) => Math.max(min, Math.min(max, x));
