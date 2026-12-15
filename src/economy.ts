@@ -326,7 +326,7 @@ const practicalKey = (b: BuildItem) =>
               ? 'mechanized'
               : 'infantry'
           : (b.kind ?? 'construction');
-// Optional, JSON-serializable nation state; legacy saves need no migration.
+// Optional practical experience, initialized by completing a production order.
 type PracticalNation = Nation & { practical?: Record<string, number> };
 const practical = (n: Nation, b: BuildItem) =>
     Math.min(20, positive((n as PracticalNation).practical?.[practicalKey(b)] ?? 0));

@@ -109,34 +109,32 @@ export function eligibleCohort(p: Province, tag: string, sector: Sector): boolea
     );
 }
 
-type CommitmentFields = { id: number; province: number; sector: Sector; count: number };
-export type EstablishmentCommitment = CommitmentFields &
-    ({ kind: 'line'; rawKey: string } | { kind: 'retool' });
+export type EstablishmentCommitment = {
+    kind: 'line' | 'retool';
+    id: number;
+    province: number;
+    sector: Sector;
+    count: number;
+};
 
-/** Ordered, disposable view of the v6 commitments; the line/project arrays still own all facts.
- * Availability reads canonical assignment keys, whereas save validation and settlement
- * enumerate even noncanonical numeric aliases accepted by the existing v6 format.
- */
+/** Ordered, disposable view of commitments; the line/project arrays own all facts. */
 export function* establishmentCommitments(
     state: IndustryState,
-    canonicalProvince?: number,
+    province?: number,
 ): Generator<EstablishmentCommitment> {
     for (const l of state.lines) {
         const sector = state.models[l.model]?.sector;
         if (!sector) continue;
-        const entries: [string, number][] =
-            canonicalProvince === undefined
-                ? Object.entries(l.assignments)
-                : [[String(canonicalProvince), l.assignments[canonicalProvince] ?? 0]];
-        for (const [rawKey, count] of entries)
-            yield { kind: 'line', id: l.id, province: Number(rawKey), rawKey, sector, count };
+        if (province !== undefined) {
+            const count = l.assignments[province];
+            if (count) yield { kind: 'line', id: l.id, province, sector, count };
+        } else {
+            for (const [id, count] of Object.entries(l.assignments))
+                yield { kind: 'line', id: l.id, province: Number(id), sector, count };
+        }
     }
     for (const j of state.projects)
-        if (
-            j.kind === 'retool' &&
-            j.from &&
-            (canonicalProvince === undefined || j.province === canonicalProvince)
-        )
+        if (j.kind === 'retool' && j.from && (province === undefined || j.province === province))
             yield {
                 kind: 'retool',
                 id: j.id,
@@ -162,14 +160,9 @@ function freeCapacity(
     commitments: Iterable<EstablishmentCommitment>,
     excluding?: number,
 ): number {
-    const rawKey = String(p.id);
     let count = p.industry!.installed[sector];
     for (const c of commitments)
-        if (
-            c.sector === sector &&
-            (c.kind === 'retool' || (c.id !== excluding && c.rawKey === rawKey))
-        )
-            count -= c.count;
+        if (c.sector === sector && (c.kind === 'retool' || c.id !== excluding)) count -= c.count;
     return Math.max(0, count);
 }
 

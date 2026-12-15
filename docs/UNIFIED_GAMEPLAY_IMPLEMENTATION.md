@@ -1,6 +1,6 @@
 # Unified Gameplay — implementation and verification
 
-Base `583650b`: the inherited integrated worktree was preserved. Campaign schema v6 rejects older saves without deleting them. One canonical World and physical resource ledgers remain.
+Base `583650b`: the inherited integrated worktree was preserved. Historical implementation report: at this checkpoint, campaign schema v6 rejected older saves without deleting them. The current schema is v7; see [AGENTS.md](../AGENTS.md#heavy-development--no-legacy-formats) for the active format policy. One canonical World and physical resource ledgers remain.
 
 ## Calibration and integration
 

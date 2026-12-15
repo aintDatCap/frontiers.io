@@ -15,6 +15,7 @@ import { ensureCampaign, dailyCampaign } from './campaign';
 import { balanceFallback, applyScenarioHistory } from './history';
 import { hourlyPlans, reconcilePlanOrders } from './plans';
 import { checkWorld } from './validation';
+import { CAMPAIGN_SAVE_VERSION } from './save-format';
 export interface MapRaster {
     width: number;
     height: number;
@@ -344,13 +345,13 @@ function historicalEvents(w: World) {
             w.log.push(d + ' · ' + event);
 }
 export function save(w: World) {
-    return JSON.stringify({ format: 'frontiers.io', version: 6, world: w });
+    return JSON.stringify({ format: 'frontiers.io', version: CAMPAIGN_SAVE_VERSION, world: w });
 }
 export function load(s: string): World {
     const data = JSON.parse(s);
-    if (data?.format !== 'frontiers.io' || data?.version !== 6)
+    if (data?.format !== 'frontiers.io' || data?.version !== CAMPAIGN_SAVE_VERSION)
         throw Error(
-            'Unsupported save format. This build requires a new campaign (version 6). Existing files are unchanged.',
+            `Unsupported save format. This build requires a new campaign (version ${CAMPAIGN_SAVE_VERSION}). Existing files are unchanged.`,
         );
     return checkWorld(data.world);
 }

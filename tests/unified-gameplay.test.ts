@@ -136,7 +136,7 @@ test('integrated campaign: manufacture, train, research, command and replenish u
     assert.deepEqual(restored, w);
 });
 
-test('a v6 draft or paused plan cannot smuggle an executable route through a save', () => {
+test('a draft or paused plan cannot smuggle an executable route through a save', () => {
     const w = newWorld(scenario(), 'GER');
     const u = w.units.find((u) => u.tag === 'GER' && u.kind === 'land')!;
     const hq = w.units.find((u) => u.tag === 'GER' && u.kind === 'hq')!;
@@ -170,7 +170,7 @@ test('a v6 draft or paused plan cannot smuggle an executable route through a sav
     assert.throws(() => load(save(w)), /Invalid save: operational plan/);
 });
 
-test('v6 replacement scheduler rejects corrupted allocation offsets', () => {
+test('replacement scheduler rejects corrupted allocation offsets', () => {
     const w = newWorld(scenario(), 'GER');
     w.nations.GER.industry!.gearAllocation = { rifle: { 'u:1': 7 } };
     assert.throws(() => load(save(w)), /Invalid save: industry/);

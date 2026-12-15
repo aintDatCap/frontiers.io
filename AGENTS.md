@@ -20,9 +20,13 @@ Before designing, implementing or reviewing player-facing mechanics, balance, ga
 
 ## Workflow
 
-Keep changes focused. For implementation run `npm run format:check`, `npm test`, `npm run build`, and `.venv/bin/python -m unittest discover -s tests -p '*_test.py'` for importer changes. Run `PLAYWRIGHT_CHANNEL=chrome npm run test:browser` for map changes (or use installed Playwright Chromium). Run `uvx ruff format --check scripts tests` for Python. See `docs/MAP.md` for map generation, geographic assumptions and attribution. Preserve simulation invariants and symmetric adjacency. Reject unsupported saves without deleting user data; do not retain obsolete migrations or compatibility simulation paths. Do not silently claim HOI3 parity or historical precision. Keep generated data reproducible; do not hand-edit `public/map.json`. Avoid unnecessary dependencies and unbounded per-frame work.
+Keep changes focused. For implementation run `npm run format:check`, `npm test`, `npm run build`, and `.venv/bin/python -m unittest discover -s tests -p '*_test.py'` for importer changes. Run `PLAYWRIGHT_CHANNEL=chrome npm run test:browser` for map changes (or use installed Playwright Chromium). Run `uvx ruff format --check scripts tests` for Python. See `docs/MAP.md` for map generation, geographic assumptions and attribution. Preserve simulation invariants and symmetric adjacency. Reject unsupported saves without deleting user data; follow the mandatory single-current-format policy below. Do not silently claim HOI3 parity or historical precision. Keep generated data reproducible; do not hand-edit `public/map.json`. Avoid unnecessary dependencies and unbounded per-frame work.
 
 Generated visual QA evidence (screenshots, GIFs, videos, contact sheets) belongs in ignored `test-results/` or ignored media paths under `docs/unit-model-review/`. Never commit these captures or force-add them. Version the reproducible scripts, concise written reports, metadata and benchmark results; keep actual runtime assets under `public/` tracked.
+
+## Heavy development — no legacy formats
+
+Frontiers.io is in heavy development, not a backwards-compatible release cycle. For all internally owned persisted and serialized formats, support exactly the current schema. When a format or its accepted invariants change incompatibly, bump its version, isolate its storage namespace, update every producer, consumer, validator, fixture and active document together, and delete superseded readers, writers, migrations, aliases, adapters, dual paths and compatibility tests. Reject unsupported versions and malformed current data explicitly before replacing live state. Do not normalize old data into the new format, maintain compatibility just in case, or add legacy toggles. Keep old user data untouched; Git history, not runtime compatibility code, is the reference for old versions. Keep current-schema recovery and durability guarantees, and externally specified inputs (including map imports) distinct from internally owned legacy formats. Only an explicit user-authorized change to this policy can reintroduce backward compatibility.
 
 ## Mandatory development workflow and completion gates
 
@@ -32,7 +36,7 @@ Every completed repository-changing task must end with a verified local Git comm
 
 ## Unified Gameplay redesign
 
-Read [UNIFIED_GAMEPLAY.md](docs/UNIFIED_GAMEPLAY.md) before implementing or reviewing gameplay. It is the approved gameplay contract for discrete industrial establishments, integrated research, recruitment/training, logistics and map-first executable operations. It supersedes the former gameplay controls; do not preserve them behind advanced toggles. Campaign schema v6 replaces the incompatible v5 baseline; follow the acceptance evidence in the [implementation report](docs/UNIFIED_GAMEPLAY_IMPLEMENTATION.md). Preserve shared simulation invariants and follow the complete implementation/review gates.
+Read [UNIFIED_GAMEPLAY.md](docs/UNIFIED_GAMEPLAY.md) before implementing or reviewing gameplay. It is the approved gameplay contract for discrete industrial establishments, integrated research, recruitment/training, logistics and map-first executable operations. It supersedes the former gameplay controls; do not preserve them behind advanced toggles. Campaign schema v7 is the only supported campaign format; follow the historical acceptance evidence in the [implementation report](docs/UNIFIED_GAMEPLAY_IMPLEMENTATION.md). Preserve shared simulation invariants and follow the complete implementation/review gates.
 
 ## Strategic Command shared contracts
 

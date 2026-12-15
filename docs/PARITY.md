@@ -23,9 +23,9 @@ La build frontiers.io implementa un insieme ampio di meccaniche indipendenti. **
 
 ## Stato e verifiche
 
-Il contratto gameplay per lo schema v6 è [UNIFIED_GAMEPLAY.md](UNIFIED_GAMEPLAY.md); [STRATEGIC_COMMAND.md](STRATEGIC_COMMAND.md) conserva i contratti condivisi.
+Il contratto gameplay per lo schema v7 è [UNIFIED_GAMEPLAY.md](UNIFIED_GAMEPLAY.md); [STRATEGIC_COMMAND.md](STRATEGIC_COMMAND.md) conserva i contratti condivisi.
 La revisione visiva Strategic Atlas è implementata; vedere [MAP.md](MAP.md) e [STRATEGIC_ATLAS_REVIEW.md](STRATEGIC_ATLAS_REVIEW.md).
-Il formato corrente dei salvataggi è v6. Le precedenti versioni non sono supportate.
+Il formato corrente dei salvataggi è v7. Le precedenti versioni non sono supportate.
 I risultati storici dei test sono nella storia Git; verificare HEAD con i
 comandi del README. Non sono certificate campagne complete fino al 1948,
 parità storica, importazione reale o bilanciamento di lungo periodo.

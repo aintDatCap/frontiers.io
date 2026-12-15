@@ -170,3 +170,41 @@ test('industrial projects cannot manufacture free establishments from forged wor
     reject(raw, [...path, 'progress'], p.work + 1);
     reject(raw, path, { ...p, kind: 'retool', from: 'shipbuilding', work: 30 });
 });
+
+test('only the current campaign format is accepted, without legacy conversion', () => {
+    const w = fixture();
+    const raw = save(w);
+    const envelope = JSON.parse(raw);
+    assert.equal(envelope.format, 'frontiers.io');
+    assert.equal(envelope.version, 7);
+    assert.deepEqual(load(raw), w);
+    for (const version of [undefined, null, 0, 1, 2, 3, 4, 5, 6, 8, '7']) {
+        assert.throws(
+            () => load(JSON.stringify({ ...envelope, version })),
+            /Unsupported save format/,
+        );
+    }
+    assert.throws(
+        () => load(JSON.stringify({ ...envelope, format: 'Iron Atlas' })),
+        /Unsupported save format/,
+    );
+});
+
+test('current naval jobs cannot import completed gear without its recorded hull model and dock', () => {
+    const w = fixture();
+    const p = w.provinces[0];
+    const n = w.nations.GER;
+    p.port = 2;
+    p.industry!.installed.shipbuilding = 4;
+    n.resources.manpower = 100000;
+    assert.ok(queueProduction(w, n.tag, 'destroyer', p.id));
+    const j = n.production[0];
+    assert.deepEqual(load(save(w)), w);
+    j.equipment = { destroyer_1936: 1 };
+    assert.throws(() => load(save(w)), /Invalid save: production job/);
+    j.hullModels = { destroyer: 'destroyer_1936' };
+    assert.throws(() => load(save(w)), /Invalid save: production job/);
+    j.hullProvince = p.id;
+    j.hullProgress = { destroyer: 0 };
+    assert.deepEqual(load(save(w)), w);
+});

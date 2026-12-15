@@ -76,7 +76,7 @@ const unlocked = (n: Nation, m: EquipmentModel) =>
  * Advance an actual hull order at its original dock. The caller reserves crew
  * and pays for separate training; this returns true only for finished hulls.
  * A family may select a compatible researched model via hullModels before work starts.
- * Legacy already-reserved completed gear is credited, but warehouse stock is never consumed.
+ * Completed hulls held by this order are credited; warehouse stock is never consumed.
  */
 export function advanceNavalJob(
     w: World,
@@ -98,6 +98,8 @@ export function advanceNavalJob(
             !m ||
             !militaryHull(m) ||
             !requirements[m.family] ||
+            j.hullProvince !== j.province ||
+            j.hullModels?.[m.family] !== id ||
             !Number.isSafeInteger(quantity) ||
             quantity < 0
         )
@@ -106,12 +108,7 @@ export function advanceNavalJob(
     }
     const selections: Record<string, string> = {};
     for (const [family, count] of Object.entries(requirements)) {
-        const selected =
-            j.hullModels?.[family] ??
-            Object.keys(gear)
-                .sort()
-                .find((id) => s.models[id]?.family === family) ??
-            family + '_1936';
+        const selected = j.hullModels?.[family] ?? family + '_1936';
         const m = s.models[selected];
         const progress = j.hullProgress?.[family] ?? 0;
         if (

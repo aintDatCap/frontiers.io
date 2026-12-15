@@ -47,34 +47,46 @@ function fixture(id = 10) {
     return { w, n, s, p, lines };
 }
 
-test('availability and preview preserve the existing v6 raw-key compatibility boundary', () => {
-    // Characterization of pre-existing v6 aliases, not an endorsement of accepting them.
-    // A format/validation fix must be made separately from a behavior-preserving refactor.
+test('current saves reject noncanonical province assignment keys instead of normalizing them', () => {
     for (const [id, alias] of [
         [10, '010'],
         [10, '1e1'],
+        [10, '10.0'],
+        [10, '0xa'],
+        [10, '+10'],
+        [10, '10.5'],
+        [10, '9007199254740992'],
         [0, ''],
         [0, ' '],
+        [0, '-0'],
+        [0, '00'],
     ] as const) {
+        const { w, p, lines } = fixture(id);
+        const line = lines[0];
+        line.assignments = { [alias]: 1 };
+        assert.throws(() => load(save(w)), /Invalid save: industry GER/);
+        line.assignments = { [p.id]: 1, [alias]: 1 };
+        assert.throws(() => load(save(w)), /Invalid save: industry GER/);
+    }
+});
+
+test('canonical province commitments round trip, preview without mutation and release on capture', () => {
+    for (const id of [0, 10]) {
         const { w, n, p, lines } = fixture(id);
         const line = lines[0],
             installed = p.industry!.installed.armament;
-        line.assignments = Object.fromEntries([[alias, 1]]);
+        line.assignments = { [id]: 1 };
         assert.deepEqual(load(save(w)), w);
+        assert.equal(freeEstablishmentsAt(n, p, 'armament'), installed - 1);
+        assert.equal(availableEstablishments(w, n, 'armament', line.id), installed);
         const before = save(w);
-        assert.equal(freeEstablishmentsAt(n, p, 'armament'), installed);
-        assert.equal(availableEstablishments(w, n, 'armament'), installed);
         assert.deepEqual(previewLineAssignments(w, n, 'armament', 1, line), { [id]: 1 });
         assert.equal(save(w), before);
         reconcileEstablishments(w);
-        assert.deepEqual(line.assignments, { [id]: 1, [alias]: 1 });
-        assert.equal(availableEstablishments(w, n, 'armament'), installed - 1);
-        assert.equal(availableEstablishments(w, n, 'armament', line.id), installed);
-        reconcileEstablishments(w);
-        assert.deepEqual(line.assignments, { [id]: 1, [alias]: 1 });
+        assert.deepEqual(line.assignments, { [id]: 1 });
         p.controller = 'POL';
         beginIndustryDay(w);
-        assert.deepEqual(line.assignments, { [alias]: 1 });
+        assert.deepEqual(line.assignments, {});
     }
 });
 

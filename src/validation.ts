@@ -201,7 +201,13 @@ export function checkWorld(x: unknown): World {
                         !['land', 'hq'].includes(b.kind ?? ''))) ||
                 (j.reserve !== undefined &&
                     (typeof j.reserve !== 'boolean' || (j.reserve && b.kind !== 'land'))) ||
-                j.reservedPersonnel !== buildPersonnel(b, j.reserve)
+                j.reservedPersonnel !== buildPersonnel(b, j.reserve) ||
+                (b.kind === 'naval' &&
+                    Object.keys(j.equipment ?? {}).some(
+                        (id) =>
+                            j.hullProvince !== j.province ||
+                            j.hullModels?.[n.industry!.models[id].family] !== id,
+                    ))
             )
                 return fail('production job');
         }
@@ -874,7 +880,7 @@ function validIndustry(n: Nation): boolean {
             !Object.hasOwn(x.models, l.model) ||
             !obj(l.assignments) ||
             !Object.entries(l.assignments).every(
-                ([id, count]) => int(Number(id)) && int(count, 1),
+                ([id, count]) => int(Number(id)) && String(Number(id)) === id && int(count, 1),
             ) ||
             !num(l.efficiency, 0, 1) ||
             !num(l.experience, 0, 1) ||

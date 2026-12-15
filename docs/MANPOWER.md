@@ -29,4 +29,4 @@ Combat damage and supply attrition are tracked in people. Killed, wounded, captu
 
 ## Saves
 
-Current campaign format v6 validates demographic and personnel state and rejects older versions without deleting user files. Preserve integer headcount, reservations, casualty and recovery accounting, map identity and deterministic continuation. Visual map changes must not bump the save schema.
+Current campaign format v7 validates demographic and personnel state and rejects older versions without deleting user files. Preserve integer headcount, reservations, casualty and recovery accounting, map identity and deterministic continuation. Visual map changes must not bump the save schema.

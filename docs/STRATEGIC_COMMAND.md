@@ -3,7 +3,7 @@
 Status: active shared contracts. [UNIFIED_GAMEPLAY.md](UNIFIED_GAMEPLAY.md)
 owns the approved redesign of industry, production,
 research, training and operational command. This document retains shared
-constraints, not superseded gameplay controls. Baseline 55f9c11; Unified Gameplay uses campaign schema v6. Read ART_BIBLE.md, MANPOWER.md,
+constraints, not superseded gameplay controls. Baseline 55f9c11; the current campaign schema is v7. Read ART_BIBLE.md, MANPOWER.md,
 MAP.md, UNIT_MODELS.md, IMPORT.md and AGENTS.md.
 Example coefficients are gameplay assumptions, not historical measurements.
 
@@ -57,11 +57,11 @@ Remove old aliases, fallback execution paths, retired types, exports, UI actions
 and migration-specific fixtures. Do not retain obsolete implementations behind
 advanced toggles. Keep map importer schema separate from campaign saves.
 
-Current campaign format v6 rejects older formats and Iron Atlas. Preserve it
+Current campaign format v7 rejects every other version and Iron Atlas. Preserve it
 for visual changes. For genuinely incompatible state changes use the next
 version, validate strictly, reject prior saves before replacing the current
 world and use a separate storage namespace. Never delete old user data.
-No migration or parallel legacy support. Keep
+Follow the [no-legacy-formats policy](../AGENTS.md#heavy-development--no-legacy-formats); no migration, legacy aliases or parallel format support. Keep
 transactional persistence, failure recovery, map identity, current schema
 validation, replay determinism, explicit errors and robust import/export.
 

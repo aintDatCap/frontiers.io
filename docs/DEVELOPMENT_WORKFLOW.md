@@ -19,6 +19,10 @@ Before editing:
 
 Respect explicit user/active-task agent budgets; do not invent a fixed cap or evade a limit. If a necessary independent role cannot be provisioned, the gate is unmet.
 
+### 1.1 Single current format during heavy development
+
+Apply the no-legacy-formats policy in [AGENTS.md](../AGENTS.md#heavy-development--no-legacy-formats) to all internally owned serialization, persistence and data formats. Incompatible changes require a version bump, isolated versioned storage where applicable, one current producer and validator, and removal of obsolete migrations, adapters, aliases and parallel paths in the same change. Update consumers, tests and active documentation; retain negative tests for rejection of old/unknown versions, not tests requiring legacy behavior. Verify current-format round trips, rejection before live-state replacement, and preservation of old stored data. Do not interpret this policy as permission to erase user data or remove current-format recovery, external import contracts, or required validation. Reviewers must reject unjustified compatibility scaffolding. Git history preserves prior implementations.
+
 ## 2. Required review roles
 
 | Change                                                                                        | Independent reviewer(s)                                                    |
