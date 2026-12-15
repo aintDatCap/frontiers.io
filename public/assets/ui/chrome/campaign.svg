@@ -5,6 +5,7 @@
     <linearGradient id="table" x2=".3" y2="1"><stop stop-color="#76664c"/><stop offset=".55" stop-color="#494b3d"/><stop offset="1" stop-color="#252d2a"/></linearGradient>
     <linearGradient id="map" x2=".7" y2="1"><stop stop-color="#a8a485"/><stop offset=".5" stop-color="#777e5d"/><stop offset="1" stop-color="#526050"/></linearGradient>
     <linearGradient id="armor" x2=".3" y2="1"><stop stop-color="#b0b88a"/><stop offset=".48" stop-color="#85916b"/><stop offset="1" stop-color="#56654d"/></linearGradient>
+    <linearGradient id="gunSteel" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#b2bd90"/><stop offset=".36" stop-color="#93a478"/><stop offset=".7" stop-color="#697c58"/><stop offset="1" stop-color="#45573f"/></linearGradient>
     <radialGradient id="light" cx=".62" cy=".29" r=".7"><stop stop-color="#d5b97e" stop-opacity=".26"/><stop offset="1" stop-color="#d5b97e" stop-opacity="0"/></radialGradient>
     <linearGradient id="fade"><stop stop-color="#151b22" stop-opacity=".99"/><stop offset=".29" stop-color="#151b22" stop-opacity=".88"/><stop offset=".55" stop-color="#151b22" stop-opacity=".29"/><stop offset="1" stop-color="#151b22" stop-opacity="0"/></linearGradient>
     <radialGradient id="vignette" cx=".64" cy=".43" r=".77"><stop offset=".52" stop-color="#161b21" stop-opacity="0"/><stop offset="1" stop-color="#111820" stop-opacity=".73"/></radialGradient>
@@ -49,47 +50,64 @@
       <path d="M-43.84 -37.72L-28.16 -25.12" fill="none" stroke="#a5ad82" stroke-width="1.2" stroke-linecap="round"/>
       <path d="M-37.84 -39.4L-22.16 -26.8" fill="none" stroke="#a5ad82" stroke-width="1.2" stroke-linecap="round"/>
       <path d="M-31.84 -41.08L-16.16 -28.48" fill="none" stroke="#a5ad82" stroke-width="1.2" stroke-linecap="round"/>
-      <path d="M-26.64 -46.07L14.36 -57.55L12.04 -72.08L-21.96 -62.56Z" fill="#738260" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
-      <path d="M14.36 -57.55L33.52 -56.24L28.08 -71.11L12.04 -72.08Z" fill="#647554" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
-      <path d="M33.52 -56.24L42.48 -49.04L35.92 -64.81L28.08 -71.11Z" fill="#4c5c46" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
+      <!-- Round tapered barrel and sleeve, behind the closed turret shell. -->
+      <g transform="translate(30 -59.4) rotate(-15.64)" stroke="#354538" stroke-linejoin="round">
+        <path d="M0-5H13Q16-5 16 0T13 5H0Z" fill="url(#gunSteel)" stroke-width="1"/>
+        <path d="M12-3.1L65-2.2Q68-2.2 68 0T65 2.2L12 3.1Z" fill="url(#gunSteel)" stroke-width=".8"/>
+        <ellipse cx="65.5" rx="1.5" ry="2.2" fill="#627454" stroke-width=".65"/>
+        <path d="M15-1.6L64-1" stroke="#c1c89d" stroke-width=".65" stroke-linecap="round"/>
+      </g>
+      <path d="M-26.64 -46.07L14.36 -57.55L33.52 -56.24L42.48 -49.04L35.64 -40.45L-5.36 -28.97L-16.96 -31.79L-27.04 -39.89Z" fill="#55674d" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
+      <!-- Only the rear and near faces are visible from the chosen oblique view; the rear bevels close the silhouette. -->
+      <path d="M-27.04 -39.89L-26.64 -46.07L-21.96 -62.56L-22.48 -57.56Z" fill="#657555" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
+      <path d="M-16.96 -31.79L-27.04 -39.89L-22.48 -57.56L-13.52 -50.36Z" fill="#53654e" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
+      <path d="M-5.36 -28.97L-16.96 -31.79L-13.52 -50.36L-4.04 -48.16Z" fill="#697b58" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
+      <path d="M35.64 -40.45L-5.36 -28.97L-4.04 -48.16L29.96 -57.68Z" fill="#798965" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
       <path d="M42.48 -49.04L35.64 -40.45L29.96 -57.68L35.92 -64.81Z" fill="#596b50" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
-      <path d="M35.64 -40.45L-5.36 -28.97L-4.04 -48.16L29.96 -57.68Z" fill="#758463" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
-      <path d="M-5.36 -28.97L-16.96 -31.79L-13.52 -50.36L-4.04 -48.16Z" fill="#657555" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
       <path d="M-21.96 -62.56L12.04 -72.08L28.08 -71.11L35.92 -64.81L29.96 -57.68L-4.04 -48.16L-13.52 -50.36L-22.48 -57.56Z" fill="#a4ae80" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
-      <path d="M-21.96 -62.56L12.04 -72.08L28.08 -71.11" fill="none" stroke="#cbd0a0" stroke-width="1.3" stroke-linecap="round"/>
+      <path d="M-13.52 -50.36L-22.48 -57.56L-21.96 -62.56L12.04 -72.08" fill="none" stroke="#cbd0a0" stroke-width="1.2" stroke-linecap="round"/>
       <g transform="matrix(1 -.28 .56 .45 -2.24 -61.8)"><circle r="9" fill="#697b58" stroke="#465b42" stroke-width="1.5"/><path d="M-6-4H6" stroke="#c1c79a" stroke-width="1.4" stroke-linecap="round"/></g>
-      <path d="M30.08 -58.67L36.08 -60.35L43.92 -54.05L37.92 -52.37L37.92 -60.37L30.08 -66.67Z" fill="#596b50" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
-      <path d="M36.08 -60.35L43.92 -54.05L43.92 -63.05L36.08 -69.35Z" fill="#677958" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
-      <path d="M38.32 -61.55L89.88 -75.38L92.12 -73.58L41.68 -58.85Z" fill="#465941" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
-      <path d="M41.68 -58.85L92.12 -73.58L92.12 -77.58L41.68 -63.85Z" fill="#758765" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
-      <path d="M38.32 -66.55L89.88 -79.38L92.12 -77.58L41.68 -63.85Z" fill="#aeb98a" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
-      <path d="M89.88 -75.38L92.12 -73.58L92.12 -77.58L89.88 -79.38Z" fill="#3e4b38" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
-      <path d="M41.32 -67.59L87.88 -79.02" fill="none" stroke="#c4cba0" stroke-width="0.8" stroke-linecap="round"/>
     </g>
     <g id="figure">
-      <ellipse cx="5" cy="19" rx="13" ry="5.8" fill="#222c24" opacity=".45"/>
-      <path d="M-10 15Q0 10 11 15V18Q1 24-10 18Z" fill="#665f49"/>
-      <ellipse cy="15.5" rx="10.5" ry="4.5" fill="#a69a73"/>
-      <path d="M-6-3L0-2-2 7-5 15H-11L-8 12-6 4Z M0-3L6-3 6 5 9 14 5 16 1 13-1 6Z" fill="#647551" stroke="#354638"/>
-      <path d="M-10 12L-5 12-4 15-12 16Z M4 12L8 12 11 15 5 16Z" fill="#333c32"/>
-      <path d="M-6-16Q0-19 6-16L7-5 5-1-6-2-8-7Z" fill="#82906a" stroke="#3b4e39" stroke-linejoin="round"/>
-      <path d="M0-16L5-15 6-5 2-3Z" fill="#687b55"/>
-      <path d="M-6-3L6-2" stroke="#9c8961" stroke-width="2"/>
-      <path d="M-3-19L-2-16 3-16 4-20Z" fill="#a78d65"/>
-      <path d="M-5-24Q0-27 5-23L5-20 1-17-4-19Z" fill="#bba17b" stroke="#675f49" stroke-width=".6"/>
-      <path d="M-8-24Q-7-32 0-32 7-32 8-24L9-22Q0-20-9-23Z" fill="#83916b" stroke="#3d503c"/>
-      <path d="M-6-26Q-3-30 2-30" fill="none" stroke="#bbc49a" stroke-linecap="round"/>
-      <path d="M-8-14Q-10-13-10-10L-6-4-1-7-6-12Z M6-15Q9-14 9-11L7-7 12-10 14-7 7-2 3-7Z" fill="#73845e" stroke="#3b4e39" stroke-linejoin="round"/>
-      <path d="M-8 0L-10-4 0-9 12-15 14-12 0-5-5 1Z" fill="#8f7750" stroke="#39463a" stroke-linejoin="round"/>
-      <path d="M9-13L22-20" stroke="#35433a" stroke-width="2" stroke-linecap="round"/>
-      <path d="M-3-8L0-9 2-6-1-5Z M10-11L13-12 15-9 12-8Z" fill="#bba17b"/>
+      <ellipse cx="4" cy="21" rx="15" ry="5.6" fill="#222c24" opacity=".45"/>
+      <path d="M-12 17Q0 11 12 17V20Q0 26-12 20Z" fill="#665f49"/>
+      <ellipse cy="17" rx="12" ry="4.8" fill="#a69a73"/>
+      <!-- Matching legs and boots in a balanced standing pose. -->
+      <g stroke-linecap="round" stroke-linejoin="round" fill="none">
+        <path d="M3-2L4.5 6L5.5 14M-3-2L-4.5 6L-5.5 14" stroke="#344438" stroke-width="6.8"/>
+        <path d="M3-2L4.5 6L5.5 14" stroke="#61734f" stroke-width="5.1"/>
+        <path d="M-3-2L-4.5 6L-5.5 14" stroke="#7d8c65" stroke-width="5.1"/>
+      </g>
+      <path d="M-8 12H-3L.5 15.5Q1 17-2 17H-8Q-9 16-8 12Z M3 12H8L11.5 15.5Q12 17 9 17H3Q2 16 3 12Z" fill="#343d31" stroke="#2e392e" stroke-width=".7"/>
+      <!-- Both arms are continuous from shoulder through elbow to wrist. -->
+      <path d="M6-15L12-7L5-9" fill="none" stroke="#374a38" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M6-15L12-7L5-9" fill="none" stroke="#647650" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M-3-21L3-21L3-16H-3Z" fill="#aa916d" stroke="#6b654e" stroke-width=".6"/>
+      <path d="M-3-18Q0-16 3-18Q7-18 7-13L6-2Q0 1-6-2L-7-13Q-7-17-3-18Z" fill="#82906a" stroke="#3b4e39" stroke-width="1" stroke-linejoin="round"/>
+      <path d="M0-16L4-13L4-4L1-3Z" fill="#6b7c58"/>
+      <path d="M-5-3L5-3" stroke="#9c8961" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M-5-24Q-5-28 0-28Q6-28 6-23L7-21L5-20Q4-17 1-18L-4-20Z" fill="#bba17b" stroke="#675f49" stroke-width=".7" stroke-linejoin="round"/>
+      <path d="M-8-24Q-7-33 0-33Q7-33 8-24L9-22Q0-20-9-23Z" fill="#83916b" stroke="#3d503c" stroke-width="1"/>
+      <path d="M-6-26Q-3-31 2-31" fill="none" stroke="#bbc49a" stroke-width="1" stroke-linecap="round"/>
+      <!-- Rifle passes in front of the chest, with both hands on the same axis. -->
+      <g transform="translate(-10 0) rotate(-29)" stroke="#39463a" stroke-linejoin="round">
+        <path d="M0-2H16V.4H5L3 3H0Z" fill="#937650" stroke-width=".8"/>
+        <path d="M13-1.4H32" stroke="#35433a" stroke-width="1.8" stroke-linecap="round"/>
+      </g>
+      <path d="M-5-15L-10-7L-3-4" fill="none" stroke="#374a38" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M-5-15L-10-7L-3-4" fill="none" stroke="#819269" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="-3" cy="-4" r="2" fill="#bba17b" stroke="#675f49" stroke-width=".5"/>
+      <circle cx="5" cy="-9" r="2" fill="#bba17b" stroke="#675f49" stroke-width=".5"/>
     </g>
     <g id="house">
-      <ellipse cx="5" cy="5" rx="23" ry="10" fill="#293831" opacity=".4"/>
-      <path d="M-8.28 9.6L21.72 1.2L21.72 -13.8L-8.28 -5.4Z" fill="#a59b78" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
-      <path d="M8.28 -9.6L21.72 1.2L21.72 -13.8L15 -29.2L8.28 -24.6Z" fill="#777c61" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
-      <path d="M-24.84 -16.54L9.16 -26.06L17 -30.76L-17 -21.24Z" fill="#936e4e" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
-      <path d="M-17 -21.24L17 -30.76L24.84 -13.46L-9.16 -3.94Z" fill="#ad865d" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
+      <ellipse cx="3" cy="5" rx="22" ry="8" fill="#293831" opacity=".35"/>
+      <!-- Closed gable volume: the left end and long near wall meet at the same corner. -->
+      <path d="M-21.72 -1.2L-8.28 9.6L-8.28 -5.4L-15 -18.8L-21.72 -16.2Z" fill="#b1a582" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
+      <path d="M-8.28 9.6L21.72 1.2L21.72 -13.8L-8.28 -5.4Z" fill="#8b896c" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
+      <path d="M-24.84 -15.54L9.16 -25.06L17 -28.76L-17 -19.24Z" fill="#936e4e" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
+      <path d="M-17 -19.24L17 -28.76L24.84 -12.46L-9.16 -2.94Z" fill="#ad865d" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
+      <path d="M-9.16 -2.94L24.84 -12.46L24.84 -11.46L-9.16 -1.94Z" fill="#785a43" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
+      <path d="M-17.9 -3.02L-14.54 -0.32L-14.54 -5.32L-17.9 -8.02Z" fill="#465344" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
       <path d="M-3.22 3.25L1.78 1.85L1.78 -3.15L-3.22 -1.75Z" fill="#465344" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
       <path d="M10.78 4.33L16.78 2.65L16.78 -7.36L10.78 -5.67Z" fill="#625b46" stroke="#374438" stroke-width="1" stroke-linejoin="round"/>
     </g>
@@ -161,16 +179,19 @@
     <use href="#tree" transform="translate(669 533) scale(0.45)"/>
     <use href="#tree" transform="translate(799 563) scale(0.45)"/>
     <use href="#tree" transform="translate(864 578) scale(0.7)"/>
-    <use href="#tree" transform="translate(929 593) scale(0.45)"/>
+    <use href="#tree" transform="translate(959 597) scale(0.45)"/>
     <use href="#tree" transform="translate(994 608) scale(0.7)"/>
-    <use href="#tree" transform="translate(806 612) scale(0.8)"/>
+    <use href="#tree" transform="translate(809 623) scale(0.8)"/>
     <use href="#tree" transform="translate(1059 623) scale(0.45)"/>
     <use href="#tree" transform="translate(871 627) scale(0.55)"/>
     </g>
     <g>
-      <use href="#house" transform="translate(851 333) scale(.85)"/><use href="#house" transform="translate(886 350) scale(.8)"/>
-      <use href="#house" transform="translate(866 311) scale(.6)"/><use href="#house" transform="translate(816 347) scale(.8)"/>
-      <use href="#house" transform="translate(900 322) scale(.7)"/><use href="#house" transform="translate(932 365) scale(.7)"/>
+      <!-- Spaced plots, painted back-to-front, with clear ground between silhouettes. -->
+      <use href="#house" transform="translate(897 286) scale(.74)"/>
+      <use href="#house" transform="translate(845 303) scale(.76)"/>
+      <use href="#house" transform="translate(949 310) scale(.72)"/>
+      <use href="#house" transform="translate(874 330) scale(.78)"/>
+      <use href="#house" transform="translate(924 347) scale(.76)"/>
     </g>
     <!-- Route markings painted on the board, deliberately unlabeled. -->
     <path d="M539 486Q635 459 703 461T839 402M950 501Q1023 467 1097 436" fill="none" stroke="#dbc695" stroke-width="3" stroke-linecap="round" stroke-dasharray="8 8" opacity=".7"/>
@@ -178,11 +199,11 @@
   </g>
   <!-- Foreground miniature group: hand-painted silhouettes on integral display bases. -->
   <use href="#tank" transform="translate(1060 321) scale(.72)"/>
-  <use href="#tank" transform="translate(1031 475) scale(1.35)"/>
-  <use href="#figure" transform="translate(845 489) scale(1.15)"/>
-  <use href="#figure" transform="translate(883 518) scale(1.28)"/>
-  <use href="#figure" transform="translate(823 545) scale(1.37)"/>
-  <use href="#figure" transform="translate(919 555) scale(1.17)"/>
+  <use href="#tank" transform="translate(1031 485) scale(1.35)"/>
+  <use href="#figure" transform="translate(845 489) scale(1.22)"/>
+  <use href="#figure" transform="translate(890 517) scale(1.22)"/>
+  <use href="#figure" transform="translate(828 546) scale(1.22)"/>
+  <use href="#figure" transform="translate(931 555) scale(1.22)"/>
   <!-- A drafting compass and a folded operational chart on the near table edge. -->
   <g transform="translate(1050 635) rotate(-13)">
     <path d="M-111-21L-9-34 95-21 111 42 4 56-102 38Z" fill="#18221e" opacity=".45" transform="translate(7 7)"/>
